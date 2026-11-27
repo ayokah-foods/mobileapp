@@ -21,6 +21,11 @@ import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
 import {
+  formatPriceDraft,
+  mergeKeywords,
+  normalizePriceDraft,
+} from "@/lib/listingInput";
+import {
   fetchCategoryChildrenBySlug,
   type CategoryChild,
   type RootCategory,
@@ -181,21 +186,6 @@ function optionalNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function normalizePriceDraft(value: string): string {
-  const cleaned = value.replace(/[^\d.]/g, "");
-  const decimalIndex = cleaned.indexOf(".");
-  if (decimalIndex < 0) return cleaned;
-  const whole = cleaned.slice(0, decimalIndex);
-  const fraction = cleaned.slice(decimalIndex + 1).replace(/\./g, "").slice(0, 2);
-  return `${whole}.${fraction}`;
-}
-
-function formatPriceDraft(value: string): string {
-  if (!value.trim()) return "";
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed.toFixed(2) : value;
-}
-
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -215,22 +205,6 @@ function plainTextToRichText(value: string): string {
 
 function hasRichTextContent(value: string): boolean {
   return value.replace(/<[^>]*>/g, "").trim().length > 0;
-}
-
-function mergeKeywords(...keywordLists: string[][]): string[] {
-  const seen = new Set<string>();
-  const merged: string[] = [];
-  for (const keywordList of keywordLists) {
-    for (const keyword of keywordList) {
-      const trimmed = keyword.trim();
-      const normalized = trimmed.toLowerCase();
-      if (trimmed && !seen.has(normalized)) {
-        seen.add(normalized);
-        merged.push(trimmed);
-      }
-    }
-  }
-  return merged;
 }
 
 function getWeightInKilograms(weight: number, unit: ListingWeightUnit): number {

@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import Image from "next/image";
 import {
   Check,
@@ -11,9 +18,15 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
+import { InputGroup } from "@/components/common/InputGroup";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
+import {
+  formatPriceDraft,
+  mergeKeywords,
+  normalizePriceDraft,
+} from "@/lib/listingInput";
 import { fetchCategories, type ApiCategory } from "@/services/categories";
 import type {
   GlobalAttribute,
@@ -103,20 +116,29 @@ interface DraftImage {
   file?: File;
 }
 
-function flattenCategoryOptions(
+function findRootCategorySlugForChild(
   categories: ApiCategory[],
-): Array<{ label: string; value: string }> {
-  return categories.flatMap((category) => [
-    { label: category.name, value: String(category.id) },
-    ...flattenCategoryOptions(category.children ?? []).map((option) => ({
-      ...option,
-      label: `${category.name} / ${option.label}`,
-    })),
-  ]);
-}
-
-function parseKeywords(value: string): string[] {
-  return [...new Set(value.split(",").map((keyword) => keyword.trim()).filter(Boolean))];
+  categoryId: number | null,
+  rootSlug?: string,
+): string | null {
+  if (categoryId === null) return null;
+  for (const category of categories) {
+    const currentRootSlug = rootSlug ?? category.slug;
+    if (
+      category.children?.some(
+        (child) => String(child.id) === String(categoryId),
+      )
+    ) {
+      return currentRootSlug;
+    }
+    const nestedMatch = findRootCategorySlugForChild(
+      category.children ?? [],
+      categoryId,
+      currentRootSlug,
+    );
+    if (nestedMatch) return nestedMatch;
+  }
+  return null;
 }
 
 function getDraftImages(images: ListingImage[]): DraftImage[] {
@@ -160,11 +182,14 @@ export default function SellerItemActionDialog({
 }: SellerItemActionDialogProps) {
   const [title, setTitle] = useState(action.listing.title);
   const [regularPrice, setRegularPrice] = useState(
-    String(action.listing.regular_price),
+    formatPriceDraft(String(action.listing.regular_price)),
   );
   const [salesPrice, setSalesPrice] = useState(
-    action.listing.sales_price === null ? "" : String(action.listing.sales_price),
+    action.listing.sales_price === null
+      ? ""
+      : formatPriceDraft(String(action.listing.sales_price)),
   );
+  const [editError, setEditError] = useState<string | null>(null);
   const [status, setStatus] = useState<SellerListingStatus>(action.listing.status);
   const [stockQuantity, setStockQuantity] = useState(
     String(action.listing.stock_quantity),
@@ -176,16 +201,14 @@ export default function SellerItemActionDialog({
   const [categoryId, setCategoryId] = useState(
     action.listing.category_id === null ? "" : String(action.listing.category_id),
   );
-  const [categoryOptions, setCategoryOptions] = useState<
-    Array<{ label: string; value: string }>
-  >([]);
+  const [mainCategories, setMainCategories] = useState<ApiCategory[]>([]);
+  const [mainCategorySlug, setMainCategorySlug] = useState("");
   const [categoriesLoading, setCategoriesLoading] = useState(
     action.type === "edit",
   );
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
-  const [keywords, setKeywords] = useState(
-    action.listing.keywords?.join(", ") ?? "",
-  );
+  const [keywords, setKeywords] = useState(action.listing.keywords ?? []);
+  const [keywordDraft, setKeywordDraft] = useState("");
   const [notifyUser, setNotifyUser] = useState(action.listing.notify_user);
   const [pricingModel, setPricingModel] = useState<ListingPricingModel | "">(
     action.listing.pricing_model ?? "",
@@ -251,20 +274,19 @@ export default function SellerItemActionDialog({
       controller.signal,
     )
       .then((categories) => {
-        const options = flattenCategoryOptions(categories);
-        const currentCategoryId = action.listing.category_id;
-        if (
-          currentCategoryId !== null &&
-          !options.some((option) => option.value === String(currentCategoryId))
-        ) {
-          options.unshift({
-            label:
-              action.listing.category?.name ??
-              `Current category (${currentCategoryId})`,
-            value: String(currentCategoryId),
-          });
-        }
-        setCategoryOptions(options);
+        setMainCategories(
+          categories.filter(
+            (category) =>
+              category.parent_id === null ||
+              category.parent_id === undefined,
+          ),
+        );
+        setMainCategorySlug(
+          findRootCategorySlugForChild(
+            categories,
+            action.listing.category_id,
+          ) ?? "",
+        );
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -296,16 +318,61 @@ export default function SellerItemActionDialog({
     delete: "Delete item",
   } satisfies Record<SellerItemAction["type"], string>;
 
+  function addKeywordTokens(keywordsToAdd: string[]) {
+    setKeywords((current) => mergeKeywords(current, keywordsToAdd));
+  }
+
+  function handleKeywordDraftChange(draft: string) {
+    const parts = draft.split(",");
+    if (parts.length > 1) addKeywordTokens(parts.slice(0, -1));
+    setKeywordDraft(parts[parts.length - 1] ?? "");
+  }
+
+  function handleKeywordKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      addKeywordTokens([keywordDraft]);
+      setKeywordDraft("");
+    } else if (event.key === "Backspace" && !keywordDraft && keywords.length > 0) {
+      setKeywords((current) => current.slice(0, -1));
+    }
+  }
+
+  function removeKeyword(keywordToRemove: string) {
+    setKeywords((current) =>
+      current.filter((keyword) => keyword !== keywordToRemove),
+    );
+  }
+
   function submitEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const nextRegularPrice = Number(regularPrice);
+    const nextSalesPrice = salesPrice.trim() ? Number(salesPrice) : null;
+    if (!Number.isFinite(nextRegularPrice) || nextRegularPrice <= 0) {
+      setEditError("Enter a regular price greater than zero.");
+      return;
+    }
+    if (
+      nextSalesPrice !== null &&
+      (!Number.isFinite(nextSalesPrice) || nextSalesPrice <= 0)
+    ) {
+      setEditError("Enter a sale price greater than zero or leave it blank.");
+      return;
+    }
+    if (nextSalesPrice !== null && nextSalesPrice > nextRegularPrice) {
+      setEditError("Sale price cannot be higher than the regular price.");
+      return;
+    }
+
+    setEditError(null);
     const listing = action.listing;
     const payload: SellerListingDetailsPatch = {
       title: title.trim(),
       description: description.trim() || null,
-      regular_price: Number(regularPrice),
-      sales_price: salesPrice === "" ? null : Number(salesPrice),
+      regular_price: nextRegularPrice,
+      sales_price: nextSalesPrice,
       status,
-      keywords: parseKeywords(keywords),
+      keywords: mergeKeywords(keywords, [keywordDraft]),
       notify_user: notifyUser,
       pricing_model:
         listing.type === "service" ? pricingModel || null : null,
@@ -513,10 +580,35 @@ export default function SellerItemActionDialog({
   }
 
   const listing = action.listing;
-  const categorySelectOptions = [
-    { label: "No category", value: "" },
-    ...categoryOptions,
-  ];
+  const selectedMainCategory = mainCategories.find(
+    (category) => category.slug === mainCategorySlug,
+  );
+  const mainCategoryOptions = mainCategories.map((category) => ({
+    label: category.name,
+    value: category.slug,
+  }));
+  const childCategoryOptions = (selectedMainCategory?.children ?? [])
+    .filter(
+      (category) =>
+        !category.type || category.type.toLowerCase() === listing.type,
+    )
+    .map((category) => ({
+      label: category.name,
+      value: String(category.id),
+    }));
+  if (
+    listing.category_id !== null &&
+    categoryId === String(listing.category_id) &&
+    listing.category &&
+    !childCategoryOptions.some(
+      (option) => option.value === String(listing.category_id),
+    )
+  ) {
+    childCategoryOptions.push({
+      label: listing.category.name,
+      value: String(listing.category_id),
+    });
+  }
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
@@ -571,19 +663,36 @@ export default function SellerItemActionDialog({
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <SelectDropdown
-                  label="Category"
-                  options={categorySelectOptions}
+                  label="Main category"
+                  options={mainCategoryOptions}
+                  value={mainCategorySlug}
+                  onChange={(event) => {
+                    setMainCategorySlug(event.target.value);
+                    setCategoryId("");
+                  }}
+                  placeholder="Choose a main category"
+                  disabled={categoriesLoading || mainCategoryOptions.length === 0}
+                />
+                <SelectDropdown
+                  label="Subcategory"
+                  options={childCategoryOptions}
                   value={categoryId}
                   onChange={(event) => setCategoryId(event.target.value)}
+                  placeholder={
+                    !mainCategorySlug
+                      ? "Select a main category first"
+                      : categoriesLoading
+                        ? "Loading subcategories…"
+                        : childCategoryOptions.length > 0
+                          ? "Choose a subcategory"
+                          : "No subcategories available"
+                  }
+                  disabled={
+                    categoriesLoading ||
+                    !mainCategorySlug ||
+                    childCategoryOptions.length === 0
+                  }
                 />
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-foreground">
-                    Listing type
-                  </span>
-                  <div className="flex min-h-11 items-center rounded-xl border border-border bg-surface px-3.5 text-sm capitalize text-muted">
-                    {listing.type}
-                  </div>
-                </div>
               </div>
               {categoriesLoading && (
                 <p className="text-xs text-muted">Loading category options…</p>
@@ -600,24 +709,68 @@ export default function SellerItemActionDialog({
                 Pricing and availability
               </h3>
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextInput
-                  label={`Regular price (${listing.currency})`}
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={regularPrice}
-                  onChange={(event) => setRegularPrice(event.target.value)}
-                  required
-                />
-                <TextInput
-                  label={`Sale price (${listing.currency})`}
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={salesPrice}
-                  onChange={(event) => setSalesPrice(event.target.value)}
-                  helperText="Leave blank to remove the sale price."
-                />
+                <InputGroup label="Regular price">
+                  <span
+                    aria-hidden="true"
+                    className="flex w-11 flex-none items-center justify-center border-r border-border bg-surface text-sm font-medium text-muted"
+                  >
+                    £
+                  </span>
+                  <TextInput
+                    aria-label="Regular price in GBP"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={14}
+                    value={regularPrice}
+                    onChange={(event) => {
+                      setRegularPrice(
+                        normalizePriceDraft(event.target.value),
+                      );
+                      setEditError(null);
+                    }}
+                    onBlur={(event) =>
+                      setRegularPrice(formatPriceDraft(event.target.value))
+                    }
+                    required
+                    disabled={isSaving}
+                    containerClassName="min-w-0 flex-1"
+                    className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+                  />
+                </InputGroup>
+                <InputGroup
+                  label="Sale price"
+                  helperText={
+                    <p className="text-xs text-muted">
+                      Optional. Must not exceed the regular price.
+                    </p>
+                  }
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex w-11 flex-none items-center justify-center border-r border-border bg-surface text-sm font-medium text-muted"
+                  >
+                    £
+                  </span>
+                  <TextInput
+                    aria-label="Sale price in GBP"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={14}
+                    value={salesPrice}
+                    onChange={(event) => {
+                      setSalesPrice(normalizePriceDraft(event.target.value));
+                      setEditError(null);
+                    }}
+                    onBlur={(event) =>
+                      setSalesPrice(formatPriceDraft(event.target.value))
+                    }
+                    disabled={isSaving}
+                    containerClassName="min-w-0 flex-1"
+                    className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+                  />
+                </InputGroup>
                 <SelectDropdown
                   label="Status"
                   options={listingStatusOptions}
@@ -750,12 +903,63 @@ export default function SellerItemActionDialog({
                   </div>
                 </div>
               )}
-              <TextInput
-                label="Search keywords"
-                value={keywords}
-                onChange={(event) => setKeywords(event.target.value)}
-                helperText="Separate keywords with commas."
-              />
+              <div className="min-w-0 space-y-1.5">
+                <label
+                  htmlFor="edit-listing-keyword-input"
+                  className="text-sm font-medium text-foreground"
+                >
+                  SEO keywords
+                </label>
+                <div
+                  role="group"
+                  aria-label="SEO keywords"
+                  className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-xl border border-border bg-background p-2 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                >
+                  {keywords.map((keyword) => (
+                    <span
+                      key={keyword}
+                      className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 py-1 pl-2.5 pr-1.5 text-xs font-medium text-primary"
+                    >
+                      <span className="break-all">{keyword}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove keyword ${keyword}`}
+                        onClick={() => removeKeyword(keyword)}
+                        disabled={isSaving}
+                        className="rounded-full p-0.5 text-primary/80 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+                      >
+                        <X size={13} aria-hidden="true" />
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    id="edit-listing-keyword-input"
+                    type="text"
+                    value={keywordDraft}
+                    onChange={(event) =>
+                      handleKeywordDraftChange(event.target.value)
+                    }
+                    onKeyDown={handleKeywordKeyDown}
+                    placeholder={
+                      keywords.length > 0 ? "Add a keyword" : "Type a keyword"
+                    }
+                    aria-label="Add an SEO keyword"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    disabled={isSaving}
+                    className="min-h-8 min-w-28 flex-1 bg-transparent px-2 text-[16px] text-foreground outline-none placeholder:text-muted"
+                  />
+                </div>
+                <p className="text-xs text-muted">
+                  Press Enter or comma to add a keyword. Press Backspace on an
+                  empty input to remove the last one.
+                </p>
+              </div>
+              {editError && (
+                <p role="alert" className="text-sm text-tertiary">
+                  {editError}
+                </p>
+              )}
               <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-foreground">
                 <input
                   type="checkbox"
