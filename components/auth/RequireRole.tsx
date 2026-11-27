@@ -3,9 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Capacitor } from "@capacitor/core";
 import axios from "axios";
 import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
-import { refreshLoginSession } from "@/services/auth";
+import {
+  getCurrentAuthSession,
+  refreshLoginSession,
+} from "@/services/auth";
 import {
   AUTH_SESSION_CLEARED_EVENT,
   clearAuthSession,
@@ -51,26 +55,25 @@ export function RequireRole({
         let session = await getAuthSession();
         if (!active) return;
 
-        if (!session) {
-          router.replace("/login");
-          return;
-        }
-
-        if (!session.user?.role) {
-          try {
+        if (Capacitor.isNativePlatform()) {
+          if (!session) {
+            router.replace("/login");
+            return;
+          }
+          if (!session.user?.role) {
+            if (!session.refresh_token) {
+              throw new Error(
+                "The saved native session is missing its refresh token.",
+              );
+            }
             session = await refreshLoginSession(session.refresh_token);
             await saveAuthSession(session);
-          } catch (error) {
-            if (
-              axios.isAxiosError(error) &&
-              [401, 403].includes(error.response?.status ?? 0)
-            ) {
-              await clearAuthSession();
-              if (active) router.replace("/login");
-              return;
-            }
-            throw error;
           }
+        } else {
+          session = session?.refresh_token
+            ? await refreshLoginSession(session.refresh_token)
+            : await getCurrentAuthSession();
+          await saveAuthSession(session);
         }
 
         if (!active) return;
@@ -90,6 +93,14 @@ export function RequireRole({
 
         setCheckState("allowed");
       } catch (error: unknown) {
+        if (
+          axios.isAxiosError(error) &&
+          [401, 403].includes(error.response?.status ?? 0)
+        ) {
+          await clearAuthSession();
+          if (active) router.replace("/login");
+          return;
+        }
         if (!active) return;
         console.error("Could not verify the saved authentication session.", error);
         setCheckError(

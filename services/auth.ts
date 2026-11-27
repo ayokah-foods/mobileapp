@@ -158,6 +158,15 @@ export async function refreshLoginSession(
   return data;
 }
 
+export async function getCurrentAuthSession(): Promise<LoginResponse> {
+  const { data } = await apiClient.get<LoginResponse>("/auth/session");
+  return data;
+}
+
+export async function logout(): Promise<void> {
+  await apiClient.post("/auth/logout");
+}
+
 export async function getLinkedInOAuthConfig(): Promise<LinkedInOAuthConfig> {
   const { data } = await apiClient.get<LinkedInOAuthConfig>(
     "/auth/linkedin/config",

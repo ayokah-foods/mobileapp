@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
+import { logout } from "@/services/auth";
 import { clearAuthSession, getAuthSession } from "@/services/authSession";
 
 export interface SellerSubMenuItem {
@@ -166,6 +167,7 @@ export default function SellerDashboardLayout({
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
+      await logout();
       await clearAuthSession();
       toast.success("You’re signed out.");
       router.replace("/login");

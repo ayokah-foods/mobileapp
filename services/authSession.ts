@@ -1,11 +1,12 @@
 import { Capacitor } from "@capacitor/core";
 
 export interface AuthSession {
-  access_token: string;
-  refresh_token: string;
-  token_type: "bearer";
+  access_token?: string;
+  refresh_token?: string;
+  token_type?: "bearer";
   country_code?: string;
   user?: {
+    id?: number;
     name: string;
     email: string;
     role: string;
@@ -43,17 +44,26 @@ function parseSession(value: unknown): AuthSession | null {
 }
 
 function isAuthSession(value: unknown): value is AuthSession {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "access_token" in value &&
+  if (typeof value !== "object" || value === null) return false;
+
+  const hasAccessToken = "access_token" in value;
+  const hasRefreshToken = "refresh_token" in value;
+  const hasTokenPair =
+    hasAccessToken &&
+    hasRefreshToken &&
     typeof value.access_token === "string" &&
-    "refresh_token" in value &&
     typeof value.refresh_token === "string" &&
     "token_type" in value &&
-    value.token_type === "bearer" &&
-    (!("country_code" in value) || typeof value.country_code === "string") &&
-    (!("user" in value) || isAuthSessionUser(value.user))
+    value.token_type === "bearer";
+  const hasUserOnly =
+    !hasAccessToken &&
+    !hasRefreshToken &&
+    "user" in value &&
+    isAuthSessionUser(value.user);
+
+  return (
+    (hasTokenPair || hasUserOnly) &&
+    (!("country_code" in value) || typeof value.country_code === "string")
   );
 }
 
@@ -73,11 +83,13 @@ function isAuthSessionUser(
 }
 
 export async function saveAuthSession(session: AuthSession): Promise<void> {
-  if (!session.access_token || !session.refresh_token) {
-    throw new Error("The authentication response did not include both tokens.");
-  }
-
   if (isNativeApp()) {
+    if (!session.access_token || !session.refresh_token) {
+      throw new Error(
+        "The authentication response did not include both tokens.",
+      );
+    }
+
     const { SecureStorage } = await import(
       "@aparajita/capacitor-secure-storage"
     );
@@ -85,19 +97,41 @@ export async function saveAuthSession(session: AuthSession): Promise<void> {
     return;
   }
 
-  browserSession = session;
+  if (typeof window === "undefined") {
+    throw new Error(
+      "Authentication sessions can only be saved in a browser or native app.",
+    );
+  }
+  if (!session.user) {
+    throw new Error("The authentication response did not include user details.");
+  }
+
+  browserSession = {
+    ...(session.country_code ? { country_code: session.country_code } : {}),
+    user: {
+      ...(session.user.id ? { id: session.user.id } : {}),
+      name: session.user.name,
+      email: session.user.email,
+      role: session.user.role,
+    },
+  };
+  window.localStorage.removeItem(SESSION_KEY);
 }
 
 export async function getAuthSession(): Promise<AuthSession | null> {
-  if (!isNativeApp()) return browserSession;
-
-  const { SecureStorage } = await import(
-    "@aparajita/capacitor-secure-storage"
-  );
-  return parseSession(await SecureStorage.get(SESSION_KEY));
+  if (isNativeApp()) {
+    const { SecureStorage } = await import(
+      "@aparajita/capacitor-secure-storage"
+    );
+    return parseSession(await SecureStorage.get(SESSION_KEY));
+  }
+  if (typeof window === "undefined") return null;
+  if (browserSession) return browserSession;
+  return parseSession(window.localStorage.getItem(SESSION_KEY));
 }
 
 export async function getAccessToken(): Promise<string | null> {
+  if (!isNativeApp()) return null;
   const session = await getAuthSession();
   return session?.access_token ?? null;
 }
@@ -108,8 +142,9 @@ export async function clearAuthSession(): Promise<void> {
       "@aparajita/capacitor-secure-storage"
     );
     await SecureStorage.remove(SESSION_KEY);
-  } else {
+  } else if (typeof window !== "undefined") {
     browserSession = null;
+    window.localStorage.removeItem(SESSION_KEY);
   }
 
   if (typeof window !== "undefined") {

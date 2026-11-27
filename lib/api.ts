@@ -1,4 +1,5 @@
 import axios from "axios";
+import { Capacitor } from "@capacitor/core";
 import {
   clearAuthSession,
   getAccessToken,
@@ -16,6 +17,14 @@ declare module "axios" {
 const RAW_API_URL =
   process.env.NEXT_PUBLIC_API_URL || "https://appi.ayokah.co.uk/v2";
 
+function isNativeApp(): boolean {
+  return typeof window !== "undefined" && Capacitor.isNativePlatform();
+}
+
+function usesBrowserCookies(): boolean {
+  return typeof window !== "undefined" && !Capacitor.isNativePlatform();
+}
+
 export const apiClient = axios.create({
   baseURL: RAW_API_URL.replace(/\/+$/, ""),
   timeout: 15000,
@@ -27,11 +36,23 @@ export const apiClient = axios.create({
 let refreshInFlight: Promise<AuthSession> | null = null;
 
 apiClient.interceptors.request.use(async (config) => {
-  if (config.url?.startsWith("/auth/")) return config;
+  if (usesBrowserCookies()) {
+    config.withCredentials = true;
+    config.headers.set("X-Auth-Transport", "cookie");
+  }
 
-  const accessToken = await getAccessToken();
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
+  if (
+    config.url?.startsWith("/auth/") &&
+    config.url !== "/auth/session"
+  ) {
+    return config;
+  }
+
+  if (isNativeApp()) {
+    const accessToken = await getAccessToken();
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    }
   }
 
   return config;
@@ -45,7 +66,8 @@ apiClient.interceptors.response.use(
       error.response?.status !== 401 ||
       !error.config ||
       error.config._authRetried ||
-      error.config.url?.startsWith("/auth/")
+      (error.config.url?.startsWith("/auth/") &&
+        error.config.url !== "/auth/session")
     ) {
       return Promise.reject(error);
     }
@@ -55,21 +77,34 @@ apiClient.interceptors.response.use(
       if (!refreshInFlight) {
         refreshInFlight = (async () => {
           const currentSession = await getAuthSession();
-          if (!currentSession?.refresh_token) {
-            throw new Error("Your session has expired. Please sign in again.");
+          if (isNativeApp()) {
+            if (!currentSession?.refresh_token) {
+              throw new Error("Your session has expired. Please sign in again.");
+            }
+            const { data } = await apiClient.post<AuthSession>(
+              "/auth/refresh-token",
+              { refresh_token: currentSession.refresh_token },
+            );
+            const refreshedSession = { ...currentSession, ...data };
+            await saveAuthSession(refreshedSession);
+            return refreshedSession;
           }
+
           const { data } = await apiClient.post<AuthSession>(
             "/auth/refresh-token",
-            { refresh_token: currentSession.refresh_token },
+            currentSession?.refresh_token
+              ? { refresh_token: currentSession.refresh_token }
+              : undefined,
           );
-          const refreshedSession = { ...currentSession, ...data };
-          await saveAuthSession(refreshedSession);
-          return refreshedSession;
+          await saveAuthSession(data);
+          return data;
         })();
       }
 
       const session = await refreshInFlight;
-      error.config.headers.Authorization = `Bearer ${session.access_token}`;
+      if (isNativeApp() && session.access_token) {
+        error.config.headers.Authorization = `Bearer ${session.access_token}`;
+      }
       return await apiClient.request(error.config);
     } catch (refreshError) {
       if (
