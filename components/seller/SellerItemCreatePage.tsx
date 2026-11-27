@@ -16,8 +16,8 @@ import {
   type GlobalAttribute,
 } from "@/services/listings";
 import {
-  fetchCategories,
-  type ApiCategory,
+  fetchRootCategories,
+  type RootCategory,
 } from "@/services/categories";
 import {
   getMySellerShop,
@@ -77,7 +77,7 @@ export default function SellerItemCreatePage() {
   const [shopLoading, setShopLoading] = useState(true);
   const [shopError, setShopError] = useState<string | null>(null);
   const [shopRetryKey, setShopRetryKey] = useState(0);
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [categories, setCategories] = useState<RootCategory[]>([]);
   const [attributes, setAttributes] = useState<GlobalAttribute[]>([]);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [attributeError, setAttributeError] = useState<string | null>(null);
@@ -111,10 +111,7 @@ export default function SellerItemCreatePage() {
     if (!shop) return;
     const controller = new AbortController();
     Promise.allSettled([
-      fetchCategories(
-        { type: shop.shop_type, only_active: true },
-        controller.signal,
-      ),
+      fetchRootCategories(controller.signal, shop.shop_type),
       fetchGlobalAttributes(controller.signal),
     ])
       .then(([categoryResult, attributeResult]) => {

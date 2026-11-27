@@ -6,21 +6,28 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ImagePlus, X } from "lucide-react";
+import { Check, ChevronDown, ImagePlus, Sparkles, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { AxiosError } from "axios";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
+import { InputGroup } from "@/components/common/InputGroup";
 import { RadioGroup } from "@/components/common/Radio";
+import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
-import { TextArea } from "@/components/common/TextArea";
 import { TextInput } from "@/components/common/TextInput";
-import type { ApiCategory } from "@/services/categories";
+import {
+  fetchCategoryChildrenBySlug,
+  type CategoryChild,
+  type RootCategory,
+} from "@/services/categories";
 import {
   createSellerListing,
+  generateSellerListingCopy,
   uploadSellerListingImages,
   type GlobalAttribute,
   type ListingPricingModel,
@@ -31,7 +38,7 @@ import type { SellerShopResponse } from "@/services/sellerOnboarding";
 
 interface SellerItemSingleFormProps {
   shop: SellerShopResponse;
-  categories: ApiCategory[];
+  categories: RootCategory[];
   attributes: GlobalAttribute[];
 }
 
@@ -43,12 +50,13 @@ interface SelectedImage {
 interface ListingFormValues {
   title: string;
   description: string;
+  mainCategorySlug: string;
   categoryId: string;
   status: "ACTIVE" | "DRAFT";
   regularPrice: string;
   salesPrice: string;
   stockQuantity: string;
-  keywords: string;
+  keywords: string[];
   notifyUser: boolean;
   weight: string;
   weightUnit: ListingWeightUnit;
@@ -100,6 +108,41 @@ const sizeUnitOptions = [
   { label: "Feet (ft)", value: "FT" },
 ];
 
+const shippingPresetKeys = ["small", "medium", "large"] as const;
+type ShippingPresetKey = (typeof shippingPresetKeys)[number];
+const shippingPresets: Record<
+  ShippingPresetKey,
+  {
+    label: string;
+    length: number;
+    width: number;
+    height: number;
+    maxWeight: number;
+  }
+> = {
+  small: {
+    label: "Small",
+    length: 60,
+    width: 40,
+    height: 20,
+    maxWeight: 5,
+  },
+  medium: {
+    label: "Medium",
+    length: 80,
+    width: 60,
+    height: 40,
+    maxWeight: 15,
+  },
+  large: {
+    label: "Large",
+    length: 140,
+    width: 80,
+    height: 60,
+    maxWeight: 35,
+  },
+};
+
 const availableDays = [
   "MONDAY",
   "TUESDAY",
@@ -132,23 +175,102 @@ function getErrorMessage(error: unknown): string {
   return "The item could not be created. Please try again.";
 }
 
-function flattenCategories(
-  categories: ApiCategory[],
-  parentNames: string[] = [],
-): Array<{ label: string; value: string }> {
-  return categories.flatMap((category) => {
-    const names = [...parentNames, category.name];
-    const current = [{ label: names.join(" / "), value: String(category.id) }];
-    return current.concat(
-      flattenCategories(category.children ?? [], names),
-    );
-  });
-}
-
 function optionalNumber(value: string): number | null {
   if (!value.trim()) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizePriceDraft(value: string): string {
+  const cleaned = value.replace(/[^\d.]/g, "");
+  const decimalIndex = cleaned.indexOf(".");
+  if (decimalIndex < 0) return cleaned;
+  const whole = cleaned.slice(0, decimalIndex);
+  const fraction = cleaned.slice(decimalIndex + 1).replace(/\./g, "").slice(0, 2);
+  return `${whole}.${fraction}`;
+}
+
+function formatPriceDraft(value: string): string {
+  if (!value.trim()) return "";
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed.toFixed(2) : value;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function plainTextToRichText(value: string): string {
+  return value
+    .trim()
+    .split(/\n{2,}/)
+    .map(
+      (paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`,
+    )
+    .join("");
+}
+
+function hasRichTextContent(value: string): boolean {
+  return value.replace(/<[^>]*>/g, "").trim().length > 0;
+}
+
+function mergeKeywords(...keywordLists: string[][]): string[] {
+  const seen = new Set<string>();
+  const merged: string[] = [];
+  for (const keywordList of keywordLists) {
+    for (const keyword of keywordList) {
+      const trimmed = keyword.trim();
+      const normalized = trimmed.toLowerCase();
+      if (trimmed && !seen.has(normalized)) {
+        seen.add(normalized);
+        merged.push(trimmed);
+      }
+    }
+  }
+  return merged;
+}
+
+function getWeightInKilograms(weight: number, unit: ListingWeightUnit): number {
+  switch (unit) {
+    case "G":
+      return weight / 1000;
+    case "LB":
+      return weight * 0.453592;
+    case "OZ":
+      return weight * 0.0283495;
+    case "KG":
+      return weight;
+  }
+}
+
+function getShippingWeightLimitError(
+  weight: string,
+  unit: ListingWeightUnit,
+  presetKey: ShippingPresetKey | "",
+): string | null {
+  if (!presetKey || !weight.trim()) return null;
+  const parsedWeight = Number(weight);
+  if (!Number.isFinite(parsedWeight) || parsedWeight < 0) return null;
+
+  const preset = shippingPresets[presetKey];
+  if (getWeightInKilograms(parsedWeight, unit) <= preset.maxWeight) return null;
+  return `${preset.label} parcel supports a maximum weight of ${preset.maxWeight} kg. Enter a lower weight or choose a larger preset.`;
+}
+
+function getShippingWeightError(
+  weight: string,
+  unit: ListingWeightUnit,
+  presetKey: ShippingPresetKey | "",
+): string | null {
+  if (!presetKey) return null;
+  const parsedWeight = Number(weight);
+  if (!weight.trim() || !Number.isFinite(parsedWeight) || parsedWeight <= 0) {
+    return "Enter the actual packed weight to use the selected parcel preset.";
+  }
+  return getShippingWeightLimitError(weight, unit, presetKey);
 }
 
 export default function SellerItemSingleForm({
@@ -157,22 +279,25 @@ export default function SellerItemSingleForm({
   attributes,
 }: SellerItemSingleFormProps) {
   const router = useRouter();
-  const categoryOptions = flattenCategories(categories);
+  const initialMainCategorySlug =
+    categories.find((category) => category.id === shop.primary_category_id)
+      ?.slug ?? "";
+  const [childCategories, setChildCategories] = useState<CategoryChild[]>([]);
+  const [childrenLoading, setChildrenLoading] = useState(
+    initialMainCategorySlug !== "",
+  );
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [childrenRetryKey, setChildrenRetryKey] = useState(0);
   const [values, setValues] = useState<ListingFormValues>(() => ({
     title: "",
     description: "",
-    categoryId:
-      shop.primary_category_id &&
-      categoryOptions.some(
-        (category) => category.value === String(shop.primary_category_id),
-      )
-        ? String(shop.primary_category_id)
-        : "",
+    mainCategorySlug: initialMainCategorySlug,
+    categoryId: "",
     status: "ACTIVE",
     regularPrice: "",
     salesPrice: "",
     stockQuantity: "0",
-    keywords: "",
+    keywords: [],
     notifyUser: false,
     weight: "",
     weightUnit: "KG",
@@ -192,6 +317,17 @@ export default function SellerItemSingleForm({
   const [imageError, setImageError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
+  const [isVariationOptionsOpen, setIsVariationOptionsOpen] = useState(false);
+  const [selectedShippingPreset, setSelectedShippingPreset] = useState<
+    ShippingPresetKey | ""
+  >("");
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [descriptionGenerationError, setDescriptionGenerationError] = useState<
+    string | null
+  >(null);
+  const [confirmDescriptionReplacement, setConfirmDescriptionReplacement] =
+    useState(false);
   const objectUrls = useRef(new Set<string>());
   const isProduct = shop.shop_type === "product";
 
@@ -203,11 +339,95 @@ export default function SellerItemSingleForm({
     [],
   );
 
+  useEffect(() => {
+    if (!values.mainCategorySlug) return;
+    const controller = new AbortController();
+    fetchCategoryChildrenBySlug(values.mainCategorySlug, controller.signal)
+      .then((children) => {
+        if (!controller.signal.aborted) {
+          setChildCategories(children);
+          setChildrenError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setChildCategories([]);
+          setChildrenError(getErrorMessage(error));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setChildrenLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [childrenRetryKey, values.mainCategorySlug]);
+
   function updateField<Key extends keyof ListingFormValues>(
     key: Key,
     value: ListingFormValues[Key],
   ) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function addKeywordTokens(keywordsToAdd: string[]) {
+    setValues((current) => ({
+      ...current,
+      keywords: mergeKeywords(current.keywords, keywordsToAdd),
+    }));
+  }
+
+  function handleKeywordDraftChange(draft: string) {
+    const parts = draft.split(",");
+    if (parts.length > 1) addKeywordTokens(parts.slice(0, -1));
+    setKeywordDraft(parts[parts.length - 1] ?? "");
+  }
+
+  function handleKeywordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      addKeywordTokens([keywordDraft]);
+      setKeywordDraft("");
+    } else if (
+      event.key === "Backspace" &&
+      !keywordDraft &&
+      values.keywords.length > 0
+    ) {
+      updateField("keywords", values.keywords.slice(0, -1));
+    }
+  }
+
+  function removeKeyword(keywordToRemove: string) {
+    updateField(
+      "keywords",
+      values.keywords.filter((keyword) => keyword !== keywordToRemove),
+    );
+  }
+
+  function updateShippingField<
+    Key extends
+      | "weight"
+      | "weightUnit"
+      | "length"
+      | "width"
+      | "height"
+      | "sizeUnit",
+  >(key: Key, value: ListingFormValues[Key]) {
+    if (key !== "weight" && key !== "weightUnit") {
+      setSelectedShippingPreset("");
+    }
+    updateField(key, value);
+  }
+
+  function applyShippingPreset(presetKey: ShippingPresetKey) {
+    const preset = shippingPresets[presetKey];
+    setSelectedShippingPreset(presetKey);
+    setValues((current) => ({
+      ...current,
+      length: String(preset.length),
+      width: String(preset.width),
+      height: String(preset.height),
+      sizeUnit: "CM",
+    }));
   }
 
   function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
@@ -269,6 +489,25 @@ export default function SellerItemSingleForm({
     }));
   }
 
+  function handleMainCategoryChange(slug: string) {
+    setChildCategories([]);
+    setChildrenError(null);
+    setChildrenLoading(slug !== "");
+    setDescriptionGenerationError(null);
+    setConfirmDescriptionReplacement(false);
+    setValues((current) => ({
+      ...current,
+      mainCategorySlug: slug,
+      categoryId: "",
+    }));
+  }
+
+  function retryChildren() {
+    setChildrenLoading(true);
+    setChildrenError(null);
+    setChildrenRetryKey((current) => current + 1);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitError(null);
@@ -283,6 +522,10 @@ export default function SellerItemSingleForm({
       setSubmitError("Enter an item name with 1 to 255 characters.");
       return;
     }
+    if (!values.mainCategorySlug || !values.categoryId) {
+      setSubmitError("Choose a main category and one of its subcategories.");
+      return;
+    }
 
     const regularPrice = Number(values.regularPrice);
     const salesPrice = values.salesPrice.trim()
@@ -292,7 +535,10 @@ export default function SellerItemSingleForm({
       setSubmitError("Enter a regular price greater than zero.");
       return;
     }
-    if (salesPrice !== null && (!Number.isFinite(salesPrice) || salesPrice <= 0)) {
+    if (
+      salesPrice !== null &&
+      (!Number.isFinite(salesPrice) || salesPrice <= 0)
+    ) {
       setSubmitError("Enter a sale price greater than zero or leave it blank.");
       return;
     }
@@ -326,7 +572,20 @@ export default function SellerItemSingleForm({
         },
       )
     ) {
-      setSubmitError("Shipping measurements must be zero or a positive number.");
+      setSubmitError(
+        "Shipping measurements must be zero or a positive number.",
+      );
+      return;
+    }
+    const shippingWeightLimitError = isProduct
+      ? getShippingWeightError(
+          values.weight,
+          values.weightUnit,
+          selectedShippingPreset,
+        )
+      : null;
+    if (shippingWeightLimitError) {
+      setSubmitError(shippingWeightLimitError);
       return;
     }
 
@@ -336,19 +595,14 @@ export default function SellerItemSingleForm({
         images.map((image) => image.file),
       );
       const selectedAttributes = Object.fromEntries(
-        Object.entries(values.attributes).filter(([, selected]) => selected.length > 0),
-      );
-      const keywords = [
-        ...new Set(
-          values.keywords
-            .split(",")
-            .map((keyword) => keyword.trim())
-            .filter(Boolean),
+        Object.entries(values.attributes).filter(
+          ([, selected]) => selected.length > 0,
         ),
-      ];
+      );
+      const keywords = mergeKeywords(values.keywords, [keywordDraft]);
 
       await createSellerListing({
-        category_id: values.categoryId ? Number(values.categoryId) : null,
+        category_id: Number(values.categoryId),
         title: values.title.trim(),
         description: values.description.trim() || null,
         type: shop.shop_type,
@@ -377,9 +631,7 @@ export default function SellerItemSingleForm({
             ? `${values.availableFrom}:00`
             : null,
         available_to:
-          !isProduct && values.availableTo
-            ? `${values.availableTo}:00`
-            : null,
+          !isProduct && values.availableTo ? `${values.availableTo}:00` : null,
         weight: isProduct ? optionalNumber(values.weight) : null,
         weight_unit: isProduct ? values.weightUnit : null,
         length: isProduct ? optionalNumber(values.length) : null,
@@ -406,8 +658,102 @@ export default function SellerItemSingleForm({
   const variationAttributes = attributes.filter(
     (attribute) =>
       attribute.is_active &&
-      (attribute.slug === "color" || attribute.name.toLowerCase().includes("size")),
+      (attribute.slug === "color" ||
+        attribute.name.toLowerCase().includes("size")),
   );
+  const selectedVariationCount = variationAttributes.reduce(
+    (count, attribute) =>
+      count + (values.attributes[attribute.slug]?.length ?? 0),
+    0,
+  );
+  const childCategoryOptions = childCategories
+    .filter((category) => category.type === shop.shop_type)
+    .map((category) => ({
+      label: category.name,
+      value: String(category.id),
+    }));
+  const selectedMainCategory = categories.find(
+    (category) => category.slug === values.mainCategorySlug,
+  );
+  const selectedChildCategory = childCategories.find(
+    (category) => String(category.id) === values.categoryId,
+  );
+  const canGenerateDescription =
+    values.title.trim().length >= 3 &&
+    values.title.trim().length <= 255 &&
+    !!selectedMainCategory &&
+    !!selectedChildCategory &&
+    !childrenLoading &&
+    !isSubmitting;
+  const hasExistingAiContent =
+    hasRichTextContent(values.description) ||
+    values.keywords.length > 0 ||
+    keywordDraft.trim().length > 0;
+
+  async function generateListingCopy() {
+    if (
+      !canGenerateDescription ||
+      !selectedMainCategory ||
+      !selectedChildCategory
+    ) {
+      setDescriptionGenerationError(
+        "Enter an item name and choose both a main category and subcategory first.",
+      );
+      return;
+    }
+
+    setIsGeneratingDescription(true);
+    setDescriptionGenerationError(null);
+    setConfirmDescriptionReplacement(false);
+    try {
+      const generatedCopy = await generateSellerListingCopy({
+        title: values.title.trim(),
+        category_name: `${selectedMainCategory.name} / ${selectedChildCategory.name}`,
+        type: shop.shop_type,
+      });
+      if (
+        generatedCopy.description.trim() ===
+        "API key missing in application configuration."
+      ) {
+        throw new Error(
+          "AI description generation is not configured. Please write the description manually or contact support.",
+        );
+      }
+      if (!generatedCopy.description.trim()) {
+        throw new Error(
+          "The AI returned an empty description. Please try again.",
+        );
+      }
+      const suggestedTitle = generatedCopy.suggested_title.trim();
+      if (!suggestedTitle || suggestedTitle.length > 255) {
+        throw new Error(
+          "The AI returned an invalid item name. Please try again.",
+        );
+      }
+      const generatedKeywords = mergeKeywords(generatedCopy.keywords);
+      if (generatedKeywords.length === 0) {
+        throw new Error("The AI returned no SEO keywords. Please try again.");
+      }
+
+      updateField("title", suggestedTitle);
+      updateField(
+        "description",
+        plainTextToRichText(generatedCopy.description),
+      );
+      updateField(
+        "keywords",
+        mergeKeywords(values.keywords, [keywordDraft], generatedKeywords),
+      );
+      setKeywordDraft("");
+      toast.success("AI title, description, and SEO keywords generated.");
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setDescriptionGenerationError(message);
+      toast.error(message);
+    } finally {
+      setIsGeneratingDescription(false);
+    }
+  }
 
   return (
     <form
@@ -426,64 +772,289 @@ export default function SellerItemSingleForm({
       <section className="space-y-4">
         <div>
           <h2 className="font-semibold text-foreground">Item details</h2>
-          <p className="mt-1 text-sm text-muted">
-            Prices use your shop wallet currency.
-          </p>
         </div>
+        <TextInput
+          label="Item name"
+          value={values.title}
+          onChange={(event) => {
+            updateField("title", event.target.value);
+            setDescriptionGenerationError(null);
+          }}
+          maxLength={255}
+          required
+          disabled={isSubmitting || isGeneratingDescription}
+        />
         <div className="grid gap-4 md:grid-cols-2">
-          <TextInput
-            label="Item name"
-            value={values.title}
-            onChange={(event) => updateField("title", event.target.value)}
-            maxLength={255}
+          <SelectDropdown
+            label="Main category"
+            options={categories.map((category) => ({
+              label: category.name,
+              value: category.slug,
+            }))}
+            value={values.mainCategorySlug}
+            onChange={(event) => handleMainCategoryChange(event.target.value)}
+            placeholder={
+              categories.length > 0
+                ? "Choose a main category"
+                : "No active categories"
+            }
+            disabled={
+              isSubmitting || isGeneratingDescription || categories.length === 0
+            }
             required
-            disabled={isSubmitting}
           />
           <SelectDropdown
-            label="Category"
-            options={categoryOptions}
+            label="Subcategory"
+            options={childCategoryOptions}
             value={values.categoryId}
-            onChange={(event) => updateField("categoryId", event.target.value)}
+            onChange={(event) => {
+              updateField("categoryId", event.target.value);
+              setDescriptionGenerationError(null);
+              setConfirmDescriptionReplacement(false);
+            }}
             placeholder={
-              categoryOptions.length > 0 ? "Choose a category (optional)" : "No active categories"
+              !values.mainCategorySlug
+                ? "Select a main category first"
+                : childrenLoading
+                  ? "Loading subcategories…"
+                  : childrenError
+                    ? "Could not load subcategories"
+                    : childCategoryOptions.length > 0
+                      ? "Choose a subcategory"
+                      : "No subcategories available"
             }
-            helperText="You can leave this blank and choose a category later."
-            disabled={isSubmitting || categoryOptions.length === 0}
+            error={childrenError ?? undefined}
+            disabled={
+              isSubmitting ||
+              isGeneratingDescription ||
+              !values.mainCategorySlug ||
+              childrenLoading ||
+              childCategoryOptions.length === 0
+            }
+            required
           />
         </div>
-        <TextArea
+        {childrenError && (
+          <button
+            type="button"
+            onClick={retryChildren}
+            disabled={isSubmitting || childrenLoading}
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50"
+          >
+            Retry loading subcategories
+          </button>
+        )}
+        {values.mainCategorySlug &&
+          !childrenLoading &&
+          !childrenError &&
+          childCategoryOptions.length === 0 && (
+            <p role="alert" className="text-sm text-tertiary">
+              This main category has no active subcategories. Choose another
+              main category to continue.
+            </p>
+          )}
+        <div className="space-y-3 rounded-xl border border-border bg-surface/50 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                Write with AI
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Creates a search-friendly item name, description, and SEO
+                keywords.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={isGeneratingDescription}
+              disabled={!canGenerateDescription || isGeneratingDescription}
+              onClick={() => {
+                if (hasExistingAiContent) {
+                  setConfirmDescriptionReplacement(true);
+                  setDescriptionGenerationError(null);
+                } else {
+                  void generateListingCopy();
+                }
+              }}
+            >
+              <Sparkles size={17} aria-hidden="true" />
+              {hasExistingAiContent
+                ? "Regenerate AI content"
+                : "Generate AI content"}
+            </Button>
+          </div>
+          <p className="text-xs text-muted">
+            Enter at least 3 characters in the item name and select a main
+            category and subcategory to enable generation.
+          </p>
+          {confirmDescriptionReplacement && (
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-foreground">
+                Apply the generated title and description? This replaces any
+                existing description and adds SEO keywords without removing your
+                current keywords.
+              </p>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmDescriptionReplacement(false)}
+                >
+                  Keep current
+                </Button>
+                <Button
+                  type="button"
+                  loading={isGeneratingDescription}
+                  disabled={isGeneratingDescription}
+                  onClick={() => void generateListingCopy()}
+                >
+                  Apply AI draft
+                </Button>
+              </div>
+            </div>
+          )}
+          {descriptionGenerationError && (
+            <p role="alert" className="text-sm text-tertiary">
+              {descriptionGenerationError}
+            </p>
+          )}
+        </div>
+        <RichTextEditor
           label="Description"
           value={values.description}
-          onChange={(event) => updateField("description", event.target.value)}
-          rows={5}
-          helperText="Explain what buyers should know about this item."
-          disabled={isSubmitting}
+          onChange={(description) => {
+            updateField("description", description);
+            setDescriptionGenerationError(null);
+          }}
+          helperText="Use the toolbar to format your description."
+          disabled={isSubmitting || isGeneratingDescription}
         />
+        <div className="min-w-0 space-y-1.5">
+          <label
+            htmlFor="listing-seo-keyword-input"
+            className="text-sm font-medium text-foreground"
+          >
+            SEO keywords
+          </label>
+          <div
+            role="group"
+            aria-label="SEO keywords"
+            className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-xl border border-border bg-background p-2 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          >
+            {values.keywords.map((keyword) => (
+              <span
+                key={keyword}
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 py-1 pl-2.5 pr-1.5 text-xs font-medium text-primary"
+              >
+                <span className="break-all">{keyword}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove keyword ${keyword}`}
+                  onClick={() => removeKeyword(keyword)}
+                  disabled={isSubmitting || isGeneratingDescription}
+                  className="rounded-full p-0.5 text-primary/80 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <input
+              id="listing-seo-keyword-input"
+              type="text"
+              value={keywordDraft}
+              onChange={(event) => handleKeywordDraftChange(event.target.value)}
+              onKeyDown={handleKeywordKeyDown}
+              placeholder={
+                values.keywords.length > 0 ? "Add a keyword" : "Type a keyword"
+              }
+              aria-label="Add an SEO keyword"
+              autoComplete="off"
+              autoCapitalize="none"
+              disabled={isSubmitting || isGeneratingDescription}
+              className="min-h-8 min-w-28 flex-1 bg-transparent px-2 text-[16px] text-foreground outline-none placeholder:text-muted"
+            />
+          </div>
+          <p className="text-xs text-muted">
+            Press Enter or comma to add a keyword. Press Backspace on an empty
+            input to remove the last one.
+          </p>
+        </div>
       </section>
 
       <section className="space-y-4 border-t border-border pt-6">
-        <h2 className="font-semibold text-foreground">Pricing and availability</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <TextInput
-            label="Regular price"
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={values.regularPrice}
-            onChange={(event) => updateField("regularPrice", event.target.value)}
-            required
-            disabled={isSubmitting}
-          />
-          <TextInput
+        <h2 className="font-semibold text-foreground">
+          Pricing and availability
+        </h2>
+        <div
+          className={`grid gap-4 ${
+            isProduct ? "sm:grid-cols-2 xl:grid-cols-3" : "sm:grid-cols-2"
+          }`}
+        >
+          <InputGroup label="Regular price">
+            <span
+              aria-hidden="true"
+              className="flex w-11 flex-none items-center justify-center border-r border-border bg-surface text-sm font-medium text-muted"
+            >
+              £
+            </span>
+            <TextInput
+              aria-label="Regular price in GBP"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={14}
+              value={values.regularPrice}
+              onChange={(event) =>
+                updateField(
+                  "regularPrice",
+                  normalizePriceDraft(event.target.value),
+                )
+              }
+              onBlur={(event) =>
+                updateField("regularPrice", formatPriceDraft(event.target.value))
+              }
+              required
+              disabled={isSubmitting}
+              containerClassName="min-w-0 flex-1"
+              className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+            />
+          </InputGroup>
+          <InputGroup
             label="Sale price"
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={values.salesPrice}
-            onChange={(event) => updateField("salesPrice", event.target.value)}
-            helperText="Optional. Must not exceed the regular price."
-            disabled={isSubmitting}
-          />
+            helperText={
+              <p className="text-xs text-muted">
+                Optional. Must not exceed the regular price.
+              </p>
+            }
+          >
+            <span
+              aria-hidden="true"
+              className="flex w-11 flex-none items-center justify-center border-r border-border bg-surface text-sm font-medium text-muted"
+            >
+              £
+            </span>
+            <TextInput
+              aria-label="Sale price in GBP"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={14}
+              value={values.salesPrice}
+              onChange={(event) =>
+                updateField(
+                  "salesPrice",
+                  normalizePriceDraft(event.target.value),
+                )
+              }
+              onBlur={(event) =>
+                updateField("salesPrice", formatPriceDraft(event.target.value))
+              }
+              disabled={isSubmitting}
+              containerClassName="min-w-0 flex-1"
+              className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+            />
+          </InputGroup>
           {isProduct ? (
             <TextInput
               label="Stock quantity"
@@ -491,12 +1062,14 @@ export default function SellerItemSingleForm({
               min="0"
               step="1"
               value={values.stockQuantity}
-              onChange={(event) => updateField("stockQuantity", event.target.value)}
+              onChange={(event) =>
+                updateField("stockQuantity", event.target.value)
+              }
               required
               disabled={isSubmitting}
             />
           ) : (
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <RadioGroup
                 name="service-pricing-model"
                 label="Service pricing model"
@@ -516,7 +1089,9 @@ export default function SellerItemSingleForm({
             <TextInput
               label="Delivery method"
               value={values.deliveryMethod}
-              onChange={(event) => updateField("deliveryMethod", event.target.value)}
+              onChange={(event) =>
+                updateField("deliveryMethod", event.target.value)
+              }
               maxLength={100}
               placeholder="Remote, on-site, in-store…"
               disabled={isSubmitting}
@@ -538,7 +1113,9 @@ export default function SellerItemSingleForm({
           name="listing-status"
           label="Listing status"
           value={values.status}
-          onChange={(value) => updateField("status", value as "ACTIVE" | "DRAFT")}
+          onChange={(value) =>
+            updateField("status", value as "ACTIVE" | "DRAFT")
+          }
           options={listingStatusOptions}
           className="grid gap-x-6 sm:grid-cols-2"
         />
@@ -548,19 +1125,48 @@ export default function SellerItemSingleForm({
         <>
           <section className="space-y-4 border-t border-border pt-6">
             <div>
-              <h2 className="font-semibold text-foreground">Shipping details</h2>
+              <h2 className="font-semibold text-foreground">
+                Shipping details
+              </h2>
               <p className="mt-1 text-sm text-muted">
-                These details are optional and can help with fulfilment.
+                These details can help with fulfilment.
               </p>
             </div>
+            <SelectDropdown
+              label="Package preset (optional)"
+              options={shippingPresetKeys.map((presetKey) => {
+                const preset = shippingPresets[presetKey];
+                return {
+                  value: presetKey,
+                  label: `${preset.label} (${preset.length} x ${preset.width} x ${preset.height} cm, max ${preset.maxWeight} kg)`,
+                };
+              })}
+              value={selectedShippingPreset}
+              placeholder="Choose a parcel size"
+              onChange={(event) =>
+                applyShippingPreset(event.target.value as ShippingPresetKey)
+              }
+              helperText="Selecting a preset fills dimensions in cm. Enter the actual packed weight below (defaults to kg); it is required with a preset and must not exceed the listed maximum."
+              disabled={isSubmitting}
+            />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <TextInput
                 label="Weight"
                 type="number"
-                min="0"
+                min={selectedShippingPreset ? "0.01" : "0"}
                 step="0.01"
                 value={values.weight}
-                onChange={(event) => updateField("weight", event.target.value)}
+                onChange={(event) =>
+                  updateShippingField("weight", event.target.value)
+                }
+                error={
+                  getShippingWeightError(
+                    values.weight,
+                    values.weightUnit,
+                    selectedShippingPreset,
+                  ) ?? undefined
+                }
+                required={Boolean(selectedShippingPreset)}
                 disabled={isSubmitting}
               />
               <SelectDropdown
@@ -568,7 +1174,10 @@ export default function SellerItemSingleForm({
                 options={weightUnitOptions}
                 value={values.weightUnit}
                 onChange={(event) =>
-                  updateField("weightUnit", event.target.value as ListingWeightUnit)
+                  updateShippingField(
+                    "weightUnit",
+                    event.target.value as ListingWeightUnit,
+                  )
                 }
                 disabled={isSubmitting}
               />
@@ -578,7 +1187,9 @@ export default function SellerItemSingleForm({
                 min="0"
                 step="0.01"
                 value={values.length}
-                onChange={(event) => updateField("length", event.target.value)}
+                onChange={(event) =>
+                  updateShippingField("length", event.target.value)
+                }
                 disabled={isSubmitting}
               />
               <TextInput
@@ -587,7 +1198,9 @@ export default function SellerItemSingleForm({
                 min="0"
                 step="0.01"
                 value={values.width}
-                onChange={(event) => updateField("width", event.target.value)}
+                onChange={(event) =>
+                  updateShippingField("width", event.target.value)
+                }
                 disabled={isSubmitting}
               />
               <TextInput
@@ -596,7 +1209,9 @@ export default function SellerItemSingleForm({
                 min="0"
                 step="0.01"
                 value={values.height}
-                onChange={(event) => updateField("height", event.target.value)}
+                onChange={(event) =>
+                  updateShippingField("height", event.target.value)
+                }
                 disabled={isSubmitting}
               />
               <SelectDropdown
@@ -604,55 +1219,129 @@ export default function SellerItemSingleForm({
                 options={sizeUnitOptions}
                 value={values.sizeUnit}
                 onChange={(event) =>
-                  updateField("sizeUnit", event.target.value as ListingSizeUnit)
+                  updateShippingField(
+                    "sizeUnit",
+                    event.target.value as ListingSizeUnit,
+                  )
                 }
                 disabled={isSubmitting}
               />
             </div>
           </section>
 
-          <section className="space-y-4 border-t border-border pt-6">
-            <div>
-              <h2 className="font-semibold text-foreground">Colors and sizes</h2>
-              <p className="mt-1 text-sm text-muted">
-                Choose from the options configured for the marketplace.
-              </p>
-            </div>
-            {variationAttributes.length === 0 ? (
-              <p className="rounded-xl bg-surface p-4 text-sm text-muted">
-                No active color or size options are available.
-              </p>
-            ) : (
-              <div className="grid gap-5 md:grid-cols-2">
-                {variationAttributes.map((attribute) => (
-                  <fieldset key={attribute.id} className="space-y-2">
-                    <legend className="text-sm font-medium text-foreground">
-                      {attribute.name}
-                    </legend>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1">
-                      {attribute.values.map((option) => (
-                        <Checkbox
-                          key={option}
-                          label={option}
-                          checked={
-                            values.attributes[attribute.slug]?.includes(option) ??
-                            false
-                          }
-                          onChange={(event) =>
-                            toggleAttributeValue(
-                              attribute.slug,
+          <section className="border-t border-border pt-6">
+            <button
+              type="button"
+              aria-expanded={isVariationOptionsOpen}
+              aria-controls="listing-variation-options"
+              onClick={() => setIsVariationOptionsOpen((isOpen) => !isOpen)}
+              className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+            >
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="font-semibold text-foreground">
+                  Colors and sizes
+                </span>
+                <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-muted">
+                  Optional
+                </span>
+                {selectedVariationCount > 0 && (
+                  <span className="text-xs font-medium text-primary">
+                    {selectedVariationCount} selected
+                  </span>
+                )}
+              </span>
+              <ChevronDown
+                size={18}
+                aria-hidden="true"
+                className={`shrink-0 text-muted transition-transform ${
+                  isVariationOptionsOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <p className="mt-1 text-xs text-muted">
+              Add color, size, or pack options if relevant. Leave empty to skip.
+            </p>
+            <div
+              id="listing-variation-options"
+              hidden={!isVariationOptionsOpen}
+              className="mt-3 space-y-3"
+            >
+              {variationAttributes.length === 0 ? (
+                <p className="rounded-xl bg-surface p-3 text-sm text-muted">
+                  No active color or size options are available.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {variationAttributes.map((attribute) => (
+                    <fieldset
+                      key={attribute.id}
+                      className="min-w-0 rounded-xl border border-border bg-surface/40 p-3"
+                    >
+                      <legend className="px-1 text-sm font-medium text-foreground">
+                        {attribute.name}
+                      </legend>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-xs text-muted">
+                          Select options
+                        </span>
+                        {(values.attributes[attribute.slug]?.length ?? 0) >
+                          0 && (
+                          <span className="text-xs font-medium text-primary">
+                            {values.attributes[attribute.slug].length} selected
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
+                        {attribute.values.map((option) => (
+                          <button
+                            key={option}
+                            type="button"
+                            aria-label={`${attribute.name}: ${option}`}
+                            aria-pressed={
+                              values.attributes[attribute.slug]?.includes(
+                                option,
+                              ) ?? false
+                            }
+                            onClick={() =>
+                              toggleAttributeValue(
+                                attribute.slug,
+                                option,
+                                !values.attributes[attribute.slug]?.includes(
+                                  option,
+                                ),
+                              )
+                            }
+                            disabled={isSubmitting}
+                            className={[
+                              "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1",
+                              "text-xs font-medium transition-colors touch-manipulation",
+                              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                              values.attributes[attribute.slug]?.includes(
+                                option,
+                              )
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-background text-foreground hover:border-primary/40 hover:bg-primary/5",
+                              "disabled:cursor-not-allowed disabled:opacity-50",
+                            ].join(" ")}
+                          >
+                            {values.attributes[attribute.slug]?.includes(
                               option,
-                              event.target.checked,
-                            )
-                          }
-                          disabled={isSubmitting}
-                        />
-                      ))}
-                    </div>
-                  </fieldset>
-                ))}
-              </div>
-            )}
+                            ) && (
+                              <Check
+                                size={14}
+                                aria-hidden="true"
+                                className="shrink-0"
+                              />
+                            )}
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         </>
       ) : (
@@ -686,14 +1375,18 @@ export default function SellerItemSingleForm({
               label="Available from"
               type="time"
               value={values.availableFrom}
-              onChange={(event) => updateField("availableFrom", event.target.value)}
+              onChange={(event) =>
+                updateField("availableFrom", event.target.value)
+              }
               disabled={isSubmitting}
             />
             <TextInput
               label="Available until"
               type="time"
               value={values.availableTo}
-              onChange={(event) => updateField("availableTo", event.target.value)}
+              onChange={(event) =>
+                updateField("availableTo", event.target.value)
+              }
               disabled={isSubmitting}
             />
           </div>
@@ -717,7 +1410,9 @@ export default function SellerItemSingleForm({
           helperText={`${images.length} of 7 images selected`}
         />
         {imageError && (
-          <p role="alert" className="text-sm text-tertiary">{imageError}</p>
+          <p role="alert" className="text-sm text-tertiary">
+            {imageError}
+          </p>
         )}
         {images.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -755,20 +1450,12 @@ export default function SellerItemSingleForm({
         {images.length < 2 && (
           <p className="flex items-center gap-2 text-xs text-muted">
             <ImagePlus size={15} aria-hidden="true" />
-            At least 2 images are required by the listing API.
+            At least 2 images are required to go live
           </p>
         )}
       </section>
 
-      <section className="space-y-4 border-t border-border pt-6">
-        <TextInput
-          label="Keywords"
-          value={values.keywords}
-          onChange={(event) => updateField("keywords", event.target.value)}
-          placeholder="e.g. handmade, cotton, summer"
-          helperText="Separate keywords with commas."
-          disabled={isSubmitting}
-        />
+      <section className="border-t border-border pt-6">
         <Checkbox
           label="Notify interested buyers"
           description="Allow the marketplace to notify interested buyers about this listing."

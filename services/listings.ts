@@ -139,6 +139,12 @@ export interface BulkListingUploadResponse {
   job_status: string;
 }
 
+export interface GeneratedSellerListingCopy {
+  suggested_title: string;
+  description: string;
+  keywords: string[];
+}
+
 interface CloudinaryListingUploadSignature {
   signature: string;
   timestamp: number;
@@ -155,6 +161,18 @@ export async function createSellerListing(
   payload: SellerListingCreatePayload,
 ): Promise<SellerListing> {
   const { data } = await apiClient.post<SellerListing>("/listings", payload);
+  return data;
+}
+
+export async function generateSellerListingCopy(payload: {
+  title: string;
+  category_name: string;
+  type: "product" | "service";
+}): Promise<GeneratedSellerListingCopy> {
+  const { data } = await apiClient.post<GeneratedSellerListingCopy>(
+    "/listings/ai-generate",
+    payload,
+  );
   return data;
 }
 

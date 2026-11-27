@@ -3,6 +3,7 @@ export * from "./TextInput";
 export * from "./InputGroup";
 export * from "./SearchInput";
 export * from "./TextArea";
+export * from "./RichTextEditor";
 export * from "./SelectDropdown";
 export * from "./Checkbox";
 export * from "./Radio";

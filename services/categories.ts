@@ -46,9 +46,10 @@ export interface CategoryChild {
 
 export async function fetchRootCategories(
   signal?: AbortSignal,
+  type?: RootCategory["type"],
 ): Promise<RootCategory[]> {
   const { data } = await apiClient.get<RootCategory[]>("/categories/root-flat", {
-    params: { only_active: true },
+    params: { only_active: true, ...(type ? { type } : {}) },
     signal,
   });
 
