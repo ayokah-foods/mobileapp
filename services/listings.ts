@@ -21,6 +21,8 @@ export interface CategoryListing {
   conversion_rate: number | null;
   conversion_applied: boolean;
   images: ListingImage[];
+  video_url?: string | null;
+  video_public_id?: string | null;
 }
 
 export interface CategoryListingsPage {
@@ -55,6 +57,7 @@ export interface SellerListing {
   id: number;
   shop_id: number;
   category_id: number | null;
+  category?: { id: number; name: string; slug: string; type: string } | null;
   title: string;
   slug: string;
   description: string | null;
@@ -68,6 +71,22 @@ export interface SellerListing {
   views: number;
   attributes: Record<string, unknown> | null;
   images: ListingImage[];
+  video_url: string | null;
+  video_public_id: string | null;
+  keywords: string[] | null;
+  notify_user: boolean;
+  pricing_model: ListingPricingModel | null;
+  delivery_method: string | null;
+  estimated_delivery_time: string | null;
+  available_days: string[] | null;
+  available_from: string | null;
+  available_to: string | null;
+  weight: number | null;
+  weight_unit: ListingWeightUnit | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  size_unit: ListingSizeUnit | null;
   created_at: string;
   updated_at: string;
 }
@@ -105,6 +124,29 @@ export type ListingPricingModel =
 
 export type ListingWeightUnit = "KG" | "G" | "LB" | "OZ";
 export type ListingSizeUnit = "CM" | "M" | "INCH" | "FT";
+
+export interface SellerListingDetailsPatch {
+  category_id?: number | null;
+  title?: string;
+  description?: string | null;
+  regular_price?: number;
+  sales_price?: number | null;
+  status?: SellerListingStatus;
+  keywords?: string[] | null;
+  notify_user?: boolean;
+  pricing_model?: ListingPricingModel | null;
+  delivery_method?: string | null;
+  estimated_delivery_time?: string | null;
+  available_days?: string[] | null;
+  available_from?: string | null;
+  available_to?: string | null;
+  weight?: number | null;
+  weight_unit?: ListingWeightUnit | null;
+  length?: number | null;
+  width?: number | null;
+  height?: number | null;
+  size_unit?: ListingSizeUnit | null;
+}
 
 export interface SellerListingCreatePayload {
   category_id: number | null;
@@ -181,6 +223,20 @@ export async function uploadSellerListingImages(
 ): Promise<Array<{ url: string; public_id: string; is_primary: boolean }>> {
   if (files.length < 2 || files.length > 7) {
     throw new Error("Choose between 2 and 7 listing images.");
+  }
+
+  const uploadedImages = await uploadSellerListingImageFiles(files);
+  return uploadedImages.map((image, index) => ({
+    ...image,
+    is_primary: index === 0,
+  }));
+}
+
+export async function uploadSellerListingImageFiles(
+  files: File[],
+): Promise<Array<{ url: string; public_id: string; is_primary: boolean }>> {
+  if (files.length < 1 || files.length > 7) {
+    throw new Error("Choose between 1 and 7 listing images.");
   }
   if (files.some((file) => !file.type.startsWith("image/"))) {
     throw new Error("Only image files can be uploaded.");
@@ -261,7 +317,7 @@ export async function uploadSellerListingImages(
       return {
         url: secureUrl.toString(),
         public_id: result.public_id,
-        is_primary: index === 0,
+        is_primary: false,
       };
     }),
   );
@@ -278,6 +334,28 @@ export async function uploadSellerListingImages(
   return uploads.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : [],
   );
+}
+
+export async function uploadSellerListingVideo(
+  listingId: number,
+  file: File,
+): Promise<{ url: string; public_id: string; bytes: number }> {
+  const maxVideoSizeBytes = 50 * 1024 * 1024;
+  if (!file.type.startsWith("video/")) {
+    throw new Error("Choose a valid video file.");
+  }
+  if (file.size === 0 || file.size > maxVideoSizeBytes) {
+    throw new Error("Video files must be 50 MB or smaller. Use a link for larger videos.");
+  }
+
+  const body = new FormData();
+  body.append("file", file);
+  const { data } = await apiClient.post<{
+    url: string;
+    public_id: string;
+    bytes: number;
+  }>(`/listings/${listingId}/video`, body);
+  return data;
 }
 
 export async function uploadBulkSellerListings(
@@ -413,16 +491,25 @@ export async function fetchGlobalAttributes(
 
 export async function patchSellerListing(
   listingId: number,
-  payload: {
-    title?: string;
-    description?: string | null;
-    regular_price?: number;
-    sales_price?: number | null;
-    status?: SellerListingStatus;
-  },
+  payload: SellerListingDetailsPatch,
 ): Promise<SellerListing> {
   const { data } = await apiClient.patch<SellerListing>(
     `/listings/${listingId}`,
+    payload,
+  );
+  return data;
+}
+
+export async function updateSellerListingMedia(
+  listingId: number,
+  payload: {
+    images: ListingImage[];
+    video_url: string | null;
+    video_public_id: string | null;
+  },
+): Promise<SellerListing> {
+  const { data } = await apiClient.patch<SellerListing>(
+    `/listings/${listingId}/media`,
     payload,
   );
   return data;

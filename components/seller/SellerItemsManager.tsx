@@ -14,6 +14,9 @@ import {
   fetchGlobalAttributes,
   fetchSellerListings,
   patchSellerListing,
+  uploadSellerListingImageFiles,
+  uploadSellerListingVideo,
+  updateSellerListingMedia,
   updateSellerListingAttributes,
   updateSellerListingStock,
   type GlobalAttribute,
@@ -163,12 +166,38 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
       const listingId = activeAction.listing.id;
       if (submission.type === "edit") {
         await patchSellerListing(listingId, {
-          title: submission.title,
-          regular_price: submission.regular_price,
-          sales_price: submission.sales_price,
-          status: submission.status,
+          ...submission.payload,
         });
         toast.success("Item updated.");
+      } else if (submission.type === "media") {
+        const newImageFiles = submission.images.flatMap((entry) =>
+          entry.file ? [entry.file] : [],
+        );
+        const uploadedImages =
+          newImageFiles.length > 0
+            ? await uploadSellerListingImageFiles(newImageFiles)
+            : [];
+        let nextUploadedImage = 0;
+        const images = submission.images.map((entry) => {
+          if (!entry.file) return entry.image;
+          const uploaded = uploadedImages[nextUploadedImage++];
+          return {
+            ...entry.image,
+            url: uploaded.url,
+            public_id: uploaded.public_id,
+          };
+        });
+
+        const uploadedVideo = submission.videoFile
+          ? await uploadSellerListingVideo(listingId, submission.videoFile)
+          : null;
+        await updateSellerListingMedia(listingId, {
+          images,
+          video_url: uploadedVideo?.url ?? submission.videoUrl,
+          video_public_id:
+            uploadedVideo?.public_id ?? submission.videoPublicId,
+        });
+        toast.success("Item media updated.");
       } else if (submission.type === "stock") {
         await updateSellerListingStock(listingId, submission.stock_quantity);
         toast.success("Stock updated.");

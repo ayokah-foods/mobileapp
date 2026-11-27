@@ -7,6 +7,7 @@ import {
   Boxes,
   ChevronLeft,
   ChevronRight,
+  ImagePlus,
   Layers3,
   Package,
   Pencil,
@@ -22,7 +23,7 @@ import type {
 } from "@/services/listings";
 
 export type SellerItemAction = {
-  type: "edit" | "stock" | "variants" | "delete";
+  type: "edit" | "media" | "stock" | "variants" | "delete";
   listing: SellerListing;
 };
 
@@ -302,6 +303,12 @@ export default function SellerItemsTable({
                           onClick={() => onAction({ type: "edit", listing: item })}
                         >
                           <Pencil size={16} aria-hidden="true" />
+                        </ActionIconButton>
+                        <ActionIconButton
+                          label={`Update images and video for ${item.title}`}
+                          onClick={() => onAction({ type: "media", listing: item })}
+                        >
+                          <ImagePlus size={16} aria-hidden="true" />
                         </ActionIconButton>
                         <ActionIconButton
                           label={`Update stock for ${item.title}`}

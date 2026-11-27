@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, PackageSearch } from "lucide-react";
+import { ArrowDown, PackageSearch, Play } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { SearchInput } from "@/components/common/SearchInput";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
@@ -274,6 +274,18 @@ export function CategoryProducts({
                     <span className="absolute left-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-foreground">
                       Service
                     </span>
+                  )}
+                  {listing.video_url && (
+                    <a
+                      href={listing.video_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Watch video for ${listing.title}`}
+                      title="Watch listing video"
+                      className="absolute bottom-2 right-2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/90 text-primary shadow-sm transition-colors hover:bg-background"
+                    >
+                      <Play size={17} fill="currentColor" aria-hidden="true" />
+                    </a>
                   )}
                 </div>
                 <div className="p-3 sm:p-4">
