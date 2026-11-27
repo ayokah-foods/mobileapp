@@ -39,37 +39,55 @@ function savePreference(preference: Exclude<Preference, null>) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-function getWebFirebaseConfig() {
-  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN;
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const messagingSenderId =
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID;
-  const appId = process.env.NEXT_PUBLIC_FIREBASE_APP_ID;
-  const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+type FirebaseWebEnvironment = {
+  NEXT_PUBLIC_FIREBASE_API_KEY: string | undefined;
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: string | undefined;
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: string | undefined;
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: string | undefined;
+  NEXT_PUBLIC_FIREBASE_APP_ID: string | undefined;
+  NEXT_PUBLIC_FIREBASE_VAPID_KEY: string | undefined;
+};
 
-  if (
-    !apiKey ||
-    !authDomain ||
-    !projectId ||
-    !messagingSenderId ||
-    !appId ||
-    !vapidKey
-  ) {
-    throw new Error(
-      "Push notifications are not configured for web. Contact support.",
-    );
+function isFirebaseWebEnvironmentConfigured(
+  variables: FirebaseWebEnvironment,
+): variables is { [Key in keyof FirebaseWebEnvironment]: string } {
+  return Object.values(variables).every(Boolean);
+}
+
+function getWebFirebaseConfig() {
+  const variables: FirebaseWebEnvironment = {
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:
+      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID:
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:
+      process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    NEXT_PUBLIC_FIREBASE_VAPID_KEY:
+      process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
+      process.env.NEXT_PUBLIC_VAPID_KEY,
+  };
+  const missing = Object.entries(variables)
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+
+  if (!isFirebaseWebEnvironmentConfigured(variables)) {
+    throw new Error(`Web push setup is missing: ${missing.join(", ")}.`);
   }
 
   const config = {
-    apiKey,
-    authDomain,
-    projectId,
-    messagingSenderId,
-    appId,
+    apiKey: variables.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: variables.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: variables.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    messagingSenderId: variables.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: variables.NEXT_PUBLIC_FIREBASE_APP_ID,
   };
 
-  return { config, vapidKey };
+  return {
+    config,
+    vapidKey: variables.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
+  };
 }
 
 async function getWebMessaging() {
@@ -239,6 +257,19 @@ async function unsubscribeFromNotifications() {
   savePreference("dismissed");
 }
 
+function getNotificationErrorMessage(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : fallback;
+
+  if (
+    message.includes("installations/request-failed") ||
+    message.includes("403 PERMISSION_DENIED")
+  ) {
+    return "Firebase Installations API is enabled, but rejected this browser request. In Google Cloud Console → APIs & Services → Credentials, check that the web API key used by NEXT_PUBLIC_FIREBASE_API_KEY allows this site's HTTP referrer and the Firebase Installations API. Confirm the Firebase web app config belongs to this project.";
+  }
+
+  return message;
+}
+
 export function NotificationPrompt() {
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
@@ -277,9 +308,10 @@ export function NotificationPrompt() {
       setStatus("idle");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not enable notifications. Please try again.",
+        getNotificationErrorMessage(
+          error,
+          "We could not enable notifications. Please try again.",
+        ),
       );
       setStatus("error");
     }
@@ -294,9 +326,10 @@ export function NotificationPrompt() {
       setStatus("idle");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not update this device. Please try again.",
+        getNotificationErrorMessage(
+          error,
+          "We could not update this device. Please try again.",
+        ),
       );
       setStatus("error");
     }
@@ -385,6 +418,7 @@ export function NotificationPrompt() {
         </section>
       ) : (
         <button
+          hidden={preference === "enabled"}
           type="button"
           onClick={() => setSettingsOpen(true)}
           aria-label="Notification settings"
