@@ -85,6 +85,20 @@
     color: var(--foreground);
     border-top: 1px solid var(--border);
   }
+
+  .ayokah-social-link {
+    color: var(--primary);
+  }
+
+  .ayokah-social-link:hover {
+    color: var(--tertiary);
+    background-color: var(--background);
+  }
+
+  .ayokah-social-link:focus-visible {
+    outline-color: var(--primary);
+  }
+
   /* Bottom mobile navigation bar with safe-area bottom inset */
   .ayokah-bottom-nav {
     padding-bottom: env(safe-area-inset-bottom);

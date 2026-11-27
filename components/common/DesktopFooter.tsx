@@ -2,7 +2,12 @@
 
 import React from "react";
 import Link from "next/link";
-import { ShieldCheck, Globe, Mail } from "lucide-react";
+import {
+  Mail,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+} from "lucide-react";
 import { Logo } from "./Logo";
 import {
   buildWhatsAppSupportUrl,
@@ -32,6 +37,8 @@ const DEFAULT_COMPANY_LINKS: FooterLinkItem[] = [
   { label: "Contact Us", href: "/contact" },
   { label: "Categories", href: "/categories" },
   { label: "Wishlist", href: "/wishlist" },
+  { label: "Products", href: "/products" },
+  { label: "Services", href: "/services" },
 ];
 
 const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
@@ -39,6 +46,10 @@ const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
   { label: "Track Order", href: "/track-order" },
   { label: "FAQ", href: "/faq" },
   { label: "Cart", href: "/cart" },
+  { label: "Report item", href: "/report" },
+  { label: "How to order item", href: "/how-to-order" },
+
+
 ];
 
 const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
@@ -46,8 +57,110 @@ const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Cookie Policy", href: "/cookies" },
   { label: "Refund & Return Policy", href: "/refunds" },
-  { label: "App & Store Disclosures", href: "/store-disclosures" },
+  { label: "Seller Center help", href: "/seller-center-help" },
 ];
+
+type SocialPlatform =
+  | "facebook"
+  | "tiktok"
+  | "instagram"
+  | "whatsapp"
+  | "phone"
+  | "linkedin"
+  | "youtube";
+
+const SOCIAL_LINKS: {
+  label: string;
+  href: string;
+  platform: SocialPlatform;
+}[] = [
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/ayokahfoods",
+    platform: "facebook",
+  },
+  {
+    label: "TikTok",
+    href: "https://www.tiktok.com/@ayokahfoods",
+    platform: "tiktok",
+  },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/ayokahfoods",
+    platform: "instagram",
+  },
+  {
+    label: "WhatsApp",
+    href: "https://wa.me/2349018954943",
+    platform: "whatsapp",
+  },
+  {
+    label: "Call Àyòkáh",
+    href: "tel:+2349018954943",
+    platform: "phone",
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/company/ayokahfoods",
+    platform: "linkedin",
+  },
+  {
+    label: "YouTube",
+    href: "https://www.youtube.com/@ayokahfoods",
+    platform: "youtube",
+  },
+];
+
+function SocialIcon({ platform }: { platform: SocialPlatform }) {
+  const iconProps = {
+    "aria-hidden": true as const,
+    className: "size-[19px]",
+    viewBox: "0 0 24 24",
+  };
+
+  switch (platform) {
+    case "facebook":
+      return (
+        <svg {...iconProps} fill="currentColor">
+          <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.1c0-.9.3-1.5 1.6-1.5h1.7V3.9c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V10H7.3v3h2.8v8h3.4Z" />
+        </svg>
+      );
+    case "tiktok":
+      return (
+        <svg {...iconProps} fill="currentColor">
+          <path d="M19.6 6.7a5.6 5.6 0 0 1-3.4-3.4 6 6 0 0 1-.3-1.7h-3.5v13.6a2.9 2.9 0 1 1-2-2.8V8.8a6.7 6.7 0 1 0 5.5 6.6V8.5a9.1 9.1 0 0 0 5.3 1.7V6.8a5.6 5.6 0 0 1-1.6-.1Z" />
+        </svg>
+      );
+    case "instagram":
+      return (
+        <svg {...iconProps} fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "whatsapp":
+      return (
+        <svg {...iconProps} fill="currentColor">
+          <path d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.5 0 .2 5.3.2 11.9c0 2.1.5 4.1 1.6 5.9L.1 24l6.3-1.7a11.9 11.9 0 0 0 5.7 1.5h.1c6.5 0 11.8-5.4 11.8-11.9a11.8 11.8 0 0 0-3.5-8.4Zm-8.4 18.3h-.1a9.9 9.9 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.7-.2-.3a9.9 9.9 0 0 1-1.5-5.3c0-5.4 4.4-9.9 9.9-9.9a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.9-9.9 9.9Zm5.4-7.4c-.3-.1-1.8-.9-2.1-1-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.4.2-.7.1a8.1 8.1 0 0 1-2.4-1.5 9 9 0 0 1-1.6-2c-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-.9-2.2c-.2-.6-.5-.5-.7-.5H7.8c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5l1.7.6c.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.3-.6-.4Z" />
+        </svg>
+      );
+    case "phone":
+      return <Phone size={19} strokeWidth={2} aria-hidden="true" />;
+    case "linkedin":
+      return (
+        <svg {...iconProps} fill="currentColor">
+          <path d="M5.2 3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM3.3 9h3.8v12H3.3zM9.5 9h3.6v1.6h.1a4 4 0 0 1 3.6-2c3.9 0 4.6 2.5 4.6 5.7V21h-3.8v-6c0-1.4 0-3.2-2-3.2s-2.3 1.5-2.3 3.1V21H9.5z" />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg {...iconProps} fill="currentColor">
+          <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6z" />
+        </svg>
+      );
+  }
+}
 
 export function DesktopFooter({
   companyName = "Àyòkáh",
@@ -108,10 +221,39 @@ export function DesktopFooter({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 hover:text-primary transition-colors w-fit"
               >
-                <Globe size={15} className="text-primary shrink-0" />
+                <MessageCircle size={15} className="text-primary shrink-0" />
                 <span>WhatsApp Support: {supportPhoneDisplay}</span>
               </a>
             </div>
+
+            <nav aria-label="Àyòkáh social media and contact">
+              <ul className="flex flex-wrap items-center gap-3">
+                {SOCIAL_LINKS.map(({ label, href, platform }) => (
+                  <li key={label}>
+                    <a
+                      href={
+                        platform === "whatsapp"
+                          ? whatsappHref
+                          : platform === "phone"
+                            ? `tel:${supportPhoneDisplay.replace(/[^\d+]/g, "")}`
+                            : href
+                      }
+                      aria-label={label}
+                      title={label}
+                      className="ayokah-social-link inline-flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                      target={platform === "phone" ? undefined : "_blank"}
+                      rel={
+                        platform === "phone"
+                          ? undefined
+                          : "noopener noreferrer"
+                      }
+                    >
+                      <SocialIcon platform={platform} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </div>
 
           {/* Company Column */}

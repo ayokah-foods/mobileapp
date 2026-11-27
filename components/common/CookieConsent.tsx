@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiClient } from "@/lib/api";
+import Link from "next/link";
 
 type ConsentChoice = "accepted" | "rejected";
 type SyncStatus = "idle" | "error";
@@ -115,9 +116,15 @@ export function CookieConsent() {
         >
           <h2 className="text-base font-heading font-bold">Privacy choices</h2>
           <p className="mt-1.5 text-sm text-muted leading-snug">
-            Essential cookies keep Àyòkáh running. Optional analytics track
-            basic device and approximate country data only—no IP storage or GPS.
-            Change anytime.
+            Essential cookies keep Àyòkáh running. For further information on
+            how we use cookies you can read our{" "}
+            <Link href="/privacy" className="underline">
+              Privacy Policy
+            </Link>{" "}
+            and{" "}
+            <Link href="/cookies" className="underline">
+              Cookies Policy
+            </Link>
           </p>
           {syncStatus === "error" && (
             <p
