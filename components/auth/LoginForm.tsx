@@ -49,11 +49,7 @@ export function LoginForm() {
 
   return (
     <section className="space-y-6" aria-labelledby="login-heading">
-      <header>
-        <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          <LogIn size={14} aria-hidden="true" />
-          Welcome back
-        </p>
+      <header> 
         <h1
           id="login-heading"
           className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl"

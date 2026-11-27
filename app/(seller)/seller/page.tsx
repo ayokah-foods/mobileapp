@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import SellerDashboardStats from "@/components/seller/SellerDashboardStats";
 import SellerDashboardGreeting from "@/components/seller/SellerDashboardGreeting";
+import SellerItemsManager from "@/components/seller/SellerItemsManager";
 import { getAuthSession } from "@/services/authSession";
 
 export default function SellerDashboardPage() {
@@ -29,6 +30,7 @@ export default function SellerDashboardPage() {
     <div className="mx-auto w-full max-w-screen-2xl space-y-8">
       <SellerDashboardGreeting userName={userName} />
       <SellerDashboardStats />
+      <SellerItemsManager mode="overview" />
     </div>
   );
 }

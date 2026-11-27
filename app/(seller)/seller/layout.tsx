@@ -51,9 +51,8 @@ const sellerNavigation: SellerNavItem[] = [
     icon: ListChecks,
     children: [
       { label: "All Items", href: "/seller/items", icon: ListChecks },
-      { label: "Items Coupons", href: "/seller/items/coupons", icon: ListChecks },
-      { label: "Items Stocks", href: "/seller/items/stocks", icon: ListChecks },
-      { label: "Items Variants", href: "/seller/items/variants", icon: ListChecks },
+      { label: "Stock Management", href: "/seller/items/stocks", icon: ListChecks },
+      { label: "Item Variations", href: "/seller/items/variants", icon: ListChecks },
       { label: "Add New Item", href: "/seller/items/new", icon: PlusCircle },
     ],
   },

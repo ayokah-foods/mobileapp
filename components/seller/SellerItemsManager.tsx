@@ -1,0 +1,251 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
+import SellerItemActionDialog, {
+  type SellerItemActionSubmission,
+} from "@/components/seller/SellerItemActionDialog";
+import SellerItemsTable, {
+  type SellerItemAction,
+} from "@/components/seller/SellerItemsTable";
+import {
+  deleteSellerListing,
+  fetchGlobalAttributes,
+  fetchSellerListings,
+  patchSellerListing,
+  updateSellerListingAttributes,
+  updateSellerListingStock,
+  type GlobalAttribute,
+  type SellerListing,
+  type SellerListingStatus,
+} from "@/services/listings";
+
+export type SellerItemsMode = "overview" | "items" | "stock" | "variants";
+
+interface SellerItemsManagerProps {
+  mode: SellerItemsMode;
+}
+
+const pageCopy: Record<
+  SellerItemsMode,
+  { heading: string; description: string }
+> = {
+  overview: {
+    heading: "Your items",
+    description: "A quick look at the latest items in your shop.",
+  },
+  items: {
+    heading: "All items",
+    description: "Search, update, and manage the items in your shop.",
+  },
+  stock: {
+    heading: "Stock management",
+    description: "Keep listing quantities accurate and spot low stock.",
+  },
+  variants: {
+    heading: "Item variations",
+    description: "Manage the colors and sizes available for each item.",
+  },
+};
+
+function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item) =>
+          typeof item === "object" &&
+          item !== null &&
+          "msg" in item &&
+          typeof item.msg === "string"
+            ? item.msg
+            : null,
+        )
+        .filter((message): message is string => message !== null);
+      if (messages.length > 0) return messages.join(" ");
+    }
+  }
+  if (error instanceof Error) return error.message;
+  return "Something went wrong. Please try again.";
+}
+
+export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
+  const isOverview = mode === "overview";
+  const limit = 10;
+  const [items, setItems] = useState<SellerListing[]>([]);
+  const [total, setTotal] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [status, setStatus] = useState<SellerListingStatus | "">("");
+  const [listingType, setListingType] = useState<"product" | "service" | "">("");
+  const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [activeAction, setActiveAction] = useState<SellerItemAction | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [attributes, setAttributes] = useState<GlobalAttribute[] | null>(null);
+  const [attributesLoading, setAttributesLoading] = useState(false);
+  const [attributesError, setAttributesError] = useState<string | null>(null);
+
+  const offset = isOverview ? 0 : (page - 1) * limit;
+  const copy = pageCopy[mode];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchSellerListings(
+      {
+        limit,
+        offset,
+        search: isOverview ? undefined : searchTerm || undefined,
+        status: isOverview || !status ? undefined : status,
+        listingType: isOverview || !listingType ? undefined : listingType,
+      },
+      controller.signal,
+    )
+      .then((response) => {
+        setItems(response.items);
+        setTotal(response.total);
+        setLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setItems([]);
+          setTotal(0);
+          setLoadError(getErrorMessage(error));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [isOverview, listingType, offset, reloadKey, searchTerm, status]);
+
+  useEffect(() => {
+    if (isOverview) return;
+    const timeoutId = window.setTimeout(() => setSearchTerm(search.trim()), 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [isOverview, search]);
+
+  const closeAction = useCallback(() => setActiveAction(null), []);
+
+  async function loadAttributes() {
+    if (attributes !== null) return;
+    setAttributesLoading(true);
+    setAttributesError(null);
+    try {
+      const loadedAttributes = await fetchGlobalAttributes();
+      setAttributes(loadedAttributes.filter((attribute) => attribute.is_active));
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setAttributesError(message);
+      toast.error(`Could not load variation options: ${message}`);
+    } finally {
+      setAttributesLoading(false);
+    }
+  }
+
+  function openAction(action: SellerItemAction) {
+    setActiveAction(action);
+    if (action.type === "variants" && attributes === null) {
+      void loadAttributes();
+    }
+  }
+
+  async function submitAction(submission: SellerItemActionSubmission) {
+    if (!activeAction) return;
+
+    setIsSaving(true);
+    try {
+      const listingId = activeAction.listing.id;
+      if (submission.type === "edit") {
+        await patchSellerListing(listingId, {
+          title: submission.title,
+          regular_price: submission.regular_price,
+          sales_price: submission.sales_price,
+          status: submission.status,
+        });
+        toast.success("Item updated.");
+      } else if (submission.type === "stock") {
+        await updateSellerListingStock(listingId, submission.stock_quantity);
+        toast.success("Stock updated.");
+      } else if (submission.type === "variants") {
+        await updateSellerListingAttributes(listingId, submission.attributes);
+        toast.success("Variations updated.");
+      } else {
+        await deleteSellerListing(listingId);
+        toast.success("Item deleted.");
+      }
+
+      setActiveAction(null);
+      if (submission.type === "delete" && items.length === 1 && page > 1) {
+        setPage((current) => current - 1);
+      }
+      setIsLoading(true);
+      setReloadKey((current) => current + 1);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <SellerItemsTable
+        mode={mode}
+        heading={copy.heading}
+        description={copy.description}
+        items={items}
+        total={total}
+        limit={limit}
+        page={page}
+        isLoading={isLoading}
+        error={loadError}
+        search={search}
+        status={status}
+        listingType={listingType}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setPage(1);
+          setIsLoading(value.trim() !== searchTerm);
+        }}
+        onStatusChange={(value) => {
+          setStatus(value);
+          setPage(1);
+          setIsLoading(true);
+        }}
+        onTypeChange={(value) => {
+          setListingType(value);
+          setPage(1);
+          setIsLoading(true);
+        }}
+        onPageChange={(nextPage) => {
+          setPage(nextPage);
+          setIsLoading(true);
+        }}
+        onRetry={() => {
+          setLoadError(null);
+          setIsLoading(true);
+          setReloadKey((current) => current + 1);
+        }}
+        onAction={openAction}
+      />
+      {activeAction && (
+        <SellerItemActionDialog
+          key={`${activeAction.type}-${activeAction.listing.id}`}
+          action={activeAction}
+          attributes={attributes}
+          attributesLoading={attributesLoading}
+          attributesError={attributesError}
+          isSaving={isSaving}
+          onClose={closeAction}
+          onSubmit={submitAction}
+        />
+      )}
+    </>
+  );
+}
