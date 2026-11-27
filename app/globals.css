@@ -79,6 +79,12 @@
 }
 
 @layer components {
+  /* Desktop footer surface & border anchored to global tokens */
+  .ayokah-footer {
+    background-color: var(--surface);
+    color: var(--foreground);
+    border-top: 1px solid var(--border);
+  }
   /* Bottom mobile navigation bar with safe-area bottom inset */
   .ayokah-bottom-nav {
     padding-bottom: env(safe-area-inset-bottom);

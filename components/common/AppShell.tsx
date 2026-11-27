@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
 import { MobileFooterNav } from "./MobileFooterNav";
+import { CookieConsent } from "./CookieConsent";
+import { DesktopFooter } from "./DesktopFooter";
 
 function MarketplaceHeader() {
   const router = useRouter();
@@ -57,7 +59,9 @@ export function AppShell({
     <QueryClientProvider client={queryClient}>
       <MarketplaceHeader />
       <main className="flex-1 w-full pb-24 md:pb-0">{children}</main>
+      <DesktopFooter />
       <MobileFooterNav cartCount={cartCount} wishlistCount={wishlistCount} />
+      <CookieConsent />
     </QueryClientProvider>
   );
 }
