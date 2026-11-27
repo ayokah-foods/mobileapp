@@ -2,25 +2,140 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #18181b;
+  --surface: #f9fafb;
+  --muted: #71717a;
+  --border: #e4e4e7;
+
+  /* Brand Colors from Àyòkáh Logo */
+  --primary: #b8640b;
+  --primary-foreground: #ffffff;
+  --secondary: #18181b;
+  --secondary-foreground: #ffffff;
+  --tertiary: #b92519;
+  --tertiary-foreground: #ffffff;
 }
 
 @theme inline {
+  --font-sans: var(--font-elms-sans), sans-serif;
+  --font-heading: var(--font-bricolage), sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --surface: #141416;
+    --muted: #a1a1aa;
+    --border: #27272a;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+  }
+
+  /* Guarantee iOS WKWebView never zooms in on any form field */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+}
+
+@layer components {
+  /* Bottom mobile navigation bar with safe-area bottom inset */
+  .ayokah-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+    background-color: var(--background);
+    border-top: 1px solid var(--border);
+    color: var(--foreground);
+  }
+
+  /* Floating WhatsApp button anchored above the bottom bar + safe area */
+  .ayokah-wa-fab {
+    bottom: calc(env(safe-area-inset-bottom) + 5rem);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .ayokah-wa-fab-badge {
+    background-color: var(--tertiary);
+    color: var(--tertiary-foreground);
+  }
+  /* Safe-area aware sticky header */
+  .ayokah-header {
+    padding-top: env(safe-area-inset-top);
+    background-color: var(--background);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* African woven geometric accent ribbon using global brand tokens */
+  .ayokah-kente-strip {
+    height: 4px;
+    width: 100%;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--primary) 0px,
+      var(--primary) 24px,
+      var(--secondary) 24px,
+      var(--secondary) 36px,
+      var(--tertiary) 36px,
+      var(--tertiary) 48px,
+      var(--secondary) 48px,
+      var(--secondary) 60px
+    );
+  }
+
+  /* Drawer safe-area padding for notched iPhones & Android gesture bars */
+  .ayokah-drawer {
+    padding-top: calc(env(safe-area-inset-top) + 1rem);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  /* Hide scrollbars cleanly for horizontal category strip */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
