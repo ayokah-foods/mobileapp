@@ -256,20 +256,26 @@ export function CategoryProducts({
                 className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
               >
                 <div className="relative aspect-square overflow-hidden bg-surface">
-                  {image ? (
-                    <Image
-                      src={image}
-                      alt={listing.title}
-                      fill
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                      unoptimized
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-muted">
-                      <PackageSearch size={34} aria-hidden="true" />
-                    </div>
-                  )}
+                  <Link
+                    href={`/item/${encodeURIComponent(listing.slug)}`}
+                    aria-label={`View ${listing.title}`}
+                    className="absolute inset-0 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    {image ? (
+                      <Image
+                        src={image}
+                        alt={listing.title}
+                        fill
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                        unoptimized
+                        className="object-cover transition-transform duration-300 hover:scale-105"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center text-muted">
+                        <PackageSearch size={34} aria-hidden="true" />
+                      </div>
+                    )}
+                  </Link>
                   {listing.type === "service" && (
                     <span className="absolute left-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-foreground">
                       Service
@@ -290,18 +296,33 @@ export function CategoryProducts({
                 </div>
                 <div className="p-3 sm:p-4">
                   <h3 className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground">
-                    {listing.title}
+                    <Link
+                      href={`/item/${encodeURIComponent(listing.slug)}`}
+                      className="transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      {listing.title}
+                    </Link>
                   </h3>
                   <p className="mt-2 font-bold text-primary">
                     {formatCurrency(price, listing.display_currency)}
                   </p>
                   {listing.display_sales_price !== null && (
-                    <p className="text-xs text-muted line-through">
-                      {formatCurrency(
-                        listing.display_regular_price,
-                        listing.display_currency,
-                      )}
-                    </p>
+                    <>
+                      <p className="text-xs text-muted line-through">
+                        {formatCurrency(
+                          listing.display_regular_price,
+                          listing.display_currency,
+                        )}
+                      </p>
+                      <span className="mt-1 inline-flex rounded-full bg-tertiary/10 px-2 py-0.5 text-[10px] font-bold text-tertiary">
+                        {Math.round(
+                          ((listing.display_regular_price - listing.display_sales_price) /
+                            listing.display_regular_price) *
+                            100,
+                        )}
+                        % off
+                      </span>
+                    </>
                   )}
                 </div>
               </article>

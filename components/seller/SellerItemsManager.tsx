@@ -48,7 +48,7 @@ const pageCopy: Record<
   },
   variants: {
     heading: "Item variations",
-    description: "Manage the colors and sizes available for each item.",
+    description: "Manage type-specific options and prices for each item.",
   },
 };
 
@@ -199,10 +199,18 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
         });
         toast.success("Item media updated.");
       } else if (submission.type === "stock") {
-        await updateSellerListingStock(listingId, submission.stock_quantity);
+        await updateSellerListingStock(
+          listingId,
+          submission.adjustment,
+          submission.note ?? undefined,
+        );
         toast.success("Stock updated.");
       } else if (submission.type === "variants") {
-        await updateSellerListingAttributes(listingId, submission.attributes);
+        await updateSellerListingAttributes(
+          listingId,
+          submission.attributes,
+          submission.variant_prices,
+        );
         toast.success("Variations updated.");
       } else {
         await deleteSellerListing(listingId);

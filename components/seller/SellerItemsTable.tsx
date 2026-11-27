@@ -62,6 +62,8 @@ const typeOptions = [
   { label: "Services", value: "service" },
 ];
 
+const LOW_STOCK_THRESHOLD = 5;
+
 function formatPrice(amount: number, currency: string): string {
   return new Intl.NumberFormat(undefined, {
     style: "currency",
@@ -235,7 +237,11 @@ export default function SellerItemsTable({
                 const image =
                   item.images?.find((listingImage) => listingImage.is_primary) ??
                   item.images?.[0];
-                const stockIsLow = item.stock_quantity > 0 && item.stock_quantity < 5;
+                const stockIsLow =
+                  item.stock_quantity > 0 &&
+                  item.stock_quantity < LOW_STOCK_THRESHOLD;
+                const stockIsOut = item.stock_quantity === 0;
+                const showStockAlert = stockIsLow || stockIsOut;
 
                 return (
                   <tr
@@ -258,9 +264,30 @@ export default function SellerItemsTable({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="max-w-56 truncate font-medium text-foreground">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p
+                              className={[
+                                "max-w-56 truncate text-foreground",
+                                mode === "stock" && showStockAlert
+                                  ? "font-bold"
+                                  : "font-medium",
+                              ].join(" ")}
+                            >
                             {item.title}
-                          </p>
+                            </p>
+                            {mode === "stock" && showStockAlert && (
+                              <span
+                                className={[
+                                  "inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold",
+                                  stockIsOut
+                                    ? "bg-tertiary/10 text-tertiary"
+                                    : "bg-amber-100 text-amber-900",
+                                ].join(" ")}
+                              >
+                                {stockIsOut ? "Out of stock" : "Low stock"}
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-0.5 text-xs text-muted">
                             {item.sku ? `SKU ${item.sku}` : item.slug}
                           </p>
@@ -286,7 +313,9 @@ export default function SellerItemsTable({
                               : "text-foreground"
                         }
                       >
-                        {item.stock_quantity === 0
+                        {mode === "stock"
+                          ? item.stock_quantity
+                          : item.stock_quantity === 0
                           ? "Out of stock"
                           : stockIsLow
                             ? `Low · ${item.stock_quantity}`

@@ -632,8 +632,9 @@ export default function SellerItemSingleForm({
   const variationAttributes = attributes.filter(
     (attribute) =>
       attribute.is_active &&
-      (attribute.slug === "color" ||
-        attribute.name.toLowerCase().includes("size")),
+      (!attribute.listing_type ||
+        attribute.listing_type === "both" ||
+        attribute.listing_type === shop.shop_type),
   );
   const selectedVariationCount = variationAttributes.reduce(
     (count, attribute) =>
@@ -1213,7 +1214,7 @@ export default function SellerItemSingleForm({
             >
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-semibold text-foreground">
-                  Colors and sizes
+                  Variations
                 </span>
                 <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-muted">
                   Optional
@@ -1233,7 +1234,7 @@ export default function SellerItemSingleForm({
               />
             </button>
             <p className="mt-1 text-xs text-muted">
-              Add color, size, or pack options if relevant. Leave empty to skip.
+              Add relevant options for this listing type. Leave empty to skip.
             </p>
             <div
               id="listing-variation-options"
@@ -1242,7 +1243,7 @@ export default function SellerItemSingleForm({
             >
               {variationAttributes.length === 0 ? (
                 <p className="rounded-xl bg-surface p-3 text-sm text-muted">
-                  No active color or size options are available.
+                  No active variation options are available for this listing type.
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1432,7 +1433,7 @@ export default function SellerItemSingleForm({
       <section className="border-t border-border pt-6">
         <Checkbox
           label="Notify interested buyers"
-          description="Allow the marketplace to notify interested buyers about this listing."
+          description="Email verified customers who wishlisted an active item in this category when this listing is published."
           checked={values.notifyUser}
           onChange={(event) => updateField("notifyUser", event.target.checked)}
           disabled={isSubmitting}

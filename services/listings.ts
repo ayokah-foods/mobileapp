@@ -1,9 +1,25 @@
+import axios from "axios";
 import { apiClient } from "@/lib/api";
 
 export interface ListingImage {
   url: string;
   public_id?: string | null;
   is_primary?: boolean;
+}
+
+export interface ListingVariantPrice {
+  attributes: Record<string, string>;
+  price: number;
+}
+
+export interface InventoryMovement {
+  id: number;
+  quantity_before: number;
+  quantity_change: number;
+  quantity_after: number;
+  reason: string;
+  note: string | null;
+  created_at: string;
 }
 
 export interface CategoryListing {
@@ -23,6 +39,26 @@ export interface CategoryListing {
   images: ListingImage[];
   video_url?: string | null;
   video_public_id?: string | null;
+  variant_prices?: ListingVariantPrice[] | null;
+}
+
+export interface PublicListingDetail extends CategoryListing {
+  shop_id: number;
+  category_id: number | null;
+  description: string | null;
+  status: "ACTIVE";
+  stock_quantity: number;
+  views: number;
+  attributes: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+  shop: {
+    name: string;
+    slug: string;
+    state: string | null;
+    country: string | null;
+  } | null;
+  category: { id: number; name: string; slug: string; type: string } | null;
 }
 
 export interface CategoryListingsPage {
@@ -70,6 +106,7 @@ export interface SellerListing {
   stock_quantity: number;
   views: number;
   attributes: Record<string, unknown> | null;
+  variant_prices: ListingVariantPrice[] | null;
   images: ListingImage[];
   video_url: string | null;
   video_public_id: string | null;
@@ -111,6 +148,7 @@ export interface GlobalAttribute {
   name: string;
   slug: string;
   values: string[];
+  listing_type: "product" | "service" | "both";
   is_required: boolean;
   is_active: boolean;
 }
@@ -437,6 +475,24 @@ export async function fetchPublicListings(
   return data;
 }
 
+export async function fetchPublicListingBySlug(
+  slug: string,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<PublicListingDetail | null> {
+  try {
+    const { data } = await apiClient.get<PublicListingDetail>(
+      `/listings/details/${encodeURIComponent(slug)}`,
+      { headers: getRequestHeaders(requestContext) },
+    );
+    return data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 export async function fetchCategoryListingsBySlug(
   slug: string,
   params: CategoryListingsParams = {},
@@ -517,11 +573,23 @@ export async function updateSellerListingMedia(
 
 export async function updateSellerListingStock(
   listingId: number,
-  stockQuantity: number,
+  adjustment: number,
+  note?: string,
 ): Promise<SellerListing> {
   const { data } = await apiClient.patch<SellerListing>(
     `/listings/${listingId}/stock`,
-    { stock_quantity: stockQuantity },
+    { adjustment, note },
+  );
+  return data;
+}
+
+export async function fetchSellerListingStockMovements(
+  listingId: number,
+  signal?: AbortSignal,
+): Promise<InventoryMovement[]> {
+  const { data } = await apiClient.get<InventoryMovement[]>(
+    `/listings/${listingId}/stock/movements`,
+    { signal },
   );
   return data;
 }
@@ -529,10 +597,11 @@ export async function updateSellerListingStock(
 export async function updateSellerListingAttributes(
   listingId: number,
   attributes: Record<string, unknown>,
+  variantPrices: ListingVariantPrice[],
 ): Promise<SellerListing> {
   const { data } = await apiClient.patch<SellerListing>(
     `/listings/${listingId}/attributes`,
-    { attributes },
+    { attributes, variant_prices: variantPrices },
   );
   return data;
 }

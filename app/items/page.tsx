@@ -12,10 +12,10 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Browse products",
   description: "Discover products and services from trusted Àyòkáh sellers.",
-  alternates: { canonical: "/products" },
+  alternates: { canonical: "/items" },
   openGraph: {
     type: "website",
-    url: "/products",
+    url: "/items",
     title: "Browse products",
     description: "Discover products and services from trusted Àyòkáh sellers.",
   },
@@ -45,7 +45,7 @@ export default async function ProductsPage() {
         "@type": "ListItem",
         position: 2,
         name: "Products",
-        item: `${SITE_URL}/products`,
+        item: `${SITE_URL}/items`,
       },
     ],
   }).replace(/</g, "\\u003c");

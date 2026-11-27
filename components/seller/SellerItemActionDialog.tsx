@@ -28,14 +28,17 @@ import {
   normalizePriceDraft,
 } from "@/lib/listingInput";
 import { fetchCategories, type ApiCategory } from "@/services/categories";
-import type {
-  GlobalAttribute,
-  ListingImage,
-  ListingPricingModel,
-  ListingSizeUnit,
-  ListingWeightUnit,
-  SellerListingDetailsPatch,
-  SellerListingStatus,
+import {
+  fetchSellerListingStockMovements,
+  type GlobalAttribute,
+  type InventoryMovement,
+  type ListingImage,
+  type ListingPricingModel,
+  type ListingSizeUnit,
+  type ListingVariantPrice,
+  type ListingWeightUnit,
+  type SellerListingDetailsPatch,
+  type SellerListingStatus,
 } from "@/services/listings";
 import type { SellerItemAction } from "./SellerItemsTable";
 
@@ -51,8 +54,12 @@ export type SellerItemActionSubmission =
       videoUrl: string | null;
       videoPublicId: string | null;
     }
-  | { type: "stock"; stock_quantity: number }
-  | { type: "variants"; attributes: Record<string, unknown> }
+  | { type: "stock"; adjustment: number; note: string | null }
+  | {
+      type: "variants";
+      attributes: Record<string, unknown>;
+      variant_prices: ListingVariantPrice[];
+    }
   | { type: "delete" };
 
 interface SellerItemActionDialogProps {
@@ -107,6 +114,7 @@ const availableDayOptions = [
 
 const maxListingImages = 7;
 const maxListingVideoSize = 50 * 1024 * 1024;
+const maxVariantCombinations = 100;
 
 interface DraftImage {
   key: string;
@@ -163,11 +171,52 @@ function getInitialSelections(
   ) as Record<string, string[]>;
 }
 
-function getVariationAttributes(attributes: GlobalAttribute[] | null) {
+function getVariationAttributes(
+  attributes: GlobalAttribute[] | null,
+  listingType: "product" | "service",
+) {
   return (attributes ?? []).filter(
     (attribute) =>
       attribute.is_active &&
-      (attribute.slug === "color" || attribute.name.toLowerCase().includes("size")),
+      (!attribute.listing_type ||
+        attribute.listing_type === "both" ||
+        attribute.listing_type === listingType),
+  );
+}
+
+function getVariantKey(attributes: Record<string, string>): string {
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(attributes).sort(([left], [right]) =>
+        left.localeCompare(right),
+      ),
+    ),
+  );
+}
+
+function getVariantCombinations(
+  selectedValues: Record<string, string[]>,
+  attributes: GlobalAttribute[],
+): Array<Record<string, string>> {
+  let combinations: Array<Record<string, string>> = [{}];
+  for (const attribute of attributes) {
+    const values = selectedValues[attribute.slug] ?? [];
+    if (values.length === 0) continue;
+    combinations = combinations.flatMap((combination) =>
+      values.map((value) => ({ ...combination, [attribute.slug]: value })),
+    );
+  }
+  return combinations.filter((combination) => Object.keys(combination).length > 0);
+}
+
+function getInitialVariantPriceDrafts(
+  variantPrices: ListingVariantPrice[] | null,
+): Record<string, string> {
+  return Object.fromEntries(
+    (variantPrices ?? []).map((variantPrice) => [
+      getVariantKey(variantPrice.attributes),
+      String(variantPrice.price),
+    ]),
   );
 }
 
@@ -191,12 +240,21 @@ export default function SellerItemActionDialog({
   );
   const [editError, setEditError] = useState<string | null>(null);
   const [status, setStatus] = useState<SellerListingStatus>(action.listing.status);
-  const [stockQuantity, setStockQuantity] = useState(
-    String(action.listing.stock_quantity),
+  const [stockAdjustment, setStockAdjustment] = useState("");
+  const [stockNote, setStockNote] = useState("");
+  const [stockError, setStockError] = useState<string | null>(null);
+  const [stockMovements, setStockMovements] = useState<InventoryMovement[]>([]);
+  const [stockHistoryLoading, setStockHistoryLoading] = useState(
+    action.type === "stock",
   );
+  const [stockHistoryError, setStockHistoryError] = useState<string | null>(null);
   const [selectedValues, setSelectedValues] = useState<Record<string, string[]>>(
     () => getInitialSelections(action.listing.attributes),
   );
+  const [variantPriceDrafts, setVariantPriceDrafts] = useState<
+    Record<string, string>
+  >(() => getInitialVariantPriceDrafts(action.listing.variant_prices));
+  const [variantError, setVariantError] = useState<string | null>(null);
   const [description, setDescription] = useState(action.listing.description ?? "");
   const [categoryId, setCategoryId] = useState(
     action.listing.category_id === null ? "" : String(action.listing.category_id),
@@ -297,6 +355,30 @@ export default function SellerItemActionDialog({
       })
       .finally(() => {
         if (!controller.signal.aborted) setCategoriesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [action]);
+
+  useEffect(() => {
+    if (action.type !== "stock") return;
+    const controller = new AbortController();
+    void fetchSellerListingStockMovements(
+      action.listing.id,
+      controller.signal,
+    )
+      .then(setStockMovements)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setStockHistoryError(
+            error instanceof Error
+              ? error.message
+              : "Could not load stock history.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setStockHistoryLoading(false);
       });
 
     return () => controller.abort();
@@ -545,13 +627,35 @@ export default function SellerItemActionDialog({
 
   function submitStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit({ type: "stock", stock_quantity: Number(stockQuantity) });
+    const adjustment = Number(stockAdjustment);
+    if (
+      !stockAdjustment.trim() ||
+      !Number.isInteger(adjustment) ||
+      adjustment === 0
+    ) {
+      setStockError("Enter a non-zero whole number of units to add or remove.");
+      return;
+    }
+    if (action.listing.stock_quantity + adjustment < 0) {
+      setStockError("The adjustment cannot reduce stock below zero.");
+      return;
+    }
+    setStockError(null);
+    onSubmit({
+      type: "stock",
+      adjustment,
+      note: stockNote.trim() || null,
+    });
   }
 
   function submitVariations(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const availableAttributes = getVariationAttributes(
+      attributes,
+      action.listing.type,
+    );
     const managedSlugs = new Set(
-      getVariationAttributes(attributes).map((attribute) => attribute.slug),
+      availableAttributes.map((attribute) => attribute.slug),
     );
     const preservedAttributes = Object.fromEntries(
       Object.entries(action.listing.attributes ?? {}).filter(
@@ -563,13 +667,34 @@ export default function SellerItemActionDialog({
         ([slug, values]) => managedSlugs.has(slug) && values.length > 0,
       ),
     );
+    const combinations = getVariantCombinations(selected, availableAttributes);
+    if (combinations.length > maxVariantCombinations) {
+      setVariantError(
+        `Choose fewer options to manage prices for no more than ${maxVariantCombinations} combinations.`,
+      );
+      return;
+    }
+    const variantPrices: ListingVariantPrice[] = [];
+    for (const combination of combinations) {
+      const draft = variantPriceDrafts[getVariantKey(combination)]?.trim();
+      if (!draft) continue;
+      const price = Number(draft);
+      if (!Number.isFinite(price) || price <= 0 || !/^\d+(\.\d{1,2})?$/.test(draft)) {
+        setVariantError("Variant prices must be greater than zero with up to 2 decimals.");
+        return;
+      }
+      variantPrices.push({ attributes: combination, price });
+    }
+    setVariantError(null);
     onSubmit({
       type: "variants",
       attributes: { ...preservedAttributes, ...selected },
+      variant_prices: variantPrices,
     });
   }
 
   function toggleValue(slug: string, value: string, checked: boolean) {
+    setVariantError(null);
     setSelectedValues((current) => {
       const currentValues = current[slug] ?? [];
       const nextValues = checked
@@ -580,6 +705,16 @@ export default function SellerItemActionDialog({
   }
 
   const listing = action.listing;
+  const availableVariationAttributes = getVariationAttributes(
+    attributes,
+    listing.type,
+  );
+  const selectedVariantCombinations = getVariantCombinations(
+    selectedValues,
+    availableVariationAttributes,
+  );
+  const tooManyVariantCombinations =
+    selectedVariantCombinations.length > maxVariantCombinations;
   const selectedMainCategory = mainCategories.find(
     (category) => category.slug === mainCategorySlug,
   );
@@ -1158,19 +1293,97 @@ export default function SellerItemActionDialog({
         )}
 
         {action.type === "stock" && (
-          <form onSubmit={submitStock} className="space-y-4 p-5">
+          <form onSubmit={submitStock} className="space-y-5 p-5">
+            <div className="rounded-xl border border-border bg-surface/50 p-4">
+              <p className="text-sm text-muted">Current stock</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">
+                {action.listing.stock_quantity} units
+              </p>
+            </div>
             <TextInput
-              label="Available quantity"
+              label="Stock adjustment"
               type="number"
-              min="0"
               step="1"
-              value={stockQuantity}
-              onChange={(event) => setStockQuantity(event.target.value)}
+              value={stockAdjustment}
+              onChange={(event) => {
+                setStockAdjustment(event.target.value);
+                setStockError(null);
+              }}
+              helperText="Use a positive number to add stock or a negative number to remove stock."
               required
             />
-            <p className="text-sm text-muted">
-              Stock is tracked for this listing. Set it to zero when unavailable.
+            <TextInput
+              label="Adjustment note (optional)"
+              value={stockNote}
+              onChange={(event) => setStockNote(event.target.value)}
+              maxLength={255}
+              placeholder="e.g. New delivery received"
+            />
+            <p className="text-sm font-medium text-foreground">
+              New stock:{" "}
+              {stockAdjustment.trim() && Number.isInteger(Number(stockAdjustment))
+                ? action.listing.stock_quantity + Number(stockAdjustment)
+                : action.listing.stock_quantity}{" "}
+              units
             </p>
+            {stockError && (
+              <p role="alert" className="text-sm text-tertiary">
+                {stockError}
+              </p>
+            )}
+            <section className="space-y-3 border-t border-border pt-4">
+              <h3 className="font-semibold text-foreground">
+                Recent stock activity
+              </h3>
+              {stockHistoryLoading ? (
+                <p className="text-sm text-muted">Loading stock activity…</p>
+              ) : stockHistoryError ? (
+                <p role="alert" className="text-sm text-tertiary">
+                  {stockHistoryError}
+                </p>
+              ) : stockMovements.length === 0 ? (
+                <p className="text-sm text-muted">
+                  No stock changes have been recorded yet.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {stockMovements.map((movement) => (
+                    <li
+                      key={movement.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                    >
+                      <div>
+                        <p className="font-medium text-foreground">
+                          {movement.quantity_before} → {movement.quantity_after} units
+                        </p>
+                        <p className="text-xs text-muted">
+                          {movement.note || movement.reason}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span
+                          className={[
+                            "rounded-full px-2.5 py-1 text-xs font-bold",
+                            movement.quantity_change > 0
+                              ? "bg-green-100 text-green-800"
+                              : "bg-tertiary/10 text-tertiary",
+                          ].join(" ")}
+                        >
+                          {movement.quantity_change > 0 ? "+" : ""}
+                          {movement.quantity_change}
+                        </span>
+                        <time
+                          dateTime={movement.created_at}
+                          className="mt-1 block text-[11px] text-muted"
+                        >
+                          {new Date(movement.created_at).toLocaleString()}
+                        </time>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
             <div className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
@@ -1186,18 +1399,19 @@ export default function SellerItemActionDialog({
           <form onSubmit={submitVariations} className="space-y-5 p-5">
             {attributesLoading ? (
               <p className="py-6 text-center text-sm text-muted">
-                Loading available colors and sizes…
+                Loading variation options…
               </p>
             ) : attributesError ? (
               <p role="alert" className="rounded-xl bg-surface p-4 text-sm text-tertiary">
                 {attributesError}
               </p>
-            ) : getVariationAttributes(attributes).length === 0 ? (
+            ) : availableVariationAttributes.length === 0 ? (
               <p className="rounded-xl bg-surface p-4 text-sm text-muted">
-                No active color or size options are configured yet.
+                No active variation options are configured for this{" "}
+                {listing.type}.
               </p>
             ) : (
-              getVariationAttributes(attributes).map((attribute) => (
+              availableVariationAttributes.map((attribute) => (
                 <fieldset key={attribute.id} className="space-y-3">
                   <legend className="font-medium text-foreground">
                     {attribute.name}
@@ -1236,6 +1450,63 @@ export default function SellerItemActionDialog({
                 </fieldset>
               ))
             )}
+            {selectedVariantCombinations.length > 0 && (
+              <section className="space-y-3 rounded-xl border border-border p-4">
+                <div>
+                  <h3 className="font-semibold text-foreground">
+                    Variant prices
+                  </h3>
+                  <p className="mt-1 text-sm text-muted">
+                    Set an absolute price for a specific combination. Leave it
+                    blank to use the listing price.
+                  </p>
+                </div>
+                {tooManyVariantCombinations ? (
+                  <p role="alert" className="text-sm text-tertiary">
+                    There are {selectedVariantCombinations.length} combinations.
+                    Select no more than {maxVariantCombinations} combinations to
+                    manage variant prices.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {selectedVariantCombinations.map((combination) => {
+                      const label = availableVariationAttributes
+                        .filter((attribute) => combination[attribute.slug])
+                        .map(
+                          (attribute) =>
+                            `${attribute.name}: ${combination[attribute.slug]}`,
+                        )
+                        .join(" · ");
+                      const key = getVariantKey(combination);
+                      return (
+                        <TextInput
+                          key={key}
+                          label={label}
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={variantPriceDrafts[key] ?? ""}
+                          onChange={(event) => {
+                            setVariantPriceDrafts((current) => ({
+                              ...current,
+                              [key]: event.target.value,
+                            }));
+                            setVariantError(null);
+                          }}
+                          helperText={`Price in ${listing.currency}`}
+                          disabled={isSaving}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+            {variantError && (
+              <p role="alert" className="text-sm text-tertiary">
+                {variantError}
+              </p>
+            )}
             <div className="flex justify-end gap-3 border-t border-border pt-4">
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
@@ -1246,7 +1517,8 @@ export default function SellerItemActionDialog({
                 disabled={
                   attributesLoading ||
                   !!attributesError ||
-                  getVariationAttributes(attributes).length === 0
+                  availableVariationAttributes.length === 0 ||
+                  tooManyVariantCombinations
                 }
               >
                 Save variations
