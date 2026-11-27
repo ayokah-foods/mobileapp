@@ -34,9 +34,7 @@ export function RequireRole({
 
   useEffect(() => {
     const handleSessionCleared = () => {
-      setCheckState("checking");
-      setCheckError(null);
-      setRetryCount((count) => count + 1);
+      router.replace("/login");
     };
 
     window.addEventListener(AUTH_SESSION_CLEARED_EVENT, handleSessionCleared);
@@ -45,7 +43,7 @@ export function RequireRole({
         AUTH_SESSION_CLEARED_EVENT,
         handleSessionCleared,
       );
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     let active = true;

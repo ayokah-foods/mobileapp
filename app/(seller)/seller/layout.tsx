@@ -166,17 +166,32 @@ export default function SellerDashboardLayout({
 
   const handleLogout = async () => {
     setLoggingOut(true);
+    let serverLogoutFailed = false;
+    let deviceClearFailed = false;
     try {
       await logout();
-      await clearAuthSession();
-      toast.success("You’re signed out.");
-      router.replace("/login");
-      router.refresh();
     } catch (error) {
-      console.error("Could not clear the seller authentication session.", error);
-      toast.error("Could not sign out. Please try again.");
-      setLoggingOut(false);
+      serverLogoutFailed = true;
+      console.error("Could not clear the server authentication cookies.", error);
     }
+
+    try {
+      await clearAuthSession();
+    } catch (error) {
+      console.error("Could not clear the seller session from this device.", error);
+      deviceClearFailed = true;
+    }
+
+    if (deviceClearFailed) {
+      toast.error("Could not fully clear sign-in data from this device.");
+    } else if (serverLogoutFailed) {
+      toast.error(
+        "Signed out on this device, but the server could not confirm logout.",
+      );
+    } else {
+      toast.success("You’re signed out.");
+    }
+    router.replace("/login");
   };
 
   // Resolve header title from child match first, then parent match
