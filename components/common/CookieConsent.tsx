@@ -156,6 +156,7 @@ export function CookieConsent() {
         </section>
       ) : (
         <button
+          hidden
           type="button"
           onClick={() => setSettingsOpen(true)}
           className="ayokah-cookie-trigger fixed left-4 z-40 min-h-10 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground shadow-md hover:bg-surface touch-manipulation"

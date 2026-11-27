@@ -2,12 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  Mail,
-  MessageCircle,
-  Phone,
-  ShieldCheck,
-} from "lucide-react";
+import { Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react";
 import { Logo } from "./Logo";
 import {
   buildWhatsAppSupportUrl,
@@ -33,31 +28,29 @@ export interface DesktopFooterProps {
 }
 
 const DEFAULT_COMPANY_LINKS: FooterLinkItem[] = [
-  { label: "About Us", href: "/about" },
-  { label: "Contact Us", href: "/contact" },
-  { label: "Categories", href: "/categories" },
   { label: "Wishlist", href: "/wishlist" },
-  { label: "Products", href: "/products" },
   { label: "Services", href: "/services" },
+  { label: "Products", href: "/products" },
+  { label: "Categories", href: "/categories" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "About Us", href: "/about" },
 ];
 
 const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
-  { label: "Shipping & Delivery", href: "/shipping" },
-  { label: "Track Order", href: "/track-order" },
   { label: "FAQ", href: "/faq" },
   { label: "Cart", href: "/cart" },
   { label: "Report item", href: "/report" },
+  { label: "Track Order", href: "/track-order" },
   { label: "How to order item", href: "/how-to-order" },
-
-
+  { label: "Shipping & Delivery", href: "/shipping" },
 ];
 
 const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
+  { label: "Cookie Policy", href: "/cookies" },
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms & Conditions", href: "/terms" },
-  { label: "Cookie Policy", href: "/cookies" },
   { label: "Refund & Return Policy", href: "/refunds" },
-  { label: "Seller Center help", href: "/seller-center-help" },
+  { label: "Become a Seller", href: "/become-a-seller" },
 ];
 
 type SocialPlatform =
@@ -163,7 +156,7 @@ function SocialIcon({ platform }: { platform: SocialPlatform }) {
 }
 
 export function DesktopFooter({
-  companyName = "Àyòkáh",
+  companyName = "Àyòkáh UK Ltd",
   contactEmail = "support@ayokah.co.uk",
   supportPhoneDisplay = "+234 901 895 4943",
   supportWhatsappNumber = "2349018954943",
@@ -184,7 +177,7 @@ export function DesktopFooter({
       customerName,
       cartCount,
     },
-    supportWhatsappNumber
+    supportWhatsappNumber,
   );
 
   return (
@@ -243,9 +236,7 @@ export function DesktopFooter({
                       className="ayokah-social-link inline-flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                       target={platform === "phone" ? undefined : "_blank"}
                       rel={
-                        platform === "phone"
-                          ? undefined
-                          : "noopener noreferrer"
+                        platform === "phone" ? undefined : "noopener noreferrer"
                       }
                     >
                       <SocialIcon platform={platform} />
@@ -278,7 +269,7 @@ export function DesktopFooter({
           {/* Customer Care & Shipping Column */}
           <div className="col-span-3 flex flex-col gap-3">
             <h2 className="text-sm font-heading font-bold uppercase tracking-wider text-foreground">
-              Customer Care &amp; Shipping
+              Customer Care
             </h2>
             <ul className="flex flex-col gap-2.5 text-sm">
               {supportLinks.map((item) => (
@@ -297,7 +288,6 @@ export function DesktopFooter({
           {/* Legal & Store Review Requirements Column */}
           <div className="col-span-3 flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-primary shrink-0" />
               <h2 className="text-sm font-heading font-bold uppercase tracking-wider text-foreground">
                 Legal &amp; Policies
               </h2>
