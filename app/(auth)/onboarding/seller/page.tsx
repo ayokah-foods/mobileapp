@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SellerOnboardingForm } from "@/components/auth/SellerOnboardingForm";
+import { RequireRole } from "@/components/auth/RequireRole";
 
 export const metadata: Metadata = {
   title: "Complete seller setup",
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function SellerOnboardingPage() {
-  return <SellerOnboardingForm />;
+  return (
+    <RequireRole role="seller">
+      <SellerOnboardingForm />
+    </RequireRole>
+  );
 }

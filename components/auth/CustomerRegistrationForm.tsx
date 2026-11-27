@@ -17,6 +17,7 @@ import {
   loginWithGoogle,
   type LinkedInOAuthConfig,
 } from "@/services/auth";
+import { getRoleHomePath } from "@/services/authRoutes";
 import { saveAuthSession } from "@/services/authSession";
 import { saveOAuthFlowState } from "@/services/oauthFlowState";
 
@@ -85,9 +86,7 @@ export function CustomerRegistrationForm() {
       const session = await loginWithGoogle(credential);
       await saveAuthSession(session);
       toast.success("You’re signed in.");
-      router.replace(
-        session.user.role === "seller" ? "/onboarding/seller" : "/",
-      );
+      router.replace(getRoleHomePath(session.user.role) ?? "/");
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {

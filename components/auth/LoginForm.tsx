@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { TextInput } from "@/components/common/TextInput";
 import { loginSeller } from "@/services/auth";
+import { getRoleHomePath } from "@/services/authRoutes";
 import { saveAuthSession } from "@/services/authSession";
 
 function getErrorMessage(error: unknown): string {
@@ -38,9 +39,7 @@ export function LoginForm() {
       });
       await saveAuthSession(session);
       toast.success("You’re signed in.");
-      router.replace(
-        session.user.role === "seller" ? "/onboarding/seller" : "/",
-      );
+      router.replace(getRoleHomePath(session.user.role) ?? "/");
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {

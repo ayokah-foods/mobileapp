@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import { AxiosError } from "axios";
 import { loginWithLinkedIn } from "@/services/auth";
+import { getRoleHomePath } from "@/services/authRoutes";
 import { saveAuthSession } from "@/services/authSession";
 import { consumeOAuthFlowState } from "@/services/oauthFlowState";
 
@@ -53,9 +54,7 @@ export function LinkedInCallback() {
 
         const session = await loginWithLinkedIn(code);
         await saveAuthSession(session);
-        router.replace(
-          session.user.role === "seller" ? "/onboarding/seller" : "/",
-        );
+        router.replace(getRoleHomePath(session.user.role) ?? "/");
       })
       .catch((reason: unknown) => setError(errorMessage(reason)));
   }, [router, searchParams]);

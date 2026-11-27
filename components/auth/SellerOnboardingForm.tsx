@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import axios, { AxiosError } from "axios";
 import {
   ArrowLeft,
@@ -114,6 +115,7 @@ function getSuggestedCountry(countries: Country[], preferredCode?: string) {
 }
 
 export function SellerOnboardingForm() {
+  const router = useRouter();
   const [step, setStep] = useState<OnboardingStep>("storefront");
   const [shop, setShop] = useState<SellerShopResponse | null>(null);
   const [profile, setProfile] = useState<SellerProfileResponse | null>(null);
@@ -212,6 +214,12 @@ export function SellerOnboardingForm() {
       active = false;
     };
   }, [loadAttempt]);
+
+  useEffect(() => {
+    if (!loading && step === "complete") {
+      router.replace("/seller");
+    }
+  }, [loading, router, step]);
 
   useEffect(() => {
     if (step !== "storefront") return;
@@ -863,10 +871,10 @@ export function SellerOnboardingForm() {
               : "Your storefront and payout details are saved. We’ll let you know when your identity review is complete."}
           </p>
           <Link
-            href="/"
+            href="/seller"
             className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            Continue to Àyòkáh
+            Continue to dashboard
             <ArrowRight size={17} aria-hidden="true" />
           </Link>
         </section>

@@ -148,6 +148,16 @@ export async function loginSeller(
   return data;
 }
 
+export async function refreshLoginSession(
+  refreshToken: string,
+): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>(
+    "/auth/refresh-token",
+    { refresh_token: refreshToken },
+  );
+  return data;
+}
+
 export async function getLinkedInOAuthConfig(): Promise<LinkedInOAuthConfig> {
   const { data } = await apiClient.get<LinkedInOAuthConfig>(
     "/auth/linkedin/config",

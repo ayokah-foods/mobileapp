@@ -13,7 +13,7 @@ import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 
-const AUTH_PAGE_PATHS = [
+const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/become-a-seller",
   "/seller-fees",
   "/onboarding",
@@ -29,6 +29,10 @@ const AUTH_PAGE_PATHS = [
   "/confirm-otp",
   "/verify-email",
   "/confirm-email",
+  "/dashboard",
+  "/seller",
+  "/account",
+  "/admin",
 ];
 
 function MarketplaceHeader() {
@@ -66,7 +70,7 @@ export function AppShell({
   wishlistCount = 0,
 }: AppShellProps) {
   const pathname = usePathname();
-  const isAuthPage = AUTH_PAGE_PATHS.some(
+  const isStandalonePage = MARKETPLACE_SHELL_EXCLUDED_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
   const [queryClient] = useState(
@@ -84,7 +88,7 @@ export function AppShell({
   return (
     <QueryClientProvider client={queryClient}>
       <NativeOAuthRedirectHandler />
-      {!isAuthPage && (
+      {!isStandalonePage && (
         <>
           <AnnouncementBanner />
           <MarketplaceHeader />
@@ -92,12 +96,12 @@ export function AppShell({
       )}
       <main
         className={`flex-1 w-full ${
-          isAuthPage ? "" : "pb-24 md:pb-0"
+          isStandalonePage ? "" : "pb-24 md:pb-0"
         }`}
       >
         {children}
       </main>
-      {!isAuthPage && (
+      {!isStandalonePage && (
         <>
           <DesktopFooter />
           <MobileFooterNav cartCount={cartCount} wishlistCount={wishlistCount} />

@@ -5,9 +5,15 @@ export interface AuthSession {
   refresh_token: string;
   token_type: "bearer";
   country_code?: string;
+  user?: {
+    name: string;
+    email: string;
+    role: string;
+  };
 }
 
 const SESSION_KEY = "ayokah_auth_session";
+export const AUTH_SESSION_CLEARED_EVENT = "ayokah:auth-session-cleared";
 let browserSession: AuthSession | null = null;
 
 function isNativeApp(): boolean {
@@ -46,7 +52,23 @@ function isAuthSession(value: unknown): value is AuthSession {
     typeof value.refresh_token === "string" &&
     "token_type" in value &&
     value.token_type === "bearer" &&
-    (!("country_code" in value) || typeof value.country_code === "string")
+    (!("country_code" in value) || typeof value.country_code === "string") &&
+    (!("user" in value) || isAuthSessionUser(value.user))
+  );
+}
+
+function isAuthSessionUser(
+  value: unknown,
+): value is NonNullable<AuthSession["user"]> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "email" in value &&
+    typeof value.email === "string" &&
+    "role" in value &&
+    typeof value.role === "string"
   );
 }
 
@@ -81,11 +103,16 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 export async function clearAuthSession(): Promise<void> {
-  browserSession = null;
-  if (!isNativeApp()) return;
+  if (isNativeApp()) {
+    const { SecureStorage } = await import(
+      "@aparajita/capacitor-secure-storage"
+    );
+    await SecureStorage.remove(SESSION_KEY);
+  } else {
+    browserSession = null;
+  }
 
-  const { SecureStorage } = await import(
-    "@aparajita/capacitor-secure-storage"
-  );
-  await SecureStorage.remove(SESSION_KEY);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_SESSION_CLEARED_EVENT));
+  }
 }
