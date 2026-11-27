@@ -321,7 +321,10 @@ export function Header({
                       onClick={() => setAccountOpen(false)}
                       className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
                     >
-                      <PackageSearch size={18} className="text-primary shrink-0" />
+                      <PackageSearch
+                        size={18}
+                        className="text-primary shrink-0"
+                      />
                       <span className="flex-1 truncate">Track Order</span>
                     </Link>
 
@@ -331,7 +334,10 @@ export function Header({
                       onClick={() => setAccountOpen(false)}
                       className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
                     >
-                      <ShoppingCart size={18} className="text-primary shrink-0" />
+                      <ShoppingCart
+                        size={18}
+                        className="text-primary shrink-0"
+                      />
                       <span className="flex-1 truncate">Carts</span>
                       {cartCount > 0 && (
                         <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-tertiary text-tertiary-foreground">
@@ -545,6 +551,18 @@ export function Header({
                 </Link>
               ))}
             </nav>
+
+            {/* become a seller button here */}
+            <div className="px-4 pt-3  border-border">
+              <Link
+                href="/become-a-seller"
+                onClick={() => setDrawerOpen(false)}
+                className="min-h-11.5 w-full rounded-xl bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 active:opacity-90 touch-manipulation"
+              >
+                <span>Become a Seller</span>
+                <ChevronRight size={16} />
+              </Link>
+            </div>
 
             {/* Drawer Footer Link */}
             <div className="px-4 pt-3  border-border">

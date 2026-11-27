@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "react-hot-toast";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
 import { MobileFooterNav } from "./MobileFooterNav";
@@ -10,6 +11,21 @@ import { CookieConsent } from "./CookieConsent";
 import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
+
+const AUTH_PAGE_PATHS = [
+  "/become-a-seller",
+  "/seller-fees",
+  "/login",
+  "/register",
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/forget-password",
+  "/reset-password",
+  "/verify-otp",
+  "/verify-email",
+  "/confirm-email",
+];
 
 function MarketplaceHeader() {
   const router = useRouter();
@@ -45,6 +61,10 @@ export function AppShell({
   cartCount = 0,
   wishlistCount = 0,
 }: AppShellProps) {
+  const pathname = usePathname();
+  const isAuthPage = AUTH_PAGE_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -59,13 +79,37 @@ export function AppShell({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AnnouncementBanner />
-      <MarketplaceHeader />
-      <main className="flex-1 w-full pb-24 md:pb-0">{children}</main>
-      <DesktopFooter />
-      <MobileFooterNav cartCount={cartCount} wishlistCount={wishlistCount} />
+      {!isAuthPage && (
+        <>
+          <AnnouncementBanner />
+          <MarketplaceHeader />
+        </>
+      )}
+      <main
+        className={`flex-1 w-full ${
+          isAuthPage ? "" : "pb-24 md:pb-0"
+        }`}
+      >
+        {children}
+      </main>
+      {!isAuthPage && (
+        <>
+          <DesktopFooter />
+          <MobileFooterNav cartCount={cartCount} wishlistCount={wishlistCount} />
+          <NotificationPrompt />
+        </>
+      )}
       <CookieConsent />
-      <NotificationPrompt />
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          style: {
+            background: "var(--background)",
+            color: "var(--foreground)",
+            border: "1px solid var(--border)",
+          },
+        }}
+      />
     </QueryClientProvider>
   );
 }
