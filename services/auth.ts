@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api";
+import type { AuthSession } from "@/services/authSession";
 import type { RegistrationDeviceData } from "@/services/deviceData";
 
 export interface RegisterUserPayload {
@@ -8,6 +9,7 @@ export interface RegisterUserPayload {
   password: string;
   role: "seller";
   phone: string;
+  country_code: string;
   referral_code?: string;
   device_data?: RegistrationDeviceData;
   accepted_terms: true;
@@ -22,17 +24,50 @@ interface EmailPayload {
   email: string;
 }
 
-interface VerifyOtpPayload extends EmailPayload {
+interface VerifyRegistrationOtpPayload extends EmailPayload {
   otp: string;
-}
-
-interface VerifyOtpResponse {
-  message: string;
-  reset_token: string;
 }
 
 interface ResendOtpResponse {
   detail: string;
+}
+
+interface PasswordResetOtpResponse {
+  detail: string;
+}
+
+interface PasswordResetVerificationResponse {
+  message: string;
+  reset_token: string;
+}
+
+export interface LinkedInOAuthConfig {
+  client_id: string;
+  redirect_uri: string;
+  authorization_endpoint: string;
+  scope: string;
+}
+
+export interface GoogleOAuthConfig {
+  client_id: string;
+  redirect_uri: string | null;
+}
+
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse extends AuthSession {
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    has_kyc_completed: boolean;
+    has_payout_info: boolean;
+    verification_status: string | null;
+  };
 }
 
 export async function registerSeller(
@@ -45,12 +80,12 @@ export async function registerSeller(
   return data;
 }
 
-export async function verifyEmailOtp(
-  payload: VerifyOtpPayload,
-): Promise<VerifyOtpResponse> {
-  const { data } = await apiClient.post<VerifyOtpResponse>(
+export async function verifySellerRegistrationOtp(
+  payload: VerifyRegistrationOtpPayload,
+): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>(
     "/auth/verify-otp",
-    payload,
+    { ...payload, purpose: "registration" },
   );
   return data;
 }
@@ -62,5 +97,97 @@ export async function resendEmailOtp(
     "/auth/resend-otp",
     payload,
   );
+  return data;
+}
+
+export async function requestPasswordResetOtp(
+  payload: EmailPayload,
+): Promise<PasswordResetOtpResponse> {
+  const { data } = await apiClient.post<PasswordResetOtpResponse>(
+    "/auth/forgot-password",
+    payload,
+  );
+  return data;
+}
+
+export async function verifyPasswordResetOtp(
+  payload: VerifyRegistrationOtpPayload,
+): Promise<PasswordResetVerificationResponse> {
+  const { data } = await apiClient.post<PasswordResetVerificationResponse>(
+    "/auth/verify-otp",
+    { ...payload, purpose: "password_reset" },
+  );
+  return data;
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<{ detail: string }> {
+  const { data } = await apiClient.post<{ detail: string }>(
+    "/auth/reset-password",
+    { token, new_password: newPassword },
+  );
+  return data;
+}
+
+export async function loginSeller(
+  credentials: LoginCredentials,
+): Promise<LoginResponse> {
+  const body = new URLSearchParams();
+  body.set("email", credentials.email);
+  body.set("password", credentials.password);
+
+  const { data } = await apiClient.post<LoginResponse>(
+    "/auth/login",
+    body,
+    {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    },
+  );
+  return data;
+}
+
+export async function getLinkedInOAuthConfig(): Promise<LinkedInOAuthConfig> {
+  const { data } = await apiClient.get<LinkedInOAuthConfig>(
+    "/auth/linkedin/config",
+  );
+  return data;
+}
+
+export async function loginWithLinkedIn(
+  code: string,
+): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>("/auth/linkedin", {
+    code,
+    role: "customer",
+  });
+  return data;
+}
+
+export async function getGoogleOAuthConfig(): Promise<GoogleOAuthConfig> {
+  const { data } = await apiClient.get<GoogleOAuthConfig>("/auth/google/config");
+  return data;
+}
+
+export async function loginWithGoogle(token: string): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>("/auth/google", {
+    token,
+    role: "customer",
+  });
+  return data;
+}
+
+export async function loginWithGoogleCode(
+  code: string,
+  codeVerifier: string,
+  nonce: string,
+): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>("/auth/google", {
+    code,
+    code_verifier: codeVerifier,
+    nonce,
+    role: "customer",
+  });
   return data;
 }

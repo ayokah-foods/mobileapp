@@ -146,11 +146,10 @@ export function AuthPromoCarousel() {
           </p>
           <div className="auth-promo-panel__copy">
             <h2 className="max-w-xl font-heading text-3xl font-bold leading-tight text-primary-foreground sm:text-4xl lg:text-5xl">
-              Give your work a wider place to be discovered.
+              Bring your shop to more customers.
             </h2>
             <p className="mt-4 max-w-lg text-sm leading-6 text-primary-foreground/90 sm:text-base">
-              Bring the products or services you are proud of to a marketplace
-              made for African creativity and the communities around it.
+              Sell products and services on one marketplace.
             </p>
           </div>
           {error ? (
@@ -170,7 +169,7 @@ export function AuthPromoCarousel() {
             </div>
           ) : isPending ? (
             <p className="text-xs text-primary-foreground/70">
-              Loading seller stories…
+              Loading…
             </p>
           ) : null}
         </div>

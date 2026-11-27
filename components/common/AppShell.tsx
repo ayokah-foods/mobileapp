@@ -11,18 +11,22 @@ import { CookieConsent } from "./CookieConsent";
 import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
+import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 
 const AUTH_PAGE_PATHS = [
   "/become-a-seller",
   "/seller-fees",
+  "/onboarding",
   "/login",
   "/register",
+  "/callback",
   "/sign-in",
   "/sign-up",
   "/forgot-password",
   "/forget-password",
   "/reset-password",
   "/verify-otp",
+  "/confirm-otp",
   "/verify-email",
   "/confirm-email",
 ];
@@ -79,6 +83,7 @@ export function AppShell({
 
   return (
     <QueryClientProvider client={queryClient}>
+      <NativeOAuthRedirectHandler />
       {!isAuthPage && (
         <>
           <AnnouncementBanner />

@@ -2,30 +2,25 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AxiosError } from "axios";
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   Eye,
   EyeOff,
-  MailCheck,
-  RefreshCw,
   ShieldCheck,
   Store,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
+import { InputGroup } from "@/components/common/InputGroup";
+import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
-import {
-  registerSeller,
-  resendEmailOtp,
-  verifyEmailOtp,
-} from "@/services/auth";
+import { registerSeller } from "@/services/auth";
+import { fetchCountries, type Country } from "@/services/countries";
 import { collectRegistrationDeviceData } from "@/services/deviceData";
-
-type RegistrationStage = "details" | "verification" | "complete";
 
 interface ApiErrorDetail {
   msg?: string;
@@ -43,26 +38,52 @@ function getErrorMessage(error: unknown): string {
     }
   }
 
+  if (error instanceof Error) return error.message;
   return "We could not complete that request. Please try again.";
 }
 
 export function SellerRegistrationForm() {
-  const [stage, setStage] = useState<RegistrationStage>("details");
-  const [email, setEmail] = useState("");
+  const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [otp, setOtp] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(30);
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [countriesLoading, setCountriesLoading] = useState(true);
+  const [countriesError, setCountriesError] = useState<string | null>(null);
+  const [countryCode, setCountryCode] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [countryLoadAttempt, setCountryLoadAttempt] = useState(0);
 
   useEffect(() => {
-    if (stage !== "verification" || resendCooldown <= 0) return;
-    const timer = window.setTimeout(
-      () => setResendCooldown((remaining) => remaining - 1),
-      1000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [resendCooldown, stage]);
+    let active = true;
+    fetchCountries()
+      .then((result) => {
+        if (!active) return;
+        const activeCountries = result.filter((country) => country.is_active);
+        setCountries(activeCountries);
+        const localeRegion =
+          typeof navigator === "undefined"
+            ? ""
+            : navigator.language.split("-").pop()?.toUpperCase() ?? "";
+        const suggestedCountry =
+          activeCountries.find((country) => country.code === localeRegion) ??
+          activeCountries.find((country) => country.code === "GB") ??
+          activeCountries[0];
+        if (suggestedCountry) {
+          setCountryCode((currentCode) => currentCode || suggestedCountry.code);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setCountriesError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setCountriesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [countryLoadAttempt]);
 
   const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -72,7 +93,6 @@ export function SellerRegistrationForm() {
     const normalizedEmail = String(formData.get("email") ?? "")
       .trim()
       .toLowerCase();
-    const phone = String(formData.get("phone") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const confirmPassword = String(formData.get("confirm_password") ?? "");
     const referralCode = String(formData.get("referral_code") ?? "").trim();
@@ -87,6 +107,21 @@ export function SellerRegistrationForm() {
       return;
     }
 
+    const selectedCountry = countries.find(
+      (country) => country.code === countryCode,
+    );
+    if (!selectedCountry) {
+      toast.error("Choose your country before creating your account.");
+      return;
+    }
+
+    const nationalNumber = phoneNumber.replace(/\D/g, "");
+    if (nationalNumber.length < 5) {
+      toast.error("Enter a valid phone number for the selected country.");
+      return;
+    }
+    const internationalPhone = `${selectedCountry.dial_code}${nationalNumber}`;
+
     setSubmitting(true);
     try {
       const deviceData = await collectRegistrationDeviceData();
@@ -94,17 +129,21 @@ export function SellerRegistrationForm() {
         first_name: firstName,
         last_name: lastName,
         email: normalizedEmail,
-        phone,
+        phone: internationalPhone,
+        country_code: selectedCountry.code,
         password,
         role: "seller",
         accepted_terms: true,
         ...(referralCode ? { referral_code: referralCode } : {}),
         ...(deviceData ? { device_data: deviceData } : {}),
       });
-      setEmail(normalizedEmail);
-      setStage("verification");
-      setResendCooldown(30);
-      toast.success("Account created. Check your email for the verification code.");
+      const query = new URLSearchParams({
+        email: normalizedEmail,
+        purpose: "registration",
+        country_code: selectedCountry.code,
+      });
+      toast.success("Verification code sent.");
+      router.push(`/confirm-otp?${query.toString()}`);
     } catch (error) {
       const message = getErrorMessage(error);
       toast.error(message);
@@ -112,138 +151,6 @@ export function SellerRegistrationForm() {
       setSubmitting(false);
     }
   };
-
-  const handleVerify = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmitting(true);
-    try {
-      await verifyEmailOtp({ email, otp });
-      setStage("complete");
-      toast.success("Your email has been verified.");
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleResend = async () => {
-    setSubmitting(true);
-    try {
-      const response = await resendEmailOtp({ email });
-      setResendCooldown(30);
-      toast.success(response.detail);
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (stage === "verification") {
-    return (
-      <section aria-labelledby="seller-verify-heading" className="space-y-6">
-        <div>
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <MailCheck size={23} aria-hidden="true" />
-          </span>
-          <p className="mt-5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-            One last step
-          </p>
-          <h1
-            id="seller-verify-heading"
-            className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground"
-          >
-            Check your inbox
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            We sent a verification code to{" "}
-            <span className="font-semibold text-foreground">{email}</span>.
-            Enter it below to activate your seller account.
-          </p>
-        </div>
-
-        <form onSubmit={handleVerify} className="space-y-5">
-          <TextInput
-            id="seller-otp"
-            label="Email verification code"
-            name="otp"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            minLength={6}
-            required
-            value={otp}
-            onChange={(event) =>
-              setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
-            }
-            placeholder="Enter your 6-digit code"
-            helperText="The code expires after 15 minutes. Check your spam folder if needed."
-          />
-          <Button type="submit" fullWidth loading={submitting}>
-            Verify email
-            <ArrowRight size={17} aria-hidden="true" />
-          </Button>
-        </form>
-
-        <div className="flex flex-col items-center gap-3 text-sm">
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={submitting || resendCooldown > 0}
-            className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            {resendCooldown > 0
-              ? `Resend code in ${resendCooldown}s`
-              : "Send a new code"}
-          </button>
-          <Link
-            href="/become-a-seller"
-            className="inline-flex min-h-10 items-center gap-2 text-muted hover:text-foreground"
-          >
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to seller information
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  if (stage === "complete") {
-    return (
-      <section
-        aria-labelledby="seller-complete-heading"
-        className="rounded-3xl border border-border bg-surface p-6 text-center sm:p-8"
-      >
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <BadgeCheck size={28} aria-hidden="true" />
-        </span>
-        <p className="mt-5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          Email verified
-        </p>
-        <h1
-          id="seller-complete-heading"
-          className="mt-2 font-heading text-2xl font-bold text-foreground sm:text-3xl"
-        >
-          Welcome to Àyòkáh
-        </h1>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          Your account is active. You can now continue exploring Àyòkáh and get
-          ready to set up your seller profile.
-        </p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          Explore Àyòkáh
-          <ArrowRight size={17} aria-hidden="true" />
-        </Link>
-      </section>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -253,7 +160,7 @@ export function SellerRegistrationForm() {
           className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to seller information
+          Back
         </Link>
         <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
           <Store size={14} aria-hidden="true" />
@@ -263,11 +170,10 @@ export function SellerRegistrationForm() {
           id="seller-register-heading"
           className="mt-3 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl"
         >
-          Let&apos;s get your shop started.
+          Create your seller account.
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Create your seller account. We&apos;ll email you a code to verify your
-          address.
+          We&apos;ll send a code to verify your email.
         </p>
       </header>
 
@@ -318,16 +224,77 @@ export function SellerRegistrationForm() {
           placeholder="you@example.com"
         />
 
-        <TextInput
+        <InputGroup
           label="Phone number"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          maxLength={30}
-          required
-          placeholder="Include your country calling code"
-          helperText="Use an active number where we can reach you."
-        />
+          helperText={
+            <p className="text-xs text-muted">
+              Country from your region. Wallet currency:{" "}
+              <span className="font-semibold text-foreground">
+                {countries.find((country) => country.code === countryCode)
+                  ?.currency_code ?? "-"}
+              </span>
+              .
+            </p>
+          }
+        >
+          <div className="w-36 flex-none border-r border-border">
+            <SelectDropdown
+              aria-label="Country calling code"
+              value={countryCode}
+              onChange={(event) => setCountryCode(event.target.value)}
+              options={countries.map((country) => ({
+                value: country.code,
+                label: `${country.flag ? `${country.flag} ` : ""}${country.dial_code} ${country.name}`,
+              }))}
+              placeholder={
+                countriesLoading ? "Loading..." : "Country"
+              }
+              disabled={countriesLoading || countries.length === 0}
+              required
+              containerClassName="h-full"
+              className="!min-h-12 !rounded-none !border-0 !bg-transparent !pl-3 !pr-8 focus:!border-transparent focus:!ring-0"
+            />
+          </div>
+          <TextInput
+            aria-label="National phone number"
+            name="phone"
+            type="tel"
+            autoComplete="tel-national"
+            maxLength={15}
+            minLength={5}
+            required
+            inputMode="numeric"
+            value={phoneNumber}
+            onChange={(event) => {
+              const digits = event.target.value.replace(/\D/g, "").slice(0, 15);
+              setPhoneNumber(
+                digits.length >= 5 && digits.startsWith("0")
+                  ? digits.slice(1)
+                  : digits,
+              );
+            }}
+            placeholder="Phone number"
+            containerClassName="min-w-0 flex-1"
+            className="!min-h-12 !rounded-none !border-0 !bg-transparent !pr-3.5 focus:!border-transparent focus:!ring-0"
+          />
+        </InputGroup>
+        {countriesError && (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-tertiary">
+            <span role="alert">{countriesError}</span>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-9 px-3 text-xs"
+              onClick={() => {
+                setCountriesLoading(true);
+                setCountriesError(null);
+                setCountryLoadAttempt((attempt) => attempt + 1);
+              }}
+            >
+              Retry country list
+            </Button>
+          </div>
+        )}
 
         <TextInput
           label="Password"
@@ -400,10 +367,8 @@ export function SellerRegistrationForm() {
           .
         </p>
         <p className="-mt-2 text-xs leading-5 text-muted">
-          If you accept analytics cookies, we may include a pseudonymous
-          browser identifier and basic device details with registration
-          activity to help protect referral rewards. Registration works without
-          analytics consent.
+          Optional device data helps protect referrals. It is collected only
+          with analytics consent.
         </p>
 
         <Button type="submit" fullWidth loading={submitting}>

@@ -1,5 +1,6 @@
 export * from "./Logo";
 export * from "./TextInput";
+export * from "./InputGroup";
 export * from "./SearchInput";
 export * from "./TextArea";
 export * from "./SelectDropdown";
