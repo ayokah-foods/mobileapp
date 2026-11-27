@@ -18,6 +18,7 @@ export interface ApiCategory extends CategoryIconInput {
   banner_public_id?: string | null;
   created_at?: string;
   updated_at?: string;
+  children?: ApiCategory[] | null;
 }
 
 export interface FetchCategoriesParams {

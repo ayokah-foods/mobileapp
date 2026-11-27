@@ -96,6 +96,219 @@ export interface GlobalAttribute {
   is_active: boolean;
 }
 
+export type ListingPricingModel =
+  | "FIXED"
+  | "HOURLY"
+  | "DAILY"
+  | "PER_PROJECT"
+  | "QUOTE_BASED";
+
+export type ListingWeightUnit = "KG" | "G" | "LB" | "OZ";
+export type ListingSizeUnit = "CM" | "M" | "INCH" | "FT";
+
+export interface SellerListingCreatePayload {
+  category_id: number | null;
+  title: string;
+  description: string | null;
+  type: "product" | "service";
+  status: SellerListingStatus;
+  regular_price: number;
+  sales_price: number | null;
+  stock_quantity: number;
+  images: Array<{ url: string; public_id: string; is_primary: boolean }>;
+  keywords: string[] | null;
+  notify_user: boolean;
+  pricing_model: ListingPricingModel | null;
+  delivery_method: string | null;
+  estimated_delivery_time: string | null;
+  available_days: string[] | null;
+  available_from: string | null;
+  available_to: string | null;
+  weight: number | null;
+  weight_unit: ListingWeightUnit | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  size_unit: ListingSizeUnit | null;
+  attributes: Record<string, string[]> | null;
+}
+
+export interface BulkListingUploadResponse {
+  message: string;
+  total_rows_detected: number;
+  job_status: string;
+}
+
+interface CloudinaryListingUploadSignature {
+  signature: string;
+  timestamp: number;
+  api_key: string;
+  cloud_name: string;
+  folder: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export async function createSellerListing(
+  payload: SellerListingCreatePayload,
+): Promise<SellerListing> {
+  const { data } = await apiClient.post<SellerListing>("/listings", payload);
+  return data;
+}
+
+export async function uploadSellerListingImages(
+  files: File[],
+): Promise<Array<{ url: string; public_id: string; is_primary: boolean }>> {
+  if (files.length < 2 || files.length > 7) {
+    throw new Error("Choose between 2 and 7 listing images.");
+  }
+  if (files.some((file) => !file.type.startsWith("image/"))) {
+    throw new Error("Only image files can be uploaded.");
+  }
+
+  const folder = "ayokah/listings";
+  const { data: signature } =
+    await apiClient.get<CloudinaryListingUploadSignature>(
+      "/cloudinary/upload-signature",
+      { params: { folder } },
+    );
+
+  if (
+    !signature.signature ||
+    !signature.api_key ||
+    !signature.cloud_name ||
+    !Number.isInteger(signature.timestamp) ||
+    signature.timestamp <= 0 ||
+    signature.folder !== folder
+  ) {
+    throw new Error("The image upload service returned invalid credentials.");
+  }
+
+  const uploads = await Promise.allSettled(
+    files.map(async (file, index) => {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("api_key", signature.api_key);
+      body.append("timestamp", String(signature.timestamp));
+      body.append("signature", signature.signature);
+      body.append("folder", signature.folder);
+
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
+        { method: "POST", body },
+      );
+      let result: unknown;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(
+          `Image ${index + 1} upload returned an invalid response.`,
+        );
+      }
+      if (!isRecord(result)) {
+        throw new Error(
+          `Image ${index + 1} upload returned an invalid response.`,
+        );
+      }
+
+      if (!response.ok) {
+        const cloudinaryError = isRecord(result.error) ? result.error : null;
+        const message = cloudinaryError?.message;
+        throw new Error(
+          typeof message === "string"
+            ? message
+            : `Image ${index + 1} upload failed (HTTP ${response.status}).`,
+        );
+      }
+
+      if (
+        typeof result.secure_url !== "string" ||
+        typeof result.public_id !== "string"
+      ) {
+        throw new Error(
+          `Image ${index + 1} upload did not return a secure URL and public ID.`,
+        );
+      }
+
+      const secureUrl = new URL(result.secure_url);
+      if (
+        secureUrl.protocol !== "https:" ||
+        secureUrl.hostname !== "res.cloudinary.com"
+      ) {
+        throw new Error(`Image ${index + 1} was not stored securely.`);
+      }
+
+      return {
+        url: secureUrl.toString(),
+        public_id: result.public_id,
+        is_primary: index === 0,
+      };
+    }),
+  );
+
+  const failedUploads = uploads.flatMap((result, index) =>
+    result.status === "rejected"
+      ? [`Image ${index + 1}: ${String(result.reason)}`]
+      : [],
+  );
+  if (failedUploads.length > 0) {
+    throw new Error(failedUploads.join(" "));
+  }
+
+  return uploads.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+}
+
+export async function uploadBulkSellerListings(
+  file: File,
+): Promise<BulkListingUploadResponse> {
+  if (!file.name.toLowerCase().endsWith(".xlsx")) {
+    throw new Error("Upload an .xlsx workbook. Legacy .xls files are not supported.");
+  }
+
+  const body = new FormData();
+  body.append("file", file);
+  const { data } = await apiClient.post<BulkListingUploadResponse>(
+    "/listings/bulk-upload",
+    body,
+  );
+  return data;
+}
+
+export async function downloadSellerListingTemplate(): Promise<Blob> {
+  const { data } = await apiClient.get<Blob>("/listings/bulk-upload/template", {
+    responseType: "blob",
+  });
+  return data;
+}
+
+export async function downloadSellerListingsExport(): Promise<{
+  blob: Blob;
+  filename: string;
+}> {
+  const response = await apiClient.post<Blob>(
+    "/listings/bulk-download",
+    undefined,
+    { responseType: "blob" },
+  );
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  const encodedFilename = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const plainFilename = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+  let filename = plainFilename || "ayokah_listings_export.xlsx";
+  if (encodedFilename) {
+    try {
+      filename = decodeURIComponent(encodedFilename);
+    } catch {
+      filename = plainFilename || "ayokah_listings_export.xlsx";
+    }
+  }
+
+  return { blob: response.data, filename };
+}
+
 function getRequestHeaders(
   requestContext?: CategoryListingsRequestContext,
 ): Record<string, string> {

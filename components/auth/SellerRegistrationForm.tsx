@@ -9,8 +9,6 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  ShieldCheck,
-  Store,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
@@ -162,10 +160,6 @@ export function SellerRegistrationForm() {
           <ArrowLeft size={16} aria-hidden="true" />
           Back
         </Link>
-        <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          <Store size={14} aria-hidden="true" />
-          Seller registration
-        </p>
         <h1
           id="seller-register-heading"
           className="mt-3 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl"
@@ -178,10 +172,6 @@ export function SellerRegistrationForm() {
       </header>
 
       <div className="flex flex-wrap gap-2 text-xs font-medium text-muted">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5">
-          <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
-          Secure registration
-        </span>
         <Link
           href="/seller-fees"
           className="inline-flex min-h-8 items-center rounded-full border border-border bg-surface px-3 py-1.5 transition-colors hover:text-primary"
@@ -226,16 +216,7 @@ export function SellerRegistrationForm() {
 
         <InputGroup
           label="Phone number"
-          helperText={
-            <p className="text-xs text-muted">
-              Country from your region. Wallet currency:{" "}
-              <span className="font-semibold text-foreground">
-                {countries.find((country) => country.code === countryCode)
-                  ?.currency_code ?? "-"}
-              </span>
-              .
-            </p>
-          }
+          helperText=""
         >
           <div className="w-36 flex-none border-r border-border">
             <SelectDropdown
@@ -344,32 +325,7 @@ export function SellerRegistrationForm() {
           checked={acceptedTerms}
           onChange={(event) => setAcceptedTerms(event.target.checked)}
           label="I agree to the Terms and Conditions and Privacy Policy."
-        />
-        <p className="-mt-3 pl-8 text-xs leading-5 text-muted">
-          Read our{" "}
-          <a
-            href="https://ayokah.co.uk/terms-condition"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-primary underline underline-offset-2"
-          >
-            Terms and Conditions
-          </a>{" "}
-          and{" "}
-          <a
-            href="https://ayokah.co.uk/privacy-policy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-primary underline underline-offset-2"
-          >
-            Privacy Policy
-          </a>
-          .
-        </p>
-        <p className="-mt-2 text-xs leading-5 text-muted">
-          Optional device data helps protect referrals. It is collected only
-          with analytics consent.
-        </p>
+        /> 
 
         <Button type="submit" fullWidth loading={submitting}>
           Create seller account
