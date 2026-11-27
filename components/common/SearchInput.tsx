@@ -57,7 +57,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           className={[
-            "w-full min-h-[48px] rounded-full bg-surface text-foreground placeholder:text-muted",
+            "w-full min-h-12 rounded-full bg-surface text-foreground placeholder:text-muted",
             "text-[16px] leading-normal pl-10 border border-border outline-none",
             "focus:bg-background focus:border-primary focus:ring-2 focus:ring-primary/20",
             "transition-colors touch-manipulation",

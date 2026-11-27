@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   Heart,
   LogIn,
+  ChevronLeft,
   ChevronRight,
   Sparkles,
 } from "lucide-react";
@@ -47,17 +48,49 @@ export function Header({
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryScrollState, setCategoryScrollState] = useState({
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+  const categoryRailRef = useRef<HTMLDivElement>(null);
 
   // Touch gesture coordinates
   const headerTouchStartY = useRef<number | null>(null);
   const drawerTouchStartX = useRef<number | null>(null);
 
-  // Strictly display the 10 latest categories
-  const latestTenCategories = categories.slice(0, 10);
+  // Keep the quick-access row and drawer focused on 10 categories.
+  const quickCategories = categories.slice(0, 10);
+
+  useEffect(() => {
+    const rail = categoryRailRef.current;
+    if (!rail) return;
+
+    const updateScrollState = () => {
+      const canScrollLeft = rail.scrollLeft > 1;
+      const canScrollRight =
+        rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1;
+
+      setCategoryScrollState((current) =>
+        current.canScrollLeft === canScrollLeft &&
+        current.canScrollRight === canScrollRight
+          ? current
+          : { canScrollLeft, canScrollRight },
+      );
+    };
+
+    updateScrollState();
+    rail.addEventListener("scroll", updateScrollState, { passive: true });
+    window.addEventListener("resize", updateScrollState);
+
+    return () => {
+      rail.removeEventListener("scroll", updateScrollState);
+      window.removeEventListener("resize", updateScrollState);
+    };
+  }, [quickCategories.length]);
 
   // Auto-focus search input when expanded
   useEffect(() => {
@@ -131,6 +164,18 @@ export function Header({
 
   const handleSearchSubmit = (val: string) => {
     onSearch?.(val.trim());
+  };
+
+  const scrollCategories = (direction: -1 | 1) => {
+    const rail = categoryRailRef.current;
+    if (!rail) return;
+
+    rail.scrollBy({
+      left: direction * Math.max(240, rail.clientWidth * 0.65),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
   };
 
   return (
@@ -262,7 +307,7 @@ export function Header({
                     className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-background shadow-lg py-2 z-50"
                   >
                     {isAuthenticated && userName && (
-                      <div className="px-4 py-2.5 border-b border-border">
+                      <div className="px-4 py-2.5 ">
                         <p className="text-xs text-muted">Signed in as</p>
                         <p className="text-sm font-heading font-semibold text-foreground truncate">
                           {userName}
@@ -274,7 +319,7 @@ export function Header({
                       href="/track-order"
                       role="menuitem"
                       onClick={() => setAccountOpen(false)}
-                      className="min-h-[46px] px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                      className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
                     >
                       <PackageSearch size={18} className="text-primary shrink-0" />
                       <span className="flex-1 truncate">Track Order</span>
@@ -284,7 +329,7 @@ export function Header({
                       href="/cart"
                       role="menuitem"
                       onClick={() => setAccountOpen(false)}
-                      className="min-h-[46px] px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                      className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
                     >
                       <ShoppingCart size={18} className="text-primary shrink-0" />
                       <span className="flex-1 truncate">Carts</span>
@@ -299,7 +344,7 @@ export function Header({
                       href="/wishlist"
                       role="menuitem"
                       onClick={() => setAccountOpen(false)}
-                      className="min-h-[46px] px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                      className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
                     >
                       <Heart size={18} className="text-primary shrink-0" />
                       <span className="flex-1 truncate">Wishlists</span>
@@ -312,12 +357,12 @@ export function Header({
 
                     {/* Login: rendered ONLY when user is unauthenticated */}
                     {!isAuthenticated && (
-                      <div className="pt-1.5 mt-1.5 border-t border-border px-2">
+                      <div className="pt-1.5 mt-1.5  px-2">
                         <Link
                           href="/login"
                           role="menuitem"
                           onClick={() => setAccountOpen(false)}
-                          className="min-h-[46px] px-3 rounded-xl bg-primary text-primary-foreground flex items-center gap-3 text-sm font-semibold active:opacity-90 transition-opacity touch-manipulation"
+                          className="min-h-11.5 px-3 rounded-xl bg-primary text-primary-foreground flex items-center gap-3 text-sm font-semibold active:opacity-90 transition-opacity touch-manipulation"
                         >
                           <LogIn size={18} className="shrink-0" />
                           <span className="flex-1 truncate">Login</span>
@@ -343,31 +388,93 @@ export function Header({
             </div>
           )}
 
-          {/* Desktop Horizontal Quick-Category Strip (10 Latest Categories) */}
-          {latestTenCategories.length > 0 && (
+          {/* Desktop Horizontal Category Browser */}
+          {quickCategories.length > 0 && (
             <nav
-              aria-label="Latest categories"
-              className="hidden md:flex items-center gap-2 py-2 border-t border-border overflow-x-auto no-scrollbar"
+              aria-label="Shop categories"
+              className="hidden border-t border-border bg-linear-to-r from-surface via-background to-surface md:block"
             >
-              {latestTenCategories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={`/category/${cat.slug}`}
-                  onClick={() => onNavigateCategory?.(cat)}
-                  className="shrink-0 max-w-[160px] h-9 px-3 rounded-full border border-border bg-surface hover:border-primary text-foreground flex items-center gap-2 text-xs font-medium transition-colors"
-                >
-                  <span className="text-primary shrink-0 flex items-center">
-                    {cat.icon ?? <Sparkles size={14} />}
+              <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-2 sm:px-6">
+                <div className="hidden shrink-0 items-center gap-2 border-r border-primary/15 pr-3 lg:flex">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-primary to-tertiary text-primary-foreground shadow-sm">
+                    <Sparkles size={17} />
                   </span>
-                  <span className="truncate">{cat.name}</span>
+                  <span className="leading-tight">
+                    <span className="block text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
+                      Discover
+                    </span>
+                    <span className="block text-xs font-bold text-foreground">
+                      Categories
+                    </span>
+                  </span>
+                </div>
+
+                <div className="relative min-w-0 flex-1">
+                  {categoryScrollState.canScrollLeft && (
+                    <button
+                      type="button"
+                      aria-label="Scroll categories left"
+                      aria-controls="header-category-rail"
+                      onClick={() => scrollCategories(-1)}
+                      className="absolute left-0 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-md transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <ChevronLeft size={17} />
+                    </button>
+                  )}
+
+                  <div
+                    id="header-category-rail"
+                    ref={categoryRailRef}
+                    className="no-scrollbar flex items-center gap-2 overflow-x-auto scroll-smooth px-1 py-1"
+                  >
+                    {quickCategories.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={`/category/${cat.slug}`}
+                        onClick={() => onNavigateCategory?.(cat)}
+                        className="group flex h-14.5 w-41 shrink-0 items-center gap-2 rounded-2xl border border-border/70 bg-background px-2.5 shadow-sm ring-1 ring-border/50 transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.98]"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary/10 to-tertiary/10 text-primary transition-colors group-hover:from-primary group-hover:to-tertiary group-hover:text-primary-foreground">
+                          {cat.icon ?? <Sparkles size={18} />}
+                        </span>
+                        <span className="line-clamp-2 min-w-0 flex-1 text-[11px] font-semibold leading-4 text-foreground transition-colors group-hover:text-primary">
+                          {cat.name}
+                        </span>
+                        <ChevronRight
+                          size={14}
+                          className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                        />
+                      </Link>
+                    ))}
+                  </div>
+
+                  {categoryScrollState.canScrollRight && (
+                    <button
+                      type="button"
+                      aria-label="Scroll categories right"
+                      aria-controls="header-category-rail"
+                      onClick={() => scrollCategories(1)}
+                      className="absolute right-0 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-md transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+                  )}
+                </div>
+
+                <Link
+                  href="/categories"
+                  className="flex shrink-0 items-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span>View all</span>
+                  <ChevronRight size={15} />
                 </Link>
-              ))}
+              </div>
             </nav>
           )}
         </div>
       </header>
 
-      {/* Slide-Over Hamburger Drawer: 10 Latest Categories */}
+      {/* Slide-Over Hamburger Drawer: Quick Categories */}
       {drawerOpen && (
         <div
           className="fixed inset-0 z-50 flex"
@@ -394,7 +501,7 @@ export function Header({
             />
 
             {/* Drawer Header */}
-            <div className="px-4 pb-3 border-b border-border flex items-center justify-between gap-2">
+            <div className="px-4 pb-3  flex items-center justify-between gap-2">
               <Logo size="sm" href="/" />
               <button
                 type="button"
@@ -409,19 +516,16 @@ export function Header({
             {/* Section Label */}
             <div className="px-4 pt-4 pb-2 flex items-center justify-between">
               <span className="text-xs font-heading font-bold uppercase tracking-wider text-primary">
-                Latest Categories
-              </span>
-              <span className="text-xs text-muted">
-                Top {latestTenCategories.length}
+                Explore Categories
               </span>
             </div>
 
-            {/* 10 Latest Categories List (Icon + Single-Line Truncated Name) */}
+            {/* Quick category list (icon + single-line name) */}
             <nav
               aria-label="Mobile category list"
               className="flex-1 overflow-y-auto px-3 py-1 space-y-1"
             >
-              {latestTenCategories.map((cat) => (
+              {quickCategories.map((cat) => (
                 <Link
                   key={cat.id}
                   href={`/category/${cat.slug}`}
@@ -429,7 +533,7 @@ export function Header({
                     onNavigateCategory?.(cat);
                     setDrawerOpen(false);
                   }}
-                  className="min-h-[48px] px-3 rounded-xl flex items-center gap-3 text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                  className="min-h-12 px-3 rounded-xl flex items-center gap-3 text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
                 >
                   <span className="w-9 h-9 rounded-lg bg-surface border border-border text-primary shrink-0 flex items-center justify-center">
                     {cat.icon ?? <Sparkles size={17} />}
@@ -443,11 +547,11 @@ export function Header({
             </nav>
 
             {/* Drawer Footer Link */}
-            <div className="px-4 pt-3 border-t border-border">
+            <div className="px-4 pt-3  border-border">
               <Link
                 href="/categories"
                 onClick={() => setDrawerOpen(false)}
-                className="min-h-[46px] w-full rounded-xl bg-secondary text-secondary-foreground text-sm font-medium flex items-center justify-center gap-2 active:opacity-90 touch-manipulation"
+                className="min-h-11.5 w-full rounded-xl bg-secondary text-secondary-foreground text-sm font-medium flex items-center justify-center gap-2 active:opacity-90 touch-manipulation"
               >
                 <span>View All Categories</span>
                 <ChevronRight size={16} />

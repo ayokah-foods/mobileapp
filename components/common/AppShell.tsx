@@ -9,6 +9,7 @@ import { MobileFooterNav } from "./MobileFooterNav";
 import { CookieConsent } from "./CookieConsent";
 import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 
 function MarketplaceHeader() {
   const router = useRouter();
@@ -58,6 +59,7 @@ export function AppShell({
 
   return (
     <QueryClientProvider client={queryClient}>
+      <AnnouncementBanner />
       <MarketplaceHeader />
       <main className="flex-1 w-full pb-24 md:pb-0">{children}</main>
       <DesktopFooter />

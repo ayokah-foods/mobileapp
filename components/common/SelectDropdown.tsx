@@ -58,7 +58,7 @@ export const SelectDropdown = forwardRef<HTMLSelectElement, SelectDropdownProps>
             disabled={disabled}
             aria-invalid={!!error}
             className={[
-              "w-full min-h-[48px] appearance-none rounded-xl bg-background",
+              "w-full min-h-12 appearance-none rounded-xl bg-background",
               "text-[16px] leading-normal pl-3.5 pr-10 border outline-none",
               "transition-colors touch-manipulation",
               value === "" || value === undefined

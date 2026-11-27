@@ -125,6 +125,202 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .ayokah-announcement-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #fff;
+    background: linear-gradient(110deg, #18181b 0%, #302014 55%, #18181b 100%);
+  }
+
+  .ayokah-announcement-banner::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      rgb(255 255 255 / 8%) 48%,
+      transparent 66%
+    );
+    content: "";
+    transform: translateX(-100%);
+    animation: ayokah-banner-shimmer 8s ease-in-out infinite;
+  }
+
+  .ayokah-announcement-banner--image::before {
+    display: none;
+  }
+
+  .ayokah-announcement-banner__artwork {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 1;
+    overflow: hidden;
+    background: #18181b;
+  }
+
+  .ayokah-announcement-banner__content {
+    display: grid;
+    width: min(100% - 3rem, 100rem);
+    min-height: 5.1rem;
+    grid-template-columns: minmax(0, 2.2fr) minmax(14rem, 1fr) auto;
+    align-items: center;
+    gap: 2rem;
+    margin-inline: auto;
+    padding-block: 0.55rem;
+  }
+
+  .ayokah-announcement-banner__headline {
+    text-align: center;
+    color: white;
+    font-size: clamp(1.7rem, 4vw, 4rem);
+    font-weight: 900;
+    letter-spacing: -0.055em;
+    line-height: 0.98;
+  }
+
+  .ayokah-announcement-banner__highlight {
+    color: #f07832;
+  }
+
+  .ayokah-announcement-banner__message {
+    max-width: 20rem;
+    color: rgb(255 255 255 / 88%);
+    font-size: clamp(0.82rem, 1.2vw, 1rem);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .ayokah-announcement-banner__cta {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.6rem 0;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color 180ms ease;
+  }
+
+  .ayokah-announcement-banner__cta:hover {
+    color: #f07832;
+  }
+
+  .ayokah-announcement-banner__cta:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+  }
+
+  @keyframes ayokah-banner-shimmer {
+    0%,
+    65% {
+      transform: translateX(-100%);
+    }
+
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  @media (max-width: 800px) {
+    .ayokah-announcement-banner__content {
+      width: min(100% - 2rem, 44rem);
+      min-height: 0;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.65rem 1rem;
+      padding-block: 0.8rem;
+    }
+
+    .ayokah-announcement-banner__headline {
+      grid-column: 1 / -1;
+      text-align: left;
+      font-size: clamp(1.65rem, 6vw, 2.5rem);
+    }
+
+    .ayokah-announcement-banner__message {
+      grid-column: 1;
+      max-width: none;
+      align-self: center;
+      font-size: 0.75rem;
+    }
+
+    .ayokah-announcement-banner__cta {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      gap: 0.4rem;
+      font-size: 0.7rem;
+    }
+  }
+
+  .ayokah-announcement-banner__artwork--mobile {
+    display: none;
+    aspect-ratio: 25 / 6;
+  }
+
+  .ayokah-announcement-banner__content--mobile {
+    display: none;
+  }
+
+  @media (max-width: 800px) {
+    .ayokah-announcement-banner__artwork--desktop,
+    .ayokah-announcement-banner__content--desktop {
+      display: none;
+    }
+
+    .ayokah-announcement-banner__artwork--mobile {
+      display: block;
+    }
+
+    .ayokah-announcement-banner__content--mobile {
+      display: grid;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ayokah-announcement-banner__content {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.5rem 0.75rem;
+      padding-block: 0.7rem;
+    }
+
+    .ayokah-announcement-banner__headline {
+      grid-column: 1;
+      font-size: clamp(1rem, 4.5vw, 1.35rem);
+      line-height: 1.1;
+    }
+
+    .ayokah-announcement-banner__message {
+      display: -webkit-box;
+      grid-column: 1;
+      overflow: hidden;
+      font-size: 0.68rem;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+
+    .ayokah-announcement-banner__cta {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      font-size: 0.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ayokah-announcement-banner::before {
+      animation: none;
+    }
+
+    .ayokah-announcement-banner__cta {
+      transition: none;
+    }
+  }
+
   /* African woven geometric accent ribbon using global brand tokens */
   .ayokah-kente-strip {
     height: 4px;

@@ -55,7 +55,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
             disabled={disabled}
             aria-invalid={!!error}
             className={[
-              "w-full min-h-[48px] rounded-xl bg-background text-foreground placeholder:text-muted",
+              "w-full min-h-12 rounded-xl bg-background text-foreground placeholder:text-muted",
               "text-[16px] leading-normal transition-colors touch-manipulation",
               "border outline-none",
               error
