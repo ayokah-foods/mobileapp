@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react";
+import { Mail, MessageCircle, Phone } from "lucide-react";
 import { Logo } from "./Logo";
 import {
   buildWhatsAppSupportUrl,
@@ -52,6 +52,9 @@ const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
   { label: "Refund & Return Policy", href: "/refunds" },
   { label: "Become a Seller", href: "/become-a-seller" },
 ];
+
+const subscribeToYear = () => () => {};
+const getCurrentYear = () => new Date().getFullYear();
 
 type SocialPlatform =
   | "facebook"
@@ -167,7 +170,11 @@ export function DesktopFooter({
   supportLinks = DEFAULT_SUPPORT_LINKS,
   legalLinks = DEFAULT_LEGAL_LINKS,
 }: DesktopFooterProps) {
-  const currentYear = new Date().getFullYear();
+  const currentYear = React.useSyncExternalStore(
+    subscribeToYear,
+    getCurrentYear,
+    () => null,
+  );
 
   const whatsappHref = buildWhatsAppSupportUrl(
     {
@@ -310,7 +317,8 @@ export function DesktopFooter({
         {/* Bottom Copyright & Transparency Bar */}
         <div className="pt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
           <p>
-            &copy; {currentYear} {companyName}. All rights reserved.
+            &copy; {currentYear ? `${currentYear} ` : ""}
+            {companyName}. All rights reserved.
           </p>
 
           <div className="flex flex-wrap items-center gap-5">

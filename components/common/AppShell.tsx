@@ -8,6 +8,7 @@ import { useHeaderCategories } from "@/hooks/useHeaderCategories";
 import { MobileFooterNav } from "./MobileFooterNav";
 import { CookieConsent } from "./CookieConsent";
 import { DesktopFooter } from "./DesktopFooter";
+import { NotificationPrompt } from "./NotificationPrompt";
 
 function MarketplaceHeader() {
   const router = useRouter();
@@ -62,6 +63,7 @@ export function AppShell({
       <DesktopFooter />
       <MobileFooterNav cartCount={cartCount} wishlistCount={wishlistCount} />
       <CookieConsent />
+      <NotificationPrompt />
     </QueryClientProvider>
   );
 }
