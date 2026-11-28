@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/api";
 export type SellerShopType = "product" | "service";
 export type SellerEntityType = "individual" | "business";
 export type SellerIdentityType =
+  | "bvn"
   | "passport"
   | "national_id"
   | "drivers_license"
@@ -117,7 +118,7 @@ export interface SellerVerificationPayload {
   business_registration_number?: string;
   business_document_path?: string;
   identity_type: SellerIdentityType;
-  identity_document_path: string;
+  identity_document_path: string | null;
   identity_no: string;
 }
 

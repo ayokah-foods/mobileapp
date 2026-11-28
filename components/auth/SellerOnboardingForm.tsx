@@ -76,6 +76,11 @@ const identityTypes: Array<{ value: SellerIdentityType; label: string }> = [
   { value: "other", label: "Other government ID" },
 ];
 
+const nigeriaIdentityTypes: Array<{
+  value: SellerIdentityType;
+  label: string;
+}> = [{ value: "bvn", label: "Bank Verification Number (BVN)" }];
+
 const payoutMethods = [
   { value: "bank_account", label: "Bank account" },
   { value: "mobile_money", label: "Mobile money" },
@@ -128,6 +133,10 @@ export function SellerOnboardingForm() {
   const [accountEmail, setAccountEmail] = useState("");
   const [pendingPayout, setPendingPayout] =
     useState<SellerPayoutPayload | null>(null);
+  const isNigeriaIdentity = identityCountryCode === "NG";
+  const availableIdentityTypes = isNigeriaIdentity
+    ? nigeriaIdentityTypes
+    : identityTypes;
   const [showPayoutOtpModal, setShowPayoutOtpModal] = useState(false);
   const [shopType, setShopType] = useState<SellerShopType>("product");
   const [categories, setCategories] = useState<RootCategory[]>([]);
@@ -306,7 +315,7 @@ export function SellerOnboardingForm() {
       toast.error("Choose the country that issued your identity document.");
       return;
     }
-    if (!identityDocument) {
+    if (!isNigeriaIdentity && !identityDocument) {
       toast.error("Upload your identity document to continue.");
       return;
     }
@@ -314,7 +323,7 @@ export function SellerOnboardingForm() {
       toast.error("Upload your business registration document to continue.");
       return;
     }
-    const identityType = identityTypes.find(
+    const identityType = availableIdentityTypes.find(
       ({ value }) => value === data.get("identity_type"),
     )?.value;
     if (!identityType) {
@@ -322,9 +331,21 @@ export function SellerOnboardingForm() {
       return;
     }
 
+    const identityNumber = String(data.get("identity_no") ?? "").trim();
+    if (
+      isNigeriaIdentity &&
+      (!/^\d{11}$/.test(identityNumber) || identityType !== "bvn")
+    ) {
+      toast.error("Enter your 11-digit Bank Verification Number.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const identityDocumentPath = await uploadSellerDocument(identityDocument);
+      const identityDocumentPath =
+        identityDocument && !isNigeriaIdentity
+          ? await uploadSellerDocument(identityDocument)
+          : null;
       const businessDocumentPath =
         businessType === "business" && businessDocument
           ? await uploadSellerDocument(businessDocument)
@@ -332,11 +353,6 @@ export function SellerOnboardingForm() {
       const businessRegistrationNumber = String(
         data.get("business_registration_number") ?? "",
       ).trim();
-      const identityNumber =
-        businessType === "business"
-          ? businessRegistrationNumber
-          : String(data.get("identity_no") ?? "").trim();
-
       const updatedProfile = await submitSellerVerification(
         selectedCountry.code,
         {
@@ -678,7 +694,7 @@ export function SellerOnboardingForm() {
               required
             />
             <SelectDropdown
-              label="Seller type"
+              label="Seller Registration"
               value={businessType}
               onChange={(event) => {
                 const value = event.target.value;
@@ -687,9 +703,10 @@ export function SellerOnboardingForm() {
                 }
               }}
               options={[
-                { value: "individual", label: "Individual" },
-                { value: "business", label: "Registered business" },
+                { value: "individual", label: "Not Yet Registered" },
+                { value: "business", label: "Registered Business" },
               ]}
+              helperText="Select whether you are a registered business or not"
             />
             {businessType === "business" && (
               <>
@@ -725,33 +742,51 @@ export function SellerOnboardingForm() {
             <SelectDropdown
               label="Identity document type"
               name="identity_type"
-              options={identityTypes}
+              key={identityCountryCode}
+              value={
+                isNigeriaIdentity
+                  ? "bvn"
+                  : undefined
+              }
+              options={availableIdentityTypes}
             />
-            {businessType === "individual" && (
-              <TextInput
-                label="Identity document number"
-                name="identity_no"
-                autoComplete="off"
-                minLength={4}
-                maxLength={50}
-                required
-              />
+            <TextInput
+              label={
+                isNigeriaIdentity
+                  ? "Bank Verification Number (BVN)"
+                  : "Identity document number"
+              }
+              name="identity_no"
+              type={isNigeriaIdentity ? "tel" : "text"}
+              inputMode={isNigeriaIdentity ? "numeric" : undefined}
+              autoComplete="off"
+              minLength={isNigeriaIdentity ? 11 : 4}
+              maxLength={isNigeriaIdentity ? 11 : 50}
+              pattern={isNigeriaIdentity ? "[0-9]{11}" : undefined}
+              required
+              helperText={
+                isNigeriaIdentity
+                  ? "Enter your 11-digit BVN. It is hashed and never stored in plain text."
+                  : undefined
+              }
+            />
+            {!isNigeriaIdentity && (
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+                Identity document
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(event) =>
+                    setIdentityDocument(event.target.files?.[0] ?? null)
+                  }
+                  className="min-h-12 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold file:text-foreground"
+                  required
+                />
+                <span className="text-xs font-normal text-muted">
+                  PDF, JPG, PNG, or WebP; up to 10 MB.
+                </span>
+              </label>
             )}
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-              Identity document
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png,.webp"
-                onChange={(event) =>
-                  setIdentityDocument(event.target.files?.[0] ?? null)
-                }
-                className="min-h-12 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold file:text-foreground"
-                required
-              />
-              <span className="text-xs font-normal text-muted">
-                PDF, JPG, PNG, or WebP; up to 10 MB.
-              </span>
-            </label>
             <p className="text-xs leading-5 text-muted">
               Your identity number is sent to our verification provider and
               stored as a hash; it is not included in activity logs.

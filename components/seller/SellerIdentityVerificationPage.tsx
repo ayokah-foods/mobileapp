@@ -50,6 +50,7 @@ const verificationStatus = {
 >;
 
 const identityTypeLabels: Record<SellerIdentityType, string> = {
+  bvn: "Bank Verification Number (BVN)",
   passport: "Passport",
   national_id: "National identity card",
   drivers_license: "Driving licence",
