@@ -12,9 +12,12 @@ export interface PublicShop {
   is_verified: boolean;
   vacation_mode: boolean;
   vacation_message: string | null;
+  address_line: string | null;
   city: string | null;
   state: string | null;
   country: string | null;
+  postal_code: string | null;
+  self_fulfillment_enabled: boolean;
   shop_type: "product" | "service";
   average_rating: number;
   review_count: number;

@@ -60,17 +60,23 @@ export interface CheckoutItem {
   selected_attributes: SelectedAttributes;
 }
 
+export type FulfillmentMethod =
+  | "seller_self_fulfillment"
+  | "platform_fulfillment"
+  | "pickup";
+
 export interface CheckoutInitPayload {
   email: string;
-  phone?: string;
+  phone: string;
   first_name: string;
   last_name?: string;
-  shipping_address: {
-    address_line: string;
-    city: string;
+  fulfillment_method: FulfillmentMethod;
+  shipping_address?: {
+    address_line?: string;
+    city?: string;
     state?: string;
-    country: string;
-    postal_code: string;
+    country?: string;
+    postal_code?: string;
   };
   session_id?: string;
   items?: CheckoutItem[];
@@ -82,6 +88,7 @@ export interface CheckoutInitResponse {
   total_amount: number;
   currency: string;
   shipping: {
+    method: FulfillmentMethod;
     courier_name: string;
     expected_date: string;
     price: number;

@@ -12,7 +12,13 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { ArrowLeft, LockKeyhole, PackageCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  LockKeyhole,
+  PackageCheck,
+  Store,
+  Truck,
+} from "lucide-react";
 import axios from "axios";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import {
@@ -20,11 +26,13 @@ import {
   initializeCheckout,
   type CheckoutInitResponse,
   type CheckoutItem,
+  type FulfillmentMethod,
 } from "@/services/commerce";
 import {
   fetchPublicListingDetail,
   type PublicListingDetail,
 } from "@/services/listings";
+import { fetchPublicShopBySlug, type PublicShop } from "@/services/shops";
 
 interface CheckoutClientProps {
   buyNowSlug?: string;
@@ -211,6 +219,13 @@ export function CheckoutClient({
   );
   const [listingLoading, setListingLoading] = useState(Boolean(buyNowSlug));
   const [listingError, setListingError] = useState<string | null>(null);
+  const [loadedShop, setLoadedShop] = useState<{
+    slug: string;
+    shop: PublicShop;
+  } | null>(null);
+  const [fulfillmentMethod, setFulfillmentMethod] = useState<
+    FulfillmentMethod | ""
+  >("");
   const [form, setForm] = useState<ShippingForm>({
     email: "",
     phone: "",
@@ -261,6 +276,30 @@ export function CheckoutClient({
         (!requestedCurrency || item.listing.currency === requestedCurrency),
     );
   }, [cartItems, requestedCurrency, shopSlug]);
+
+  const checkoutShopSlug =
+    shopSlug ??
+    directListing?.shop?.slug ??
+    selectedCartItems[0]?.listing?.shop?.slug;
+  const checkoutShop =
+    loadedShop && loadedShop.slug === checkoutShopSlug ? loadedShop.shop : null;
+
+  useEffect(() => {
+    if (!checkoutShopSlug) return;
+
+    let active = true;
+    fetchPublicShopBySlug(checkoutShopSlug)
+      .then((shop) => {
+        if (active) setLoadedShop({ slug: checkoutShopSlug, shop });
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load delivery availability for this shop.", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [checkoutShopSlug]);
 
   const checkoutLines = useMemo<CheckoutItem[]>(() => {
     if (buyNowSlug && directListing && selectedAttributes !== null) {
@@ -342,6 +381,50 @@ export function CheckoutClient({
     selectedCartItems[0]?.listing?.currency ??
     requestedCurrency ??
     "GBP";
+  const pickupAvailable = Boolean(
+    checkoutShop?.address_line && checkoutShop.city && checkoutShop.country,
+  );
+  const fulfillmentOptions: {
+    method: FulfillmentMethod;
+    title: string;
+    description: string;
+    icon: typeof Truck;
+  }[] = [
+    {
+      method: "platform_fulfillment",
+      title: "Platform delivery",
+      description: "Deliver to your address using an available courier.",
+      icon: Truck,
+    },
+    ...(checkoutShop?.self_fulfillment_enabled
+      ? [
+          {
+            method: "seller_self_fulfillment" as const,
+            title: "Seller delivery",
+            description:
+              "The seller delivers to your address using their configured rates.",
+            icon: Store,
+          },
+        ]
+      : []),
+    ...(pickupAvailable && checkoutShop
+      ? [
+          {
+            method: "pickup" as const,
+            title: "Pickup",
+            description: `Collect from ${checkoutShop.name}: ${[
+              checkoutShop.address_line,
+              checkoutShop.city,
+              checkoutShop.state,
+              checkoutShop.country,
+            ]
+              .filter(Boolean)
+              .join(", ")}`,
+            icon: Store,
+          },
+        ]
+      : []),
+  ];
 
   const updateForm = (name: keyof ShippingForm, value: string) => {
     setForm((current) => ({ ...current, [name]: value }));
@@ -362,6 +445,10 @@ export function CheckoutClient({
     }
     if (!checkoutLines.length) {
       setCheckoutError("There are no available items to check out.");
+      return;
+    }
+    if (!fulfillmentMethod) {
+      setCheckoutError("Choose a delivery or pickup option to continue.");
       return;
     }
     if (
@@ -386,16 +473,20 @@ export function CheckoutClient({
     try {
       const initialized = await initializeCheckout({
         email: form.email,
-        phone: form.phone || undefined,
+        phone: form.phone,
         first_name: form.firstName,
         last_name: form.lastName || undefined,
-        shipping_address: {
-          address_line: form.addressLine,
-          city: form.city,
-          state: form.state || undefined,
-          country: form.country,
-          postal_code: form.postalCode,
-        },
+        fulfillment_method: fulfillmentMethod,
+        shipping_address:
+          fulfillmentMethod === "pickup"
+            ? {}
+            : {
+                address_line: form.addressLine,
+                city: form.city,
+                state: form.state || undefined,
+                country: form.country,
+                postal_code: form.postalCode,
+              },
         items: checkoutLines,
       });
       const intent = await createPaymentIntent(
@@ -524,7 +615,7 @@ export function CheckoutClient({
           ) : (
             <>
               <h2 className="font-heading text-xl font-bold text-foreground">
-                Contact and delivery
+                Contact details and delivery
               </h2>
               <form onSubmit={startCheckout} className="mt-5 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -561,51 +652,123 @@ export function CheckoutClient({
                     onChange={updateForm}
                     type="tel"
                     autoComplete="tel"
-                  />
-                </div>
-                <FormField
-                  label="Address"
-                  name="addressLine"
-                  value={form.addressLine}
-                  onChange={updateForm}
-                  autoComplete="street-address"
-                  required
-                />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField
-                    label="City"
-                    name="city"
-                    value={form.city}
-                    onChange={updateForm}
-                    autoComplete="address-level2"
-                    required
-                  />
-                  <FormField
-                    label="State / region"
-                    name="state"
-                    value={form.state}
-                    onChange={updateForm}
-                    autoComplete="address-level1"
-                  />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField
-                    label="Country code"
-                    name="country"
-                    value={form.country}
-                    onChange={updateForm}
-                    autoComplete="country"
-                    required
-                  />
-                  <FormField
-                    label="Postal code"
-                    name="postalCode"
-                    value={form.postalCode}
-                    onChange={updateForm}
-                    autoComplete="postal-code"
                     required
                   />
                 </div>
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-semibold text-foreground">
+                    How would you like to receive your order?
+                  </legend>
+                  {fulfillmentOptions.map((option) => {
+                    const Icon = option.icon;
+                    return (
+                      <label
+                        key={option.method}
+                        className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors ${
+                          fulfillmentMethod === option.method
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:bg-surface"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="fulfillmentMethod"
+                          value={option.method}
+                          checked={fulfillmentMethod === option.method}
+                          onChange={() => {
+                            setFulfillmentMethod(option.method);
+                            setCheckoutError(null);
+                          }}
+                          className="mt-1 size-4 accent-primary"
+                        />
+                        <Icon
+                          size={18}
+                          className="mt-0.5 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-foreground">
+                            {option.title}
+                          </span>
+                          <span className="mt-1 block text-xs leading-5 text-muted">
+                            {option.description}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+
+                {fulfillmentMethod &&
+                  fulfillmentMethod !== "pickup" && (
+                    <section className="space-y-4" aria-label="Delivery address">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Delivery address
+                      </h3>
+                      <FormField
+                        label="Address"
+                        name="addressLine"
+                        value={form.addressLine}
+                        onChange={updateForm}
+                        autoComplete="street-address"
+                        required
+                      />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <FormField
+                          label="City"
+                          name="city"
+                          value={form.city}
+                          onChange={updateForm}
+                          autoComplete="address-level2"
+                          required
+                        />
+                        <FormField
+                          label="State / region"
+                          name="state"
+                          value={form.state}
+                          onChange={updateForm}
+                          autoComplete="address-level1"
+                        />
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <FormField
+                          label="Country code"
+                          name="country"
+                          value={form.country}
+                          onChange={updateForm}
+                          autoComplete="country"
+                          required
+                        />
+                        <FormField
+                          label="Postal code"
+                          name="postalCode"
+                          value={form.postalCode}
+                          onChange={updateForm}
+                          autoComplete="postal-code"
+                          required
+                        />
+                      </div>
+                    </section>
+                  )}
+
+                {fulfillmentMethod === "pickup" && checkoutShop && (
+                  <div className="rounded-xl border border-border bg-surface p-4 text-sm">
+                    <p className="font-semibold text-foreground">
+                      Pickup location
+                    </p>
+                    <p className="mt-1 leading-6 text-muted">
+                      {[
+                        checkoutShop.address_line,
+                        checkoutShop.city,
+                        checkoutShop.state,
+                        checkoutShop.country,
+                        checkoutShop.postal_code,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  </div>
+                )}
 
                 {checkoutError && (
                   <p role="alert" className="text-sm font-medium text-tertiary">
