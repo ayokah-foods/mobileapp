@@ -11,6 +11,7 @@ import {
   type GooglePlaceAddress,
 } from "@/components/common/GooglePlaceAutocomplete";
 import { TextInput } from "@/components/common/TextInput";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import {
   getSellerFulfillmentConfig,
   saveSellerFulfillmentConfig,
@@ -585,14 +586,13 @@ export default function SellerDeliverySettingsPage() {
                       updateZone(zoneIndex, "contact_email", event.target.value)
                     }
                   />
-                  <TextInput
+                  <PhoneInputGroup
                     label="Contact phone"
-                    type="tel"
                     value={zone.contact_phone}
-                    autoComplete="tel"
+                    preferredCountryCode={zone.country_code}
                     error={getFieldError(`zones.${zoneIndex}.contact_phone`)}
-                    onChange={(event) =>
-                      updateZone(zoneIndex, "contact_phone", event.target.value)
+                    onChange={(value) =>
+                      updateZone(zoneIndex, "contact_phone", value)
                     }
                   />
                 </div>

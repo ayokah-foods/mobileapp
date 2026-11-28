@@ -397,7 +397,7 @@ export function SellerOnboardingForm() {
       iban: String(data.get("iban") ?? "").trim() || null,
       routing_number: String(data.get("routing_number") ?? "").trim() || null,
       swift_bic: String(data.get("swift_bic") ?? "").trim() || null,
-      currency: selectedCountry.currency_code,
+      currency: "GBP",
       country_code: selectedCountry.code,
       is_primary: true,
     };
@@ -835,11 +835,7 @@ export function SellerOnboardingForm() {
               />
               <TextInput
                 label="Payout currency"
-                value={
-                  countries.find(
-                    (country) => country.code === payoutCountryCode,
-                  )?.currency_code ?? ""
-                }
+                value="GBP"
                 readOnly
                 aria-readonly="true"
                 helperText="Set by the selected account country."

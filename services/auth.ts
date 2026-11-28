@@ -77,6 +77,7 @@ export interface UserAccountProfile {
   phone: string | null;
   email_verified_at: string | null;
   phone_verified_at: string | null;
+  country_code: string | null;
 }
 
 export interface UserAccountProfilePayload {

@@ -12,6 +12,7 @@ import {
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { OtpCodeInput } from "@/components/auth/OtpCodeInput";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import { TextInput } from "@/components/common/TextInput";
 import {
   changeAccountPassword,
@@ -384,15 +385,12 @@ export default function SellerProfileSettingsPage() {
               maxLength={100}
               error={accountErrors.lastName}
             />
-            <TextInput
+            <PhoneInputGroup
               label="Phone number"
-              type="tel"
               value={accountForm.phone}
-              onChange={(event) =>
-                updateAccountForm("phone", event.target.value)
-              }
+              onChange={(value) => updateAccountForm("phone", value)}
+              preferredCountryCode={account.country_code}
               autoComplete="tel"
-              maxLength={30}
               error={accountErrors.phone}
               helperText="Changing this number clears its verified status. Include the country calling code where possible."
             />

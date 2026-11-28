@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AxiosError } from "axios";
@@ -13,11 +13,10 @@ import {
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
-import { InputGroup } from "@/components/common/InputGroup";
-import { SelectDropdown } from "@/components/common/SelectDropdown";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import { TextInput } from "@/components/common/TextInput";
 import { registerSeller } from "@/services/auth";
-import { fetchCountries, type Country } from "@/services/countries";
+import { FALLBACK_COUNTRY, type Country } from "@/services/countries";
 import { collectRegistrationDeviceData } from "@/services/deviceData";
 
 interface ApiErrorDetail {
@@ -45,43 +44,8 @@ export function SellerRegistrationForm() {
   const [submitting, setSubmitting] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [countries, setCountries] = useState<Country[]>([]);
-  const [countriesLoading, setCountriesLoading] = useState(true);
-  const [countriesError, setCountriesError] = useState<string | null>(null);
-  const [countryCode, setCountryCode] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState<Country>(FALLBACK_COUNTRY);
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [countryLoadAttempt, setCountryLoadAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    fetchCountries()
-      .then((result) => {
-        if (!active) return;
-        const activeCountries = result.filter((country) => country.is_active);
-        setCountries(activeCountries);
-        const localeRegion =
-          typeof navigator === "undefined"
-            ? ""
-            : navigator.language.split("-").pop()?.toUpperCase() ?? "";
-        const suggestedCountry =
-          activeCountries.find((country) => country.code === localeRegion) ??
-          activeCountries.find((country) => country.code === "GB") ??
-          activeCountries[0];
-        if (suggestedCountry) {
-          setCountryCode((currentCode) => currentCode || suggestedCountry.code);
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) setCountriesError(getErrorMessage(error));
-      })
-      .finally(() => {
-        if (active) setCountriesLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [countryLoadAttempt]);
 
   const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,20 +69,13 @@ export function SellerRegistrationForm() {
       return;
     }
 
-    const selectedCountry = countries.find(
-      (country) => country.code === countryCode,
-    );
-    if (!selectedCountry) {
-      toast.error("Choose your country before creating your account.");
-      return;
-    }
-
-    const nationalNumber = phoneNumber.replace(/\D/g, "");
-    if (nationalNumber.length < 5) {
+    const nationalNumber = phoneNumber.startsWith(phoneCountry.dial_code)
+      ? phoneNumber.slice(phoneCountry.dial_code.length).replace(/\D/g, "")
+      : phoneNumber.replace(/\D/g, "");
+    if (nationalNumber.length !== phoneCountry.phone_digits) {
       toast.error("Enter a valid phone number for the selected country.");
       return;
     }
-    const internationalPhone = `${selectedCountry.dial_code}${nationalNumber}`;
 
     setSubmitting(true);
     try {
@@ -127,8 +84,8 @@ export function SellerRegistrationForm() {
         first_name: firstName,
         last_name: lastName,
         email: normalizedEmail,
-        phone: internationalPhone,
-        country_code: selectedCountry.code,
+        phone: `${phoneCountry.dial_code}${nationalNumber}`,
+        country_code: phoneCountry.code,
         password,
         role: "seller",
         accepted_terms: true,
@@ -138,7 +95,7 @@ export function SellerRegistrationForm() {
       const query = new URLSearchParams({
         email: normalizedEmail,
         purpose: "registration",
-        country_code: selectedCountry.code,
+        country_code: phoneCountry.code,
       });
       toast.success("Verification code sent.");
       router.push(`/confirm-otp?${query.toString()}`);
@@ -214,68 +171,14 @@ export function SellerRegistrationForm() {
           placeholder="you@example.com"
         />
 
-        <InputGroup
+        <PhoneInputGroup
           label="Phone number"
-          helperText=""
-        >
-          <div className="w-36 flex-none border-r border-border">
-            <SelectDropdown
-              aria-label="Country calling code"
-              value={countryCode}
-              onChange={(event) => setCountryCode(event.target.value)}
-              options={countries.map((country) => ({
-                value: country.code,
-                label: `${country.flag ? `${country.flag} ` : ""}${country.dial_code} ${country.name}`,
-              }))}
-              placeholder={
-                countriesLoading ? "Loading..." : "Country"
-              }
-              disabled={countriesLoading || countries.length === 0}
-              required
-              containerClassName="h-full"
-              className="min-h-12! rounded-none! border-0! bg-transparent! pl-3! pr-8! focus:border-transparent! focus:ring-0!"
-            />
-          </div>
-          <TextInput
-            aria-label="National phone number"
-            name="phone"
-            type="tel"
-            autoComplete="tel-national"
-            maxLength={15}
-            minLength={5}
-            required
-            inputMode="numeric"
-            value={phoneNumber}
-            onChange={(event) => {
-              const digits = event.target.value.replace(/\D/g, "").slice(0, 15);
-              setPhoneNumber(
-                digits.length >= 5 && digits.startsWith("0")
-                  ? digits.slice(1)
-                  : digits,
-              );
-            }}
-            placeholder="Phone number"
-            containerClassName="min-w-0 flex-1"
-            className="min-h-12! rounded-none! border-0! bg-transparent! pr-3.5! focus:border-transparent! focus:ring-0!"
-          />
-        </InputGroup>
-        {countriesError && (
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-tertiary">
-            <span role="alert">{countriesError}</span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-9 px-3 text-xs"
-              onClick={() => {
-                setCountriesLoading(true);
-                setCountriesError(null);
-                setCountryLoadAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Retry country list
-            </Button>
-          </div>
-        )}
+          name="phone"
+          value={phoneNumber}
+          onChange={setPhoneNumber}
+          onCountryChange={setPhoneCountry}
+          required
+        />
 
         <TextInput
           label="Password"

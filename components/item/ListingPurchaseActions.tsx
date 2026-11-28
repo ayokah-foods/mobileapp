@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Minus, Plus, ShoppingCart, Zap } from "lucide-react";
+import { Heart, ShoppingCart, Zap } from "lucide-react";
 import toast from "react-hot-toast";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import type {
   PublicListingDetail,
 } from "@/services/listings";
 import type { SelectedAttributes } from "@/services/commerce";
+import { QuantityStepper } from "@/components/common/QuantityStepper";
 
 interface ListingPurchaseActionsProps {
   listing: PublicListingDetail;
@@ -225,38 +226,13 @@ export function ListingPurchaseActions({
           <span className="mb-2 block text-sm font-semibold text-foreground">
             Quantity
           </span>
-          <div className="inline-flex h-12 items-center rounded-xl border border-border">
-            <button
-              type="button"
-              aria-label="Decrease quantity"
-              disabled={quantity <= 1 || listing.type === "service"}
-              onClick={() => updateQuantity(quantity - 1)}
-              className="flex h-11 w-11 items-center justify-center rounded-l-xl text-foreground transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Minus size={17} aria-hidden="true" />
-            </button>
-            <input
-              aria-label="Quantity"
-              type="number"
-              min={1}
-              max={maxQuantity}
-              value={quantity}
-              disabled={listing.type === "service" || maxQuantity === 0}
-              onChange={(event) => updateQuantity(Number(event.target.value))}
-              className="h-11 w-14 border-x border-border bg-background text-center text-sm font-semibold text-foreground outline-none disabled:opacity-60"
-            />
-            <button
-              type="button"
-              aria-label="Increase quantity"
-              disabled={
-                quantity >= maxQuantity || listing.type === "service"
-              }
-              onClick={() => updateQuantity(quantity + 1)}
-              className="flex h-11 w-11 items-center justify-center rounded-r-xl text-foreground transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Plus size={17} aria-hidden="true" />
-            </button>
-          </div>
+          <QuantityStepper
+            value={quantity}
+            max={Math.max(1, maxQuantity)}
+            disabled={listing.type === "service" || maxQuantity === 0}
+            itemLabel={listing.title}
+            onChange={updateQuantity}
+          />
         </div>
 
         <button

@@ -13,6 +13,10 @@ export interface CartListing {
   unit_price: number;
   currency: string;
   variant_prices: { attributes: SelectedAttributes; price: number }[];
+  attributes: Record<string, unknown> | null;
+  conversion_rate?: number | null;
+  display_unit_price?: number;
+  display_currency?: string;
   images: { url: string; is_primary?: boolean }[];
   shop: { name: string; slug: string } | null;
 }
@@ -48,6 +52,9 @@ export interface WishlistEntry {
     slug: string;
     regular_price: number;
     sales_price: number | null;
+    display_regular_price?: number;
+    display_sales_price?: number | null;
+    display_currency?: string;
     currency?: string;
     images: { url: string; is_primary?: boolean }[] | null;
     shop: { name: string; slug: string } | null;
@@ -165,11 +172,10 @@ export async function initializeCheckout(
 
 export async function createPaymentIntent(
   checkoutSessionId: number,
-  currency: string,
 ): Promise<PaymentIntentResponse> {
   const { data } = await apiClient.post<PaymentIntentResponse>(
     "/cart/checkout/payment-intent",
-    { checkout_session_id: checkoutSessionId, currency },
+    { checkout_session_id: checkoutSessionId, currency: "GBP" },
   );
   return data;
 }

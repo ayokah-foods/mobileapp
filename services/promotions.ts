@@ -25,6 +25,18 @@ export interface PromotionCampaign {
   created_at: string;
 }
 
+export interface EligiblePromotion {
+  id: number;
+  promo_code: string;
+  description: string | null;
+  discount_type: PromotionDiscountType;
+  discount_value: number;
+  minimum_subtotal: number;
+  starts_at: string;
+  ends_at: string;
+  listing_ids: number[];
+}
+
 export interface PromotionCampaignPayload {
   campaign_name: string;
   campaign_type: "promo_code";
@@ -62,6 +74,16 @@ export interface PromotionRedemptionsPage {
 
 export async function fetchSellerPromotions(): Promise<PromotionCampaign[]> {
   const { data } = await apiClient.get<PromotionCampaign[]>("/promotions");
+  return data;
+}
+
+export async function fetchEligiblePromotions(
+  listingIds: number[],
+): Promise<EligiblePromotion[]> {
+  const { data } = await apiClient.post<EligiblePromotion[]>(
+    "/promotions/eligible",
+    { listing_ids: listingIds },
+  );
   return data;
 }
 

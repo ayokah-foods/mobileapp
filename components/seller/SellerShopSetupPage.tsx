@@ -25,6 +25,7 @@ import {
   type GooglePlaceAddress,
 } from "@/components/common/GooglePlaceAutocomplete";
 import { InputGroup } from "@/components/common/InputGroup";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextArea } from "@/components/common/TextArea";
@@ -920,7 +921,7 @@ export default function SellerShopSetupPage() {
               readOnly
               error={fieldErrors.state}
             />
-             <TextInput
+            <TextInput
               label="Postal code / Zipcode"
               value={form.postal_code}
               autoComplete="postal-code"
@@ -933,7 +934,6 @@ export default function SellerShopSetupPage() {
               autoComplete="country-name"
               readOnly
             />
-
           </div>
         </section>
 
@@ -958,15 +958,12 @@ export default function SellerShopSetupPage() {
                 updateForm("support_email", event.target.value)
               }
             />
-            <TextInput
+            <PhoneInputGroup
               label="Support phone"
-              type="tel"
               value={form.support_phone}
-              autoComplete="tel"
+              preferredCountryCode={form.country_code}
               error={fieldErrors.support_phone}
-              onChange={(event) =>
-                updateForm("support_phone", event.target.value)
-              }
+              onChange={(value) => updateForm("support_phone", value)}
             />
             {socialFields.map((field) => {
               const value = form.social_links[field.key] ?? "";

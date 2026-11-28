@@ -35,6 +35,20 @@ export const apiClient = axios.create({
 
 let refreshInFlight: Promise<AuthSession> | null = null;
 
+function getDeviceCountryCode(): string | undefined {
+  if (typeof navigator === "undefined") return undefined;
+  for (const language of navigator.languages ?? [navigator.language]) {
+    try {
+      const region = new Intl.Locale(language).maximize().region;
+      if (region && /^[A-Z]{2}$/.test(region)) return region;
+    } catch {
+      const region = language.split("-")[1]?.toUpperCase();
+      if (region && /^[A-Z]{2}$/.test(region)) return region;
+    }
+  }
+  return undefined;
+}
+
 apiClient.interceptors.request.use(async (config) => {
   if (usesBrowserCookies()) {
     config.withCredentials = true;
@@ -46,6 +60,18 @@ apiClient.interceptors.request.use(async (config) => {
     config.url !== "/auth/session"
   ) {
     return config;
+  }
+
+  if (!config.headers.has("X-Country-Code")) {
+    let session: AuthSession | null = null;
+    try {
+      session = await getAuthSession();
+    } catch {
+      // Device locale still provides a display-country fallback.
+    }
+    const countryCode =
+      session?.country_code?.toUpperCase() ?? getDeviceCountryCode();
+    if (countryCode) config.headers.set("X-Country-Code", countryCode);
   }
 
   if (isNativeApp()) {

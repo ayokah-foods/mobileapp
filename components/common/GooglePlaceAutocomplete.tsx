@@ -225,7 +225,6 @@ export function GooglePlaceAutocomplete({
 
             selectedQuery = widget.value.trim();
             onPlaceSelectedRef.current(selectedAddress);
-            onQueryChangeRef.current?.(selectedAddress.address_line);
           } catch (selectionError) {
             console.error(
               "Could not read the selected Google Place.",

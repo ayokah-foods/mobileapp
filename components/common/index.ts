@@ -8,3 +8,4 @@ export * from "./SelectDropdown";
 export * from "./Checkbox";
 export * from "./Radio";
 export * from "./Button";
+export * from "./QuantityStepper";

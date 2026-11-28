@@ -37,7 +37,12 @@ import {
   type PublicListingDetail,
 } from "@/services/listings";
 import { fetchPublicShopBySlug, type PublicShop } from "@/services/shops";
-import { TextInput } from "@/components/common/TextInput";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
+import { Radio } from "@/components/common/Radio";
+import {
+  fetchEligiblePromotions,
+  type EligiblePromotion,
+} from "@/services/promotions";
 
 interface CheckoutClientProps {
   buyNowSlug?: string;
@@ -70,6 +75,9 @@ interface PaymentDetails {
 
 const STRIPE_PUBLISHABLE_KEY =
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : null;
 
 function formatCurrency(amount: number, currency: string): string {
   try {
@@ -120,6 +128,20 @@ function StripePaymentForm({
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentReady, setPaymentReady] = useState(false);
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      if (!paymentReady) {
+        setLoadTimedOut(true);
+        setErrorMessage(
+          "Stripe is taking too long to load. Check your connection or change the shipping details and try again.",
+        );
+      }
+    }, 15000);
+    return () => window.clearTimeout(timeout);
+  }, [paymentReady]);
 
   const submitPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -157,7 +179,33 @@ function StripePaymentForm({
 
   return (
     <form onSubmit={submitPayment} className="space-y-5">
-      <PaymentElement />
+      <div className="relative">
+        {!paymentReady && !loadTimedOut && (
+          <div
+            role="status"
+            className="absolute inset-0 z-10 flex min-h-20 items-center justify-center rounded-xl border border-border bg-surface text-sm text-muted"
+          >
+            Loading secure payment fields…
+          </div>
+        )}
+        <div className={`min-h-20 w-full ${paymentReady ? "" : "opacity-0"}`}>
+          <PaymentElement
+            onReady={() => {
+              setPaymentReady(true);
+              setLoadTimedOut(false);
+              setErrorMessage(null);
+            }}
+            onLoadError={(event) => {
+              setPaymentReady(false);
+              setLoadTimedOut(true);
+              setErrorMessage(
+                event.error.message ??
+                  "Stripe payment fields could not be loaded.",
+              );
+            }}
+          />
+        </div>
+      </div>
       {errorMessage && (
         <p role="alert" className="text-sm font-medium text-tertiary">
           {errorMessage}
@@ -165,7 +213,7 @@ function StripePaymentForm({
       )}
       <button
         type="submit"
-        disabled={!stripe || !elements || submitting}
+        disabled={!stripe || !elements || !paymentReady || submitting}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
       >
         <LockKeyhole size={17} aria-hidden="true" />
@@ -213,7 +261,6 @@ function FormField({
 export function CheckoutClient({
   buyNowSlug,
   shopSlug,
-  currency: requestedCurrency,
   quantity: requestedQuantity,
   attributes: rawAttributes,
 }: CheckoutClientProps) {
@@ -249,11 +296,13 @@ export function CheckoutClient({
   const [isStarting, setIsStarting] = useState(false);
   const [payment, setPayment] = useState<PaymentDetails | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutQuote, setCheckoutQuote] =
+    useState<CheckoutInitResponse | null>(null);
+  const [isQuoting, setIsQuoting] = useState(false);
   const [promoCode, setPromoCode] = useState("");
-  const stripePromise = useMemo(
-    () => (STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : null),
-    [],
-  );
+  const [eligiblePromotions, setEligiblePromotions] = useState<
+    EligiblePromotion[]
+  >([]);
   const selectedAttributes = useMemo(
     () => parseAttributes(rawAttributes),
     [rawAttributes],
@@ -281,11 +330,9 @@ export function CheckoutClient({
   const selectedCartItems = useMemo(() => {
     if (!shopSlug) return cartItems;
     return cartItems.filter(
-      (item) =>
-        item.listing?.shop?.slug === shopSlug &&
-        (!requestedCurrency || item.listing.currency === requestedCurrency),
+      (item) => item.listing?.shop?.slug === shopSlug,
     );
-  }, [cartItems, requestedCurrency, shopSlug]);
+  }, [cartItems, shopSlug]);
 
   const checkoutShopSlug =
     shopSlug ??
@@ -335,6 +382,31 @@ export function CheckoutClient({
     selectedCartItems,
   ]);
 
+  useEffect(() => {
+    const listingIds = [
+      ...new Set(checkoutLines.map((line) => line.listing_id)),
+    ];
+    if (!listingIds.length) return;
+
+    let active = true;
+    fetchEligiblePromotions(listingIds)
+      .then((promotions) => {
+        if (!active) return;
+        setEligiblePromotions(promotions);
+        setPromoCode((current) => current || promotions[0]?.promo_code || "");
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          console.error("Could not load checkout promotions.", error);
+          setEligiblePromotions([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [checkoutLines]);
+
   const cartGroups = useMemo(() => {
     const groups = new Set(
       cartItems.map(
@@ -345,7 +417,7 @@ export function CheckoutClient({
     return groups;
   }, [cartItems]);
 
-  const itemsSubtotal = checkoutLines.reduce((total, line) => {
+  const summaryItems = checkoutLines.map((line) => {
     if (buyNowSlug && directListing) {
       const selectedAttributesKey = JSON.stringify(
         Object.entries(line.selected_attributes).sort(([a], [b]) =>
@@ -360,14 +432,21 @@ export function CheckoutClient({
             ),
           ) === selectedAttributesKey,
       );
-      const price = variant
-        ? variant.price *
-          (directListing.conversion_applied
-            ? directListing.conversion_rate ?? 1
-            : 1)
-        : (directListing.display_sales_price ??
-          directListing.display_regular_price);
-      return total + price * line.quantity;
+      const basePrice = variant
+        ? variant.price
+        : (directListing.sales_price ?? directListing.regular_price);
+      const displayRate =
+        directListing.conversion_applied
+          ? directListing.conversion_rate ?? 1
+          : 1;
+      return {
+        id: line.listing_id,
+        title: directListing.title,
+        imageUrl: directListing.images[0]?.url,
+        quantity: line.quantity,
+        baseSubtotal: basePrice * line.quantity,
+        subtotal: basePrice * displayRate * line.quantity,
+      };
     }
     const selected = JSON.stringify(
       Object.entries(line.selected_attributes).sort(([a], [b]) =>
@@ -383,16 +462,43 @@ export function CheckoutClient({
           ),
         ) === selected,
     );
-    return total + (cartLine?.listing?.unit_price ?? 0) * line.quantity;
-  }, 0);
+    return {
+      id: line.listing_id,
+      title: cartLine?.listing?.title ?? `Item #${line.listing_id}`,
+      imageUrl: cartLine?.listing?.images[0]?.url,
+      quantity: line.quantity,
+      baseSubtotal: (cartLine?.listing?.unit_price ?? 0) * line.quantity,
+      subtotal:
+        (cartLine?.listing?.display_unit_price ??
+          cartLine?.listing?.unit_price ??
+          0) * line.quantity,
+    };
+  });
+  const itemsSubtotal = summaryItems.reduce(
+    (total, item) => total + item.subtotal,
+    0,
+  );
 
   const checkoutCurrency =
     directListing?.display_currency ??
-    selectedCartItems[0]?.listing?.currency ??
-    requestedCurrency ??
+    selectedCartItems[0]?.listing?.display_currency ??
     "GBP";
+  const checkoutDisplayRate =
+    directListing?.conversion_applied
+      ? directListing.conversion_rate ?? 1
+      : (selectedCartItems[0]?.listing?.conversion_rate ?? 1);
+  const displayedCheckout = payment?.checkout ?? checkoutQuote;
+  const normalizeLocation = (value: string | null | undefined) =>
+    (value ?? "").trim().toLocaleLowerCase();
+  const deliveryLocationMatchesSeller =
+    Boolean(form.city && form.state && checkoutShop?.city && checkoutShop.state) &&
+    normalizeLocation(form.city) === normalizeLocation(checkoutShop?.city) &&
+    normalizeLocation(form.state) === normalizeLocation(checkoutShop?.state);
   const pickupAvailable = Boolean(
-    checkoutShop?.address_line && checkoutShop.city && checkoutShop.country,
+    deliveryLocationMatchesSeller &&
+      checkoutShop?.address_line &&
+      checkoutShop.city &&
+      checkoutShop.country,
   );
   const fulfillmentOptions: {
     method: FulfillmentMethod;
@@ -406,7 +512,8 @@ export function CheckoutClient({
       description: "Deliver to your address using an available courier.",
       icon: Truck,
     },
-    ...(checkoutShop?.self_fulfillment_enabled
+    ...(deliveryLocationMatchesSeller &&
+    checkoutShop?.self_fulfillment_enabled
       ? [
           {
             method: "seller_self_fulfillment" as const,
@@ -438,6 +545,7 @@ export function CheckoutClient({
 
   const updateForm = (name: keyof ShippingForm, value: string) => {
     setForm((current) => ({ ...current, [name]: value }));
+    setCheckoutQuote(null);
   };
 
   const updateDeliveryAddress = (address: GooglePlaceAddress | null) => {
@@ -451,7 +559,100 @@ export function CheckoutClient({
       postalCode: address?.postal_code ?? "",
       placeId: address?.place_id ?? "",
     }));
+    setFulfillmentMethod("");
+    setCheckoutQuote(null);
     setCheckoutError(null);
+  };
+
+  const updateDeliveryQuery = (value: string) => {
+    setForm((current) => ({
+      ...current,
+      addressLine: value,
+      city: "",
+      state: "",
+      country: "",
+      countryCode: "",
+      postalCode: "",
+      placeId: "",
+    }));
+    setFulfillmentMethod("");
+    setCheckoutQuote(null);
+    setCheckoutError(null);
+  };
+
+  const checkoutPayload = (
+    method: FulfillmentMethod,
+    code = promoCode,
+  ): Parameters<typeof initializeCheckout>[0] => ({
+    email: form.email,
+    phone: form.phone,
+    first_name: form.firstName,
+    last_name: form.lastName || undefined,
+    fulfillment_method: method,
+    shipping_address:
+      method === "pickup"
+        ? {}
+        : {
+            address_line: form.addressLine,
+            city: form.city,
+            state: form.state || undefined,
+            country: form.country,
+            country_code: form.countryCode,
+            postal_code: form.postalCode || undefined,
+            place_id: form.placeId,
+          },
+    items: checkoutLines,
+    promo_code: code.trim() || undefined,
+  });
+
+  const quoteFulfillment = async (method: FulfillmentMethod) => {
+    setFulfillmentMethod(method);
+    setCheckoutQuote(null);
+    setCheckoutError(null);
+    if (
+      !form.email.trim() ||
+      !form.firstName.trim() ||
+      !form.phone.trim() ||
+      !form.placeId
+    ) {
+      return;
+    }
+
+    setIsQuoting(true);
+    try {
+      setCheckoutQuote(await initializeCheckout(checkoutPayload(method)));
+    } catch (error) {
+      setCheckoutError(getApiErrorMessage(error));
+    } finally {
+      setIsQuoting(false);
+    }
+  };
+
+  const applyPromotion = async (promotion: EligiblePromotion) => {
+    setPromoCode(promotion.promo_code);
+    setCheckoutQuote(null);
+    setCheckoutError(null);
+    if (
+      !fulfillmentMethod ||
+      !form.email.trim() ||
+      !form.firstName.trim() ||
+      !form.phone.trim() ||
+      !form.placeId
+    ) {
+      return;
+    }
+    setIsQuoting(true);
+    try {
+      setCheckoutQuote(
+        await initializeCheckout(
+          checkoutPayload(fulfillmentMethod, promotion.promo_code),
+        ),
+      );
+    } catch (error) {
+      setCheckoutError(getApiErrorMessage(error));
+    } finally {
+      setIsQuoting(false);
+    }
   };
 
   const startCheckout = async (event: FormEvent<HTMLFormElement>) => {
@@ -471,12 +672,7 @@ export function CheckoutClient({
       setCheckoutError("There are no available items to check out.");
       return;
     }
-    if (!fulfillmentMethod) {
-      setCheckoutError("Choose a delivery or pickup option to continue.");
-      return;
-    }
     if (
-      fulfillmentMethod !== "pickup" &&
       (!form.placeId ||
         !form.addressLine ||
         !form.city ||
@@ -486,6 +682,10 @@ export function CheckoutClient({
       setCheckoutError(
         "Choose a Google Maps delivery address that includes a city and country.",
       );
+      return;
+    }
+    if (!fulfillmentMethod) {
+      setCheckoutError("Choose a delivery or pickup option to continue.");
       return;
     }
     if (
@@ -508,36 +708,18 @@ export function CheckoutClient({
 
     setIsStarting(true);
     try {
-      const initialized = await initializeCheckout({
-        email: form.email,
-        phone: form.phone,
-        first_name: form.firstName,
-        last_name: form.lastName || undefined,
-        fulfillment_method: fulfillmentMethod,
-        shipping_address:
-          fulfillmentMethod === "pickup"
-            ? {}
-            : {
-                address_line: form.addressLine,
-                city: form.city,
-                state: form.state || undefined,
-                country: form.country,
-                country_code: form.countryCode,
-                postal_code: form.postalCode || undefined,
-                place_id: form.placeId,
-              },
-        items: checkoutLines,
-        promo_code: promoCode.trim() || undefined,
-      });
+      const initialized =
+        checkoutQuote?.shipping.method === fulfillmentMethod
+          ? checkoutQuote
+          : await initializeCheckout(checkoutPayload(fulfillmentMethod));
       const intent = await createPaymentIntent(
         initialized.checkout_session_id,
-        checkoutCurrency,
       );
       setPayment({
         clientSecret: intent.client_secret,
         checkout: initialized,
         amount: intent.amount,
-        currency: intent.currency,
+        currency: "GBP",
       });
     } catch (error) {
       setCheckoutError(getApiErrorMessage(error));
@@ -611,8 +793,6 @@ export function CheckoutClient({
     );
   }
 
-  const summaryListing = directListing ?? selectedCartItems[0]?.listing;
-
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <Link
@@ -675,7 +855,7 @@ export function CheckoutClient({
                     autoComplete="family-name"
                   />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-1">
                   <FormField
                     label="Email"
                     name="email"
@@ -685,97 +865,88 @@ export function CheckoutClient({
                     autoComplete="email"
                     required
                   />
-                  <FormField
+                  <PhoneInputGroup
                     label="Phone"
                     name="phone"
                     value={form.phone}
-                    onChange={updateForm}
-                    type="tel"
+                    onChange={(value) => updateForm("phone", value)}
+                    preferredCountryCode={form.countryCode}
                     autoComplete="tel"
                     required
                   />
                 </div>
-                <TextInput
-                  label="Promo code"
-                  name="promoCode"
-                  value={promoCode}
-                  onChange={(event) =>
-                    setPromoCode(event.target.value.toUpperCase())
-                  }
-                  autoComplete="off"
-                  maxLength={40}
-                  placeholder="Enter a seller promo code"
-                  helperText="Codes apply only to eligible item prices, not delivery."
-                />
-                <fieldset className="space-y-3">
-                  <legend className="text-sm font-semibold text-foreground">
-                    How would you like to receive your order?
-                  </legend>
-                  {fulfillmentOptions.map((option) => {
-                    const Icon = option.icon;
-                    return (
-                      <label
-                        key={option.method}
-                        className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors ${
-                          fulfillmentMethod === option.method
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:bg-surface"
-                        }`}
-                      >
-                        <input
-                          type="radio"
+                <section className="space-y-4" aria-label="Delivery address">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Delivery address
+                  </h3>
+                  <GooglePlaceAutocomplete
+                    label=""
+                    value={form.addressLine}
+                    placeholder="Search for your delivery address"
+                    onPlaceSelected={updateDeliveryAddress}
+                    onQueryChange={updateDeliveryQuery}
+                  />
+                  {form.placeId && (
+                    <p className="text-xs text-muted" aria-live="polite">
+                      Delivery area:{" "}
+                      {[form.city, form.state, form.country]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  )}
+                </section>
+
+                {form.placeId && (
+                  <fieldset className="space-y-3">
+                    <legend className="text-sm font-semibold text-foreground">
+                      How would you like to receive your order?
+                    </legend>
+                    <p className="text-xs text-muted">
+                      Available delivery options are based on your selected
+                      address.
+                    </p>
+                    {fulfillmentOptions.map((option) => {
+                      const Icon = option.icon;
+                      return (
+                        <Radio
+                          key={option.method}
                           name="fulfillmentMethod"
                           value={option.method}
                           checked={fulfillmentMethod === option.method}
-                          onChange={() => {
-                            setFulfillmentMethod(option.method);
-                            setCheckoutError(null);
-                          }}
-                          className="mt-1 size-4 accent-primary"
+                          disabled={isQuoting}
+                          onChange={() => void quoteFulfillment(option.method)}
+                          containerClassName={`w-full rounded-xl border p-4 transition-colors ${
+                            fulfillmentMethod === option.method
+                              ? "border-primary bg-primary/5"
+                              : "border-border hover:bg-surface"
+                          }`}
+                          label={
+                            <span className="flex min-w-0 items-start gap-3">
+                              <Icon
+                                size={18}
+                                className="mt-0.5 shrink-0 text-primary"
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0">
+                                <span className="block font-semibold text-foreground">
+                                  {option.title}
+                                </span>
+                                <span className="mt-1 block text-xs font-normal leading-5 text-muted">
+                                  {option.description}
+                                </span>
+                              </span>
+                            </span>
+                          }
                         />
-                        <Icon
-                          size={18}
-                          className="mt-0.5 shrink-0 text-primary"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-foreground">
-                            {option.title}
-                          </span>
-                          <span className="mt-1 block text-xs leading-5 text-muted">
-                            {option.description}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </fieldset>
-
-                {fulfillmentMethod &&
-                  fulfillmentMethod !== "pickup" && (
-                    <section className="space-y-4" aria-label="Delivery address">
-                      <h3 className="text-sm font-semibold text-foreground">
-                        Delivery address
-                      </h3>
-                      <GooglePlaceAutocomplete
-                        label="Delivery address"
-                        value={form.addressLine}
-                        placeholder="Search for your delivery address"
-                        onPlaceSelected={updateDeliveryAddress}
-                        onQueryChange={(value) =>
-                          updateForm("addressLine", value)
-                        }
-                      />
-                      {form.placeId && (
-                        <p className="text-xs text-muted" aria-live="polite">
-                          Delivery area:{" "}
-                          {[form.city, form.state, form.country]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </p>
-                      )}
-                    </section>
-                  )}
+                      );
+                    })}
+                    {isQuoting && (
+                      <p className="text-xs text-muted" role="status">
+                        Calculating the delivery fee…
+                      </p>
+                    )}
+                  </fieldset>
+                )}
 
                 {fulfillmentMethod === "pickup" && checkoutShop && (
                   <div className="rounded-xl border border-border bg-surface p-4 text-sm">
@@ -802,7 +973,7 @@ export function CheckoutClient({
                 )}
                 <button
                   type="submit"
-                  disabled={isStarting || !stripePromise}
+                  disabled={isStarting || isQuoting || !stripePromise}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isStarting ? "Preparing secure payment…" : "Continue to payment"}
@@ -825,88 +996,184 @@ export function CheckoutClient({
               Order summary
             </h2>
           </div>
-          {summaryListing && (
-            <div className="mt-5 flex items-center gap-3">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-background">
-                {summaryListing.images[0]?.url && (
-                  <Image
-                    src={summaryListing.images[0].url}
-                    alt={summaryListing.title}
-                    fill
-                    sizes="64px"
-                    unoptimized
-                    className="object-cover"
-                  />
-                )}
-              </div>
-              <p className="line-clamp-2 text-sm font-semibold text-foreground">
-                {summaryListing.title}
-                {checkoutLines.length > 1 && (
-                  <span className="mt-1 block text-xs font-normal text-muted">
-                    and {checkoutLines.length - 1} more item(s)
-                  </span>
-                )}
-              </p>
-            </div>
-          )}
+          <div className="mt-5 space-y-4">
+            {summaryItems.map((item, itemIndex) => {
+              const promotions = eligiblePromotions.filter((promotion) =>
+                promotion.listing_ids.includes(item.id),
+              );
+              return (
+                <div
+                  key={`${item.id}-${itemIndex}`}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-background">
+                      {item.imageUrl && (
+                        <Image
+                          src={item.imageUrl}
+                          alt={item.title}
+                          fill
+                          sizes="64px"
+                          unoptimized
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm font-semibold text-foreground">
+                        {item.title}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        {item.quantity} ×{" "}
+                        {formatCurrency(
+                          item.subtotal / item.quantity,
+                          checkoutCurrency,
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  {promotions.map((promotion) => {
+                    const eligibleSubtotal = summaryItems
+                      .filter((candidate) =>
+                        promotion.listing_ids.includes(candidate.id),
+                      )
+                      .reduce(
+                        (total, candidate) => total + candidate.baseSubtotal,
+                        0,
+                      );
+                    const totalDiscount =
+                      eligibleSubtotal < promotion.minimum_subtotal
+                        ? 0
+                        : promotion.discount_type === "percentage"
+                          ? eligibleSubtotal *
+                            (promotion.discount_value / 100)
+                          : Math.min(
+                              promotion.discount_value,
+                              eligibleSubtotal,
+                            );
+                    const itemDiscount =
+                      eligibleSubtotal > 0
+                        ? Math.round(
+                            (totalDiscount *
+                            (item.baseSubtotal / eligibleSubtotal) +
+                              Number.EPSILON) *
+                              100,
+                          ) / 100
+                        : 0;
+                    const applied =
+                      displayedCheckout?.promo_code === promotion.promo_code;
+                    return (
+                      <div
+                        key={promotion.id}
+                        className="rounded-xl border border-primary/25 bg-primary/5 p-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold text-primary">
+                              {promotion.discount_type === "percentage"
+                                ? `${promotion.discount_value}% off`
+                                : `${formatCurrency(
+                                    promotion.discount_value *
+                                      checkoutDisplayRate,
+                                    checkoutCurrency,
+                                  )} off`}
+                            </p>
+                            {itemDiscount > 0 && (
+                              <p className="mt-1 text-xs font-medium text-foreground">
+                                Saves{" "}
+                                {formatCurrency(
+                                  itemDiscount * checkoutDisplayRate,
+                                  checkoutCurrency,
+                                )}{" "}
+                                on this item
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mt-3 flex gap-2">
+                          <input
+                            aria-label={`Coupon for ${item.title}`}
+                            value={promotion.promo_code}
+                            readOnly
+                            className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm font-semibold uppercase text-foreground outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={isQuoting}
+                            onClick={() => void applyPromotion(promotion)}
+                            className="min-h-10 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-60"
+                          >
+                            {applied ? "Applied" : "Apply"}
+                          </button>
+                        </div>
+                        {eligibleSubtotal < promotion.minimum_subtotal && (
+                          <p className="mt-2 text-xs text-tertiary">
+                            Add{" "}
+                            {formatCurrency(
+                              (promotion.minimum_subtotal -
+                                eligibleSubtotal) *
+                                checkoutDisplayRate,
+                              checkoutCurrency,
+                            )}{" "}
+                            more from eligible items to use this code.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
           <dl className="mt-5 space-y-3 border-t border-border pt-4 text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Subtotal</dt>
               <dd className="font-semibold text-foreground">
                 {formatCurrency(
-                  payment
-                    ? payment.checkout.subtotal *
-                        (payment.checkout.total_amount > 0
-                          ? payment.amount / payment.checkout.total_amount
-                          : 1)
+                  displayedCheckout
+                    ? displayedCheckout.subtotal * checkoutDisplayRate
                     : itemsSubtotal,
-                  payment?.currency ?? checkoutCurrency,
+                  checkoutCurrency,
                 )}
               </dd>
             </div>
-            {payment && payment.checkout.discount_amount > 0 && (
+            {displayedCheckout && displayedCheckout.discount_amount > 0 && (
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">
                   Promo discount
-                  {payment.checkout.promo_code
-                    ? ` · ${payment.checkout.promo_code}`
+                  {displayedCheckout.promo_code
+                    ? ` · ${displayedCheckout.promo_code}`
                     : ""}
                 </dt>
                 <dd className="font-semibold text-primary">
                   -
                   {formatCurrency(
-                    payment.checkout.discount_amount *
-                      (payment.checkout.total_amount > 0
-                        ? payment.amount / payment.checkout.total_amount
-                        : 1),
-                    payment.currency,
+                    displayedCheckout.discount_amount * checkoutDisplayRate,
+                    checkoutCurrency,
                   )}
                 </dd>
               </div>
             )}
-            {payment && (
+            {displayedCheckout && (
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">
-                  Shipping · {payment.checkout.shipping.courier_name}
+                  Shipping · {displayedCheckout.shipping.courier_name}
                 </dt>
                 <dd className="font-semibold text-foreground">
                   {formatCurrency(
-                    payment.checkout.shipping.price *
-                      (payment.checkout.total_amount > 0
-                        ? payment.amount / payment.checkout.total_amount
-                        : 1),
-                    payment.currency,
+                    displayedCheckout.shipping.price * checkoutDisplayRate,
+                    checkoutCurrency,
                   )}
                 </dd>
               </div>
             )}
-            {payment && (
+            {displayedCheckout && (
               <div className="flex justify-between gap-4 border-t border-border pt-3">
                 <dt className="font-bold text-foreground">Total</dt>
                 <dd className="font-heading text-lg font-bold text-primary">
                   {formatCurrency(
-                    payment.amount,
-                    payment.currency,
+                    displayedCheckout.total_amount * checkoutDisplayRate,
+                    checkoutCurrency,
                   )}
                 </dd>
               </div>

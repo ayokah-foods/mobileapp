@@ -27,7 +27,10 @@ import {
   type SelectedAttributes,
   type WishlistEntry,
 } from "@/services/commerce";
-import type { PublicListingDetail } from "@/services/listings";
+import {
+  fetchPublicListingDetail,
+  type PublicListingDetail,
+} from "@/services/listings";
 
 const CART_STORAGE_KEY = "ayokah_cart";
 const CART_SESSION_KEY = "ayokah_cart_session_id";
@@ -61,6 +64,11 @@ interface MarketplaceCommerceValue {
     selectedAttributes: SelectedAttributes,
   ) => AddToCartResult;
   updateCartQuantity: (listingId: number, attributes: SelectedAttributes, quantity: number) => boolean;
+  updateCartAttributes: (
+    listingId: number,
+    currentAttributes: SelectedAttributes,
+    nextAttributes: SelectedAttributes,
+  ) => boolean;
   removeCartItem: (listingId: number, attributes: SelectedAttributes) => void;
   toggleWishlist: (listingId: number) => Promise<void>;
   refreshWishlist: () => Promise<void>;
@@ -173,10 +181,11 @@ function toCartListing(
       cartLineKey(listing.id, candidate.attributes) ===
       cartLineKey(listing.id, selectedAttributes),
   );
-  const displayPrice = variant
-    ? variant.price *
-      (listing.conversion_applied ? listing.conversion_rate ?? 1 : 1)
-    : (listing.display_sales_price ?? listing.display_regular_price);
+  const basePrice = variant
+    ? variant.price
+    : (listing.sales_price ?? listing.regular_price);
+  const displayRate =
+    listing.conversion_applied ? listing.conversion_rate ?? 1 : 1;
 
   return {
     id: listing.id,
@@ -184,14 +193,62 @@ function toCartListing(
     slug: listing.slug,
     type: listing.type,
     stock_quantity: listing.stock_quantity,
-    regular_price: listing.display_regular_price,
-    sales_price: listing.display_sales_price,
-    unit_price: displayPrice,
-    currency: listing.display_currency,
+    regular_price: listing.regular_price,
+    sales_price: listing.sales_price,
+    unit_price: basePrice,
+    currency: "GBP",
     variant_prices: listing.variant_prices ?? [],
+    attributes: listing.attributes,
+    conversion_rate: displayRate,
+    display_unit_price: basePrice * displayRate,
+    display_currency: listing.display_currency,
     images: listing.images.slice(0, 1),
     shop: listing.shop ? { name: listing.shop.name, slug: listing.shop.slug } : null,
   };
+}
+
+async function hydrateCartDisplay(items: CartLine[]): Promise<CartLine[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      if (!item.listing) return item;
+      try {
+        const listing = await fetchPublicListingDetail(item.listing.slug);
+        return {
+          ...item,
+          listing: toCartListing(
+            listing,
+            item.selected_attributes,
+          ),
+        };
+      } catch {
+        return item;
+      }
+    }),
+  );
+}
+
+async function hydrateWishlistDisplay(
+  items: WishlistEntry[],
+): Promise<WishlistEntry[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      if (!item.listing) return item;
+      try {
+        const listing = await fetchPublicListingDetail(item.listing.slug);
+        return {
+          ...item,
+          listing: {
+            ...item.listing,
+            display_regular_price: listing.display_regular_price,
+            display_sales_price: listing.display_sales_price,
+            display_currency: listing.display_currency,
+          },
+        };
+      } catch {
+        return item;
+      }
+    }),
+  );
 }
 
 export function MarketplaceCommerceProvider({
@@ -241,7 +298,8 @@ export function MarketplaceCommerceProvider({
       );
       setCurrentUser(sessionResponse.data.user);
       const wishlist = await fetchWishlist();
-      setWishlistItems(wishlist.items);
+      const displayItems = await hydrateWishlistDisplay(wishlist.items);
+      setWishlistItems(displayItems);
       setWishlistCount(wishlist.total);
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
@@ -275,9 +333,10 @@ export function MarketplaceCommerceProvider({
           );
           resolvedItems = restoredCart.items;
         }
+        const displayItems = await hydrateCartDisplay(resolvedItems);
         if (active) {
-          setCartItems(resolvedItems);
-          storeCart(resolvedItems);
+          setCartItems(displayItems);
+          storeCart(displayItems);
           setCartError(null);
         }
       } catch (error) {
@@ -408,6 +467,66 @@ export function MarketplaceCommerceProvider({
     [cartItems, updateCart],
   );
 
+  const updateCartAttributes = useCallback(
+    (
+      listingId: number,
+      currentAttributes: SelectedAttributes,
+      nextAttributes: SelectedAttributes,
+    ) => {
+      const currentKey = cartLineKey(listingId, currentAttributes);
+      const nextKey = cartLineKey(listingId, nextAttributes);
+      const target = cartItems.find(
+        (item) =>
+          cartLineKey(item.listing_id, item.selected_attributes) === currentKey,
+      );
+      if (!target?.listing) return false;
+
+      const variant = target.listing.variant_prices?.find(
+        (candidate) => cartLineKey(listingId, candidate.attributes) === nextKey,
+      );
+      if (target.listing.variant_prices?.length && !variant) return false;
+
+      const existing = cartItems.find(
+        (item) =>
+          cartLineKey(item.listing_id, item.selected_attributes) === nextKey,
+      );
+      const nextQuantity =
+        target.quantity + (existing && existing !== target ? existing.quantity : 0);
+      if (
+        target.listing.type !== "service" &&
+        nextQuantity > target.listing.stock_quantity
+      ) {
+        return false;
+      }
+
+      updateCart(
+        cartItems
+          .filter(
+            (item) =>
+              item === target ||
+              cartLineKey(item.listing_id, item.selected_attributes) !== nextKey,
+          )
+          .map((item) =>
+            item === target
+              ? {
+                  ...item,
+                  quantity: nextQuantity,
+                  selected_attributes: nextAttributes,
+                  listing: {
+                    ...item.listing!,
+                    unit_price: variant
+                      ? variant.price * (item.listing?.conversion_rate ?? 1)
+                      : item.listing!.unit_price,
+                  },
+                }
+              : item,
+          ),
+      );
+      return true;
+    },
+    [cartItems, updateCart],
+  );
+
   const toggleWishlist = useCallback(
     async (listingId: number) => {
       if (!currentUser) {
@@ -425,7 +544,8 @@ export function MarketplaceCommerceProvider({
         return;
       }
       const added = await addWishlistItem(listingId);
-      setWishlistItems((items) => [added, ...items]);
+      const [displayAdded] = await hydrateWishlistDisplay([added]);
+      setWishlistItems((items) => [displayAdded, ...items]);
       setWishlistCount((count) => count + 1);
     },
     [currentUser, wishlistItems],
@@ -445,6 +565,7 @@ export function MarketplaceCommerceProvider({
       currentUser,
       addToCart,
       updateCartQuantity,
+      updateCartAttributes,
       removeCartItem,
       toggleWishlist,
       refreshWishlist,
@@ -459,6 +580,7 @@ export function MarketplaceCommerceProvider({
       removeCartItem,
       toggleWishlist,
       updateCartQuantity,
+      updateCartAttributes,
       wishlistCount,
       wishlistItems,
       wishlistReady,

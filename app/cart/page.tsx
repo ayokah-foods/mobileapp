@@ -4,10 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { Button } from "@/components/common/Button";
+import { QuantityStepper } from "@/components/common/QuantityStepper";
+import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
-import type { CartLine } from "@/services/commerce";
+import type { CartLine, SelectedAttributes } from "@/services/commerce";
 
 interface CartGroup {
   key: string;
@@ -30,6 +33,39 @@ function formatCurrency(amount: number, currency: string): string {
   }
 }
 
+function getAttributeOptions(
+  listing: CartLine["listing"],
+): { key: string; label: string; options: string[] }[] {
+  if (!listing) return [];
+  const optionsByKey = new Map<string, Set<string>>();
+  for (const variant of listing.variant_prices ?? []) {
+    for (const [key, value] of Object.entries(variant.attributes)) {
+      const options = optionsByKey.get(key) ?? new Set<string>();
+      options.add(value);
+      optionsByKey.set(key, options);
+    }
+  }
+  if (!optionsByKey.size && listing.attributes) {
+    for (const [key, value] of Object.entries(listing.attributes)) {
+      if (!Array.isArray(value)) continue;
+      const options = value
+        .filter(
+          (option): option is string | number =>
+            typeof option === "string" || typeof option === "number",
+        )
+        .map(String);
+      if (options.length) optionsByKey.set(key, new Set(options));
+    }
+  }
+  return [...optionsByKey.entries()].map(([key, options]) => ({
+    key,
+    label: key
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    options: [...options],
+  }));
+}
+
 export default function CartPage() {
   const router = useRouter();
   const {
@@ -38,6 +74,7 @@ export default function CartPage() {
     cartError,
     removeCartItem,
     updateCartQuantity,
+    updateCartAttributes,
   } = useMarketplaceCommerce();
 
   const groups = useMemo(() => {
@@ -45,7 +82,7 @@ export default function CartPage() {
     for (const item of cartItems) {
       const sellerSlug = item.listing?.shop?.slug ?? "";
       const sellerName = item.listing?.shop?.name ?? "Seller";
-      const currency = item.listing?.currency ?? "GBP";
+      const currency = item.listing?.display_currency ?? "GBP";
       const key = `${sellerSlug}:${currency}`;
       const group = grouped.get(key) ?? {
         key,
@@ -56,7 +93,9 @@ export default function CartPage() {
         subtotal: 0,
       };
       group.items.push(item);
-      group.subtotal += (item.listing?.unit_price ?? 0) * item.quantity;
+      group.subtotal +=
+        (item.listing?.display_unit_price ?? item.listing?.unit_price ?? 0) *
+        item.quantity;
       grouped.set(key, group);
     }
     return [...grouped.values()];
@@ -118,12 +157,13 @@ export default function CartPage() {
           <p className="mt-2 text-sm text-muted">
             Add something you love and it will be waiting here.
           </p>
-          <Link
-            href="/items"
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
+          <Button
+            type="button"
+            className="mt-6"
+            onClick={() => router.push("/items")}
           >
             Browse listings
-          </Link>
+          </Button>
         </div>
       ) : (
         <div className="space-y-7">
@@ -144,95 +184,117 @@ export default function CartPage() {
                     listing?.type === "service"
                       ? 1
                       : (listing?.stock_quantity ?? 0);
+                  const attributeOptions = getAttributeOptions(listing);
+                  const updateAttribute = (key: string, value: string) => {
+                    const nextAttributes: SelectedAttributes = {
+                      ...item.selected_attributes,
+                    };
+                    if (value) nextAttributes[key] = value;
+                    else delete nextAttributes[key];
+                    if (
+                      !updateCartAttributes(
+                        item.listing_id,
+                        item.selected_attributes,
+                        nextAttributes,
+                      )
+                    ) {
+                      toast.error(
+                        "That variation is unavailable or exceeds stock.",
+                      );
+                    }
+                  };
                   return (
                     <li
                       key={`${item.listing_id}:${JSON.stringify(item.selected_attributes)}`}
                       className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:px-6"
                     >
-                      <Link
-                        href={listing ? `/item/${listing.slug}` : "/items"}
-                        className="flex min-w-0 flex-1 items-center gap-4"
-                      >
-                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-surface">
-                          {listing?.images[0]?.url && (
-                            <Image
-                              src={listing.images[0].url}
-                              alt={listing.title}
-                              fill
-                              sizes="80px"
-                              unoptimized
-                              className="object-cover"
-                            />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="line-clamp-2 font-semibold text-foreground">
-                            {listing?.title ?? "Listing unavailable"}
-                          </h3>
-                          {Object.keys(item.selected_attributes).length > 0 && (
-                            <p className="mt-1 text-xs text-muted">
-                              {Object.entries(item.selected_attributes)
-                                .map(([key, value]) => `${key}: ${value}`)
-                                .join(" · ")}
-                            </p>
-                          )}
-                          <p className="mt-2 text-sm font-semibold text-primary">
-                            {formatCurrency(
-                              listing?.unit_price ?? 0,
-                              listing?.currency ?? group.currency,
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={listing ? `/item/${listing.slug}` : "/items"}
+                          className="flex min-w-0 items-center gap-4"
+                        >
+                          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-surface">
+                            {listing?.images[0]?.url && (
+                              <Image
+                                src={listing.images[0].url}
+                                alt={listing.title}
+                                fill
+                                sizes="80px"
+                                unoptimized
+                                className="object-cover"
+                              />
                             )}
-                          </p>
-                        </div>
-                      </Link>
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="line-clamp-2 font-semibold text-foreground">
+                              {listing?.title ?? "Listing unavailable"}
+                            </h3>
+                            <p className="mt-2 text-sm font-semibold text-primary">
+                              {formatCurrency(
+                                listing?.display_unit_price ??
+                                  listing?.unit_price ??
+                                  0,
+                                listing?.display_currency ?? group.currency,
+                              )}
+                            </p>
+                          </div>
+                        </Link>
+                        {attributeOptions.length > 0 && (
+                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                            {attributeOptions.map((attribute) => (
+                              <SelectDropdown
+                                key={attribute.key}
+                                label={attribute.label}
+                                aria-label={`${attribute.label} for ${listing?.title ?? "cart item"}`}
+                                value={
+                                  item.selected_attributes[attribute.key] ?? ""
+                                }
+                                options={[
+                                  {
+                                    value: "",
+                                    label: `Choose ${attribute.label.toLowerCase()}`,
+                                  },
+                                  ...attribute.options.map((option) => ({
+                                    value: option,
+                                    label: option,
+                                  })),
+                                ]}
+                                searchable={false}
+                                onChange={(event) =>
+                                  updateAttribute(
+                                    attribute.key,
+                                    event.target.value,
+                                  )
+                                }
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
 
                       <div className="flex items-center justify-between gap-4 sm:justify-end">
-                        <div className="inline-flex h-10 items-center rounded-lg border border-border">
-                          <button
-                            type="button"
-                            aria-label={`Decrease ${listing?.title ?? "item"} quantity`}
-                            disabled={item.quantity <= 1}
-                            onClick={() => {
-                              if (
-                                !updateCartQuantity(
-                                  item.listing_id,
-                                  item.selected_attributes,
-                                  item.quantity - 1,
-                                )
-                              ) {
-                                toast.error("Could not update this quantity.");
-                              }
-                            }}
-                            className="flex h-9 w-9 items-center justify-center text-foreground disabled:opacity-40"
-                          >
-                            <Minus size={15} aria-hidden="true" />
-                          </button>
-                          <span className="min-w-9 text-center text-sm font-semibold">
-                            {item.quantity}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Increase ${listing?.title ?? "item"} quantity`}
-                            disabled={item.quantity >= maximum}
-                            onClick={() => {
-                              if (
-                                !updateCartQuantity(
-                                  item.listing_id,
-                                  item.selected_attributes,
-                                  item.quantity + 1,
-                                )
-                              ) {
-                                toast.error(
-                                  "That quantity exceeds available stock.",
-                                );
-                              }
-                            }}
-                            className="flex h-9 w-9 items-center justify-center text-foreground disabled:opacity-40"
-                          >
-                            <Plus size={15} aria-hidden="true" />
-                          </button>
-                        </div>
-                        <button
+                        <QuantityStepper
+                          value={item.quantity}
+                          max={maximum}
+                          disabled={maximum < 1}
+                          itemLabel={listing?.title ?? "cart item"}
+                          onChange={(quantity) => {
+                            if (
+                              !updateCartQuantity(
+                                item.listing_id,
+                                item.selected_attributes,
+                                quantity,
+                              )
+                            ) {
+                              toast.error(
+                                "That quantity exceeds available stock.",
+                              );
+                            }
+                          }}
+                        />
+                        <Button
                           type="button"
+                          variant="ghost"
                           aria-label={`Remove ${listing?.title ?? "item"} from cart`}
                           onClick={() =>
                             removeCartItem(
@@ -240,10 +302,14 @@ export default function CartPage() {
                               item.selected_attributes,
                             )
                           }
-                          className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-tertiary/10 hover:text-tertiary"
+                          className="h-11 min-h-11 w-11 border border-border bg-surface px-0 text-tertiary shadow-sm hover:bg-tertiary/10 hover:text-tertiary"
                         >
-                          <Trash2 size={18} aria-hidden="true" />
-                        </button>
+                          <Trash2
+                            size={19}
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
+                        </Button>
                       </div>
                     </li>
                   );
@@ -260,14 +326,14 @@ export default function CartPage() {
                     Shipping is calculated at checkout.
                   </span>
                 </p>
-                <button
+                <Button
                   type="button"
                   onClick={() => void handleCheckout(group)}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                  className="font-bold"
                 >
                   Checkout these items
                   <ArrowRight size={17} aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </section>
           ))}

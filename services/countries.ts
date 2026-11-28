@@ -9,6 +9,8 @@ export interface Country {
   currency_code: string;
   flag: string | null;
   is_active: boolean;
+  phone_digits: number;
+  phone_placeholder: string | null;
 }
 
 interface CountriesResponse {
@@ -23,3 +25,16 @@ export async function fetchCountries(): Promise<Country[]> {
   }
   return data.data;
 }
+
+export const FALLBACK_COUNTRY: Country = {
+  id: 0,
+  name: "Nigeria",
+  code: "NG",
+  iso3: "NGA",
+  dial_code: "+234",
+  currency_code: "NGN",
+  flag: "🇳🇬",
+  is_active: true,
+  phone_digits: 10,
+  phone_placeholder: "803 123 4567",
+};

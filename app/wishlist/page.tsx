@@ -106,7 +106,11 @@ export default function WishlistPage() {
             const listing = item.listing;
             if (!listing) return null;
             const image = listing.images?.[0]?.url;
-            const price = listing.sales_price ?? listing.regular_price;
+            const price =
+              listing.display_sales_price ??
+              listing.display_regular_price ??
+              listing.sales_price ??
+              listing.regular_price;
             return (
               <li
                 key={item.id}
@@ -140,7 +144,10 @@ export default function WishlistPage() {
                     </p>
                   )}
                   <p className="mt-2 text-sm font-bold text-primary">
-                    {formatCurrency(price, listing.currency ?? "GBP")}
+                    {formatCurrency(
+                      price,
+                      listing.display_currency ?? listing.currency ?? "GBP",
+                    )}
                   </p>
                 </div>
                 <button

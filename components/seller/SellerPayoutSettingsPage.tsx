@@ -236,7 +236,7 @@ export default function SellerPayoutSettingsPage() {
       iban: form.iban.trim() || null,
       routing_number: form.routingNumber.trim() || null,
       swift_bic: form.swiftBic.trim() || null,
-      currency: selectedCountry.currency_code,
+      currency: "GBP",
       country_code: selectedCountry.code,
       is_primary: true,
     };
@@ -322,10 +322,6 @@ export default function SellerPayoutSettingsPage() {
       </section>
     );
   }
-
-  const currentCountry = countries.find(
-    (country) => country.code === countryCode,
-  );
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
