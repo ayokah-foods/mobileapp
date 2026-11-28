@@ -151,6 +151,13 @@ const sellerNavigation: SellerNavItem[] = [
       },
     ],
   },
+  // this  would be a standalone section for shipment management services eg side business for ayokah
+  {
+    key: "shipment",
+    label: "Shipment",
+    href: "/seller/shipment",
+    icon: Truck,
+  },
 ];
 
 const supportEmail = "support@ayokah.co.uk";
