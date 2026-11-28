@@ -39,7 +39,6 @@ const emptyZone = (): SellerFulfillmentZone => ({
   city: null,
   postal_code: null,
   place_id: null,
-  currency: "",
   contact_name: "",
   contact_email: "",
   contact_phone: "",
@@ -83,10 +82,10 @@ function validateConfig(
     if (!/^[A-Z]{2}$/.test(countryCode)) {
       addError(`${base}.country_code`, "Enter a valid two-letter country code.");
     }
-    if (zone.is_active && !zone.place_id) {
+    if (!zone.place_id) {
       addError(
         `${base}.country_code`,
-        "Choose a Google Maps country, region, or city for this zone.",
+        "Choose a Google Maps delivery location for this zone.",
       );
     }
     if (zone.city?.trim() && !zone.state?.trim()) {
@@ -97,9 +96,6 @@ function validateConfig(
     }
     if ((zone.state?.trim().length ?? 0) > 100) {
       addError(`${base}.state`, "State or region must be 100 characters or fewer.");
-    }
-    if (!/^[A-Z]{3}$/.test(zone.currency.trim().toUpperCase())) {
-      addError(`${base}.currency`, "Enter a valid three-letter currency code.");
     }
     if (zone.contact_name.trim().length < 2 || zone.contact_name.trim().length > 150) {
       addError(`${base}.contact_name`, "Contact name must be 2–150 characters.");
@@ -234,6 +230,7 @@ function getSaveErrorMessage(error: unknown): string {
 export default function SellerDeliverySettingsPage() {
   const [config, setConfig] = useState<SellerFulfillmentConfig>({
     enabled: false,
+    currency: "",
     zones: [],
   });
   const [loading, setLoading] = useState(true);
@@ -432,27 +429,10 @@ export default function SellerDeliverySettingsPage() {
             <p className="mt-1 text-sm text-muted">
               Narrower city and state zones take priority over a country-wide
               zone. Weight bands use minimum-inclusive, maximum-exclusive
-              kilogram ranges and are priced per product line.
+              kilogram ranges and are priced per product line in your shop
+              currency ({config.currency}).
             </p>
           </div>
-          <Button
-            type="button"
-            onClick={() =>
-              {
-                setValidationErrors([]);
-                setError(null);
-                setConfig((current) => ({
-                  ...current,
-                  zones: [...current.zones, emptyZone()],
-                }));
-              }
-            }
-            variant="outline"
-            className="min-h-10 self-start px-4 sm:self-auto flex items-center gap-2"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            New
-          </Button>
         </div>
 
         {config.zones.length === 0 ? (
@@ -524,19 +504,39 @@ export default function SellerDeliverySettingsPage() {
                   updateZoneLocation(zoneIndex, address)
                 }
               />
-              {(zone.city || zone.state || zone.country_code) && (
-                <p className="text-xs text-muted">
-                  Matching location:{" "}
-                  {[zone.city, zone.state, zone.country_code]
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
-              )}
-
               <section className="space-y-3 rounded-xl border border-border p-4">
                 <h4 className="text-sm font-semibold text-foreground">
                   Delivery contact for this zone
                 </h4>
+                <div className="grid gap-4 sm:grid-cols-2">
+
+                  <TextInput
+                    label="City"
+                    value={zone.city ?? ""}
+                    autoComplete="address-level2"
+                    error={getFieldError(`zones.${zoneIndex}.city`)}
+                    onChange={(event) =>
+                      updateZone(
+                        zoneIndex,
+                        "city",
+                        event.target.value.trim() || null,
+                      )
+                    }
+                  />
+                  <TextInput
+                    label="State / region"
+                    value={zone.state ?? ""}
+                    autoComplete="address-level1"
+                    error={getFieldError(`zones.${zoneIndex}.state`)}
+                    onChange={(event) =>
+                      updateZone(
+                        zoneIndex,
+                        "state",
+                        event.target.value.trim() || null,
+                      )
+                    }
+                  />
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextInput
                     label="Contact name"
@@ -565,20 +565,6 @@ export default function SellerDeliverySettingsPage() {
                     error={getFieldError(`zones.${zoneIndex}.contact_phone`)}
                     onChange={(event) =>
                       updateZone(zoneIndex, "contact_phone", event.target.value)
-                    }
-                  />
-                  <TextInput
-                    label="Rate currency (ISO 4217)"
-                    value={zone.currency}
-                    maxLength={3}
-                    placeholder="GBP"
-                    error={getFieldError(`zones.${zoneIndex}.currency`)}
-                    onChange={(event) =>
-                      updateZone(
-                        zoneIndex,
-                        "currency",
-                        event.target.value.toUpperCase(),
-                      )
                     }
                   />
                 </div>
@@ -725,6 +711,22 @@ export default function SellerDeliverySettingsPage() {
             </article>
           ))
         )}
+        <Button
+          type="button"
+          onClick={() => {
+            setValidationErrors([]);
+            setError(null);
+            setConfig((current) => ({
+              ...current,
+              zones: [...current.zones, emptyZone()],
+            }));
+          }}
+          variant="outline"
+          className="flex min-h-11 w-full items-center justify-center gap-2 sm:w-auto"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          Add delivery zone
+        </Button>
       </section>
     </main>
   );

@@ -137,9 +137,7 @@ export function GooglePlaceAutocomplete({
       if (!mounted.current || !widgetContainer.current) return;
       const widget = new placesLibrary.PlaceAutocompleteElement({
         includedRegionCodes: regionCodes,
-        ...(mode === "location"
-          ? { includedPrimaryTypes: ["(regions)"] }
-          : {}),
+        ...(mode === "location" ? { includedPrimaryTypes: ["(regions)"] } : {}),
       });
       widget.value = initialValue.current;
       widget.placeholder = placeholder;
@@ -164,7 +162,9 @@ export function GooglePlaceAutocomplete({
           onPlaceSelectedRef.current(null);
           onQueryChangeRef.current?.(widget.value);
           setWidgetError(
-            query ? "Select a Google Maps suggestion to confirm this location." : null,
+            query
+              ? "Select a Google Maps suggestion to confirm this location."
+              : null,
           );
         }
       };
@@ -176,11 +176,7 @@ export function GooglePlaceAutocomplete({
               event as google.maps.places.PlacePredictionSelectEvent;
             const place = selectionEvent.placePrediction.toPlace();
             await place.fetchFields({
-              fields: [
-                "addressComponents",
-                "formattedAddress",
-                "id",
-              ],
+              fields: ["addressComponents", "formattedAddress", "id"],
             });
             if (!active || !mounted.current) return;
 
@@ -231,7 +227,10 @@ export function GooglePlaceAutocomplete({
             onPlaceSelectedRef.current(selectedAddress);
             onQueryChangeRef.current?.(selectedAddress.address_line);
           } catch (selectionError) {
-            console.error("Could not read the selected Google Place.", selectionError);
+            console.error(
+              "Could not read the selected Google Place.",
+              selectionError,
+            );
             setWidgetError(
               selectionError instanceof Error
                 ? selectionError.message
@@ -262,7 +261,10 @@ export function GooglePlaceAutocomplete({
       };
     } catch (initializationError) {
       if (!mounted.current) return;
-      console.error("Could not initialize Google Places autocomplete.", initializationError);
+      console.error(
+        "Could not initialize Google Places autocomplete.",
+        initializationError,
+      );
       setLoading(false);
       setWidgetError(
         initializationError instanceof Error
@@ -291,8 +293,7 @@ export function GooglePlaceAutocomplete({
   const helpText =
     error ??
     widgetError ??
-    "Postal code is saved when Google provides it; you do not need to enter it.";
-
+    "Type an address or place and pick a Google Maps suggestion to confirm.";
   return (
     <fieldset className="w-full space-y-1.5">
       <legend className="text-sm font-medium text-foreground">{label}</legend>

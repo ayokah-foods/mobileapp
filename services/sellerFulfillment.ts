@@ -16,7 +16,6 @@ export interface SellerFulfillmentZone {
   city: string | null;
   postal_code: string | null;
   place_id: string | null;
-  currency: string;
   contact_name: string;
   contact_email: string;
   contact_phone: string;
@@ -25,6 +24,12 @@ export interface SellerFulfillmentZone {
 }
 
 export interface SellerFulfillmentConfig {
+  enabled: boolean;
+  currency: string;
+  zones: SellerFulfillmentZone[];
+}
+
+export interface SellerFulfillmentConfigPayload {
   enabled: boolean;
   zones: SellerFulfillmentZone[];
 }
@@ -37,11 +42,11 @@ export async function getSellerFulfillmentConfig(): Promise<SellerFulfillmentCon
 }
 
 export async function saveSellerFulfillmentConfig(
-  config: SellerFulfillmentConfig,
+  config: SellerFulfillmentConfigPayload,
 ): Promise<SellerFulfillmentConfig> {
   const { data } = await apiClient.put<SellerFulfillmentConfig>(
     "/shops/me/storefront/fulfillment",
-    config,
+    { enabled: config.enabled, zones: config.zones },
   );
   return data;
 }

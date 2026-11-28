@@ -29,10 +29,7 @@ import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextArea } from "@/components/common/TextArea";
 import { TextInput } from "@/components/common/TextInput";
-import {
-  fetchRootCategories,
-  type RootCategory,
-} from "@/services/categories";
+import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
   getMySellerShop,
   saveSellerShop,
@@ -160,7 +157,8 @@ function validateShopForm(
       (category) => String(category.id) === form.primary_category_id,
     )
   ) {
-    errors.primary_category_id = "Choose an active category for this shop type.";
+    errors.primary_category_id =
+      "Choose an active category for this shop type.";
   }
   if (form.headline.trim().length > 255) {
     errors.headline = "Headline must be 255 characters or fewer.";
@@ -295,11 +293,10 @@ function formFromShop(shop: SellerShopResponse): ShopForm {
     support_phone: shop.support_phone ?? "",
     social_links: Object.fromEntries(
       Object.entries(socialLinks).map(([key, value]) => {
-        const field = socialFields.find((socialField) => socialField.key === key);
-        return [
-          key,
-          field?.prefix ? getSocialHandle(field, value) : value,
-        ];
+        const field = socialFields.find(
+          (socialField) => socialField.key === key,
+        );
+        return [key, field?.prefix ? getSocialHandle(field, value) : value];
       }),
     ),
   };
@@ -337,7 +334,8 @@ export default function SellerShopSetupPage() {
   );
   useEffect(
     () => () => {
-      if (bannerPreview?.startsWith("blob:")) URL.revokeObjectURL(bannerPreview);
+      if (bannerPreview?.startsWith("blob:"))
+        URL.revokeObjectURL(bannerPreview);
     },
     [bannerPreview],
   );
@@ -402,9 +400,9 @@ export default function SellerShopSetupPage() {
         Boolean(form.headline.trim() && form.description.trim()),
         Boolean(
           form.address_line.trim() &&
-            form.city.trim() &&
-            form.country.trim() &&
-            form.place_id.trim(),
+          form.city.trim() &&
+          form.country.trim() &&
+          form.place_id.trim(),
         ),
         Boolean(form.support_email.trim() || form.support_phone.trim()),
         Boolean(shop?.logo_url || logoFile || shop?.banner_url || bannerFile),
@@ -608,7 +606,9 @@ export default function SellerShopSetupPage() {
             <Store className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <h1 className="text-xl font-semibold text-foreground">Shop setup</h1>
+            <h1 className="text-xl font-semibold text-foreground">
+              Shop setup
+            </h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
               Complete the storefront details customers use to discover,
               contact, and collect orders from your shop.
@@ -664,12 +664,14 @@ export default function SellerShopSetupPage() {
             Boolean(form.headline.trim() && form.description.trim()),
             Boolean(
               form.address_line.trim() &&
-                form.city.trim() &&
-                form.country.trim() &&
-                form.place_id.trim(),
+              form.city.trim() &&
+              form.country.trim() &&
+              form.place_id.trim(),
             ),
             Boolean(form.support_email.trim() || form.support_phone.trim()),
-            Boolean(shop?.logo_url || logoFile || shop?.banner_url || bannerFile),
+            Boolean(
+              shop?.logo_url || logoFile || shop?.banner_url || bannerFile,
+            ),
           ].map((complete, index) => (
             <span key={index} className="inline-flex items-center gap-1.5">
               <Check
@@ -711,7 +713,6 @@ export default function SellerShopSetupPage() {
               error={fieldErrors.name}
               onChange={(event) => updateForm("name", event.target.value)}
             />
-
           </div>
           {shop && (
             <p className="text-xs text-muted">
@@ -731,7 +732,9 @@ export default function SellerShopSetupPage() {
             searchable
             required
             disabled={categoriesLoading || categories.length === 0}
-            error={fieldErrors.primary_category_id ?? categoryError ?? undefined}
+            error={
+              fieldErrors.primary_category_id ?? categoryError ?? undefined
+            }
             onChange={(event) =>
               updateForm("primary_category_id", event.target.value)
             }
@@ -798,7 +801,9 @@ export default function SellerShopSetupPage() {
               >
                 <div
                   className={`relative flex overflow-hidden rounded-lg bg-surface ${
-                    asset.kind === "logo" ? "aspect-square max-h-48" : "aspect-3/1"
+                    asset.kind === "logo"
+                      ? "aspect-square max-h-48"
+                      : "aspect-3/1"
                   }`}
                 >
                   {asset.image && !asset.removed ? (
@@ -813,13 +818,19 @@ export default function SellerShopSetupPage() {
                   ) : (
                     <div className="m-auto flex flex-col items-center gap-2 text-muted">
                       <ImagePlus className="size-6" aria-hidden="true" />
-                      <span className="text-xs">No {asset.title.toLowerCase()} added</span>
+                      <span className="text-xs">
+                        No {asset.title.toLowerCase()} added
+                      </span>
                     </div>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <TextInput
-                    label={asset.file ? "Change image" : `Upload ${asset.title.toLowerCase()}`}
+                    label={
+                      asset.file
+                        ? "Change image"
+                        : `Upload ${asset.title.toLowerCase()}`
+                    }
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/avif"
                     helperText="JPG, PNG, WebP or AVIF; under 8 MB."
@@ -882,8 +893,8 @@ export default function SellerShopSetupPage() {
             </h2>
             <p className="mt-1 text-sm text-muted">
               Add the address customers should use if you offer pickup. This
-              address is shown at checkout only when pickup is available.
-              Choose a Google Maps suggestion to fill the location accurately.
+              address is shown at checkout only when pickup is available. Choose
+              a Google Maps suggestion to fill the location accurately.
             </p>
           </div>
           <GooglePlaceAutocomplete
@@ -909,12 +920,20 @@ export default function SellerShopSetupPage() {
               readOnly
               error={fieldErrors.state}
             />
+             <TextInput
+              label="Postal code / Zipcode"
+              value={form.postal_code}
+              autoComplete="postal-code"
+              readOnly
+              error={fieldErrors.postal_code}
+            />
             <TextInput
               label="Country"
               value={form.country}
               autoComplete="country-name"
               readOnly
             />
+
           </div>
         </section>
 
@@ -990,7 +1009,10 @@ export default function SellerShopSetupPage() {
                   label={field.label}
                   helperText={
                     error ? (
-                      <p role="alert" className="text-xs font-medium text-tertiary">
+                      <p
+                        role="alert"
+                        className="text-xs font-medium text-tertiary"
+                      >
                         {error}
                       </p>
                     ) : (
