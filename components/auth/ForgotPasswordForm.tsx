@@ -19,7 +19,7 @@ function getErrorMessage(error: unknown): string {
   return "Could not send a code. Try again.";
 }
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ initialEmail = "" }: { initialEmail?: string }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
 
@@ -71,6 +71,7 @@ export function ForgotPasswordForm() {
           autoComplete="email"
           maxLength={254}
           required
+          defaultValue={initialEmail}
           placeholder="you@example.com"
         />
         <Button type="submit" fullWidth loading={submitting}>

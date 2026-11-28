@@ -180,3 +180,21 @@ export async function createPaymentIntent(
   );
   return data;
 }
+
+export async function confirmCheckoutPayment(
+  checkoutSessionId: number,
+  paymentIntentId: string,
+): Promise<{
+  status: string;
+  checkout_status: string;
+  payment_intent_id: string;
+}> {
+  const { data } = await apiClient.post(
+    "/cart/checkout/confirm-payment",
+    {
+      checkout_session_id: checkoutSessionId,
+      payment_intent_id: paymentIntentId,
+    },
+  );
+  return data;
+}

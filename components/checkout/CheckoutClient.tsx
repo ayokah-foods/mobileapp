@@ -30,6 +30,7 @@ import axios from "axios";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import {
   createPaymentIntent,
+  confirmCheckoutPayment,
   initializeCheckout,
   type CheckoutInitResponse,
   type CheckoutItem,
@@ -219,8 +220,16 @@ function StripePaymentForm({
         return;
       }
       if (result.paymentIntent?.status === "succeeded") {
+        const confirmation = await confirmCheckoutPayment(
+          payment.checkout.checkout_session_id,
+          result.paymentIntent.id,
+        );
+        if (confirmation.status !== "succeeded") {
+          setErrorMessage("Stripe confirmed payment but it is still processing.");
+          return;
+        }
         router.replace(
-          `/checkout/success?checkout_session=${payment.checkout.checkout_session_id}`,
+          `/checkout/success?checkout_session=${payment.checkout.checkout_session_id}&payment_intent=${result.paymentIntent.id}`,
         );
         return;
       }
