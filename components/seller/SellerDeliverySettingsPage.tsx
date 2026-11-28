@@ -711,22 +711,33 @@ export default function SellerDeliverySettingsPage() {
             </article>
           ))
         )}
-        <Button
-          type="button"
-          onClick={() => {
-            setValidationErrors([]);
-            setError(null);
-            setConfig((current) => ({
-              ...current,
-              zones: [...current.zones, emptyZone()],
-            }));
-          }}
-          variant="outline"
-          className="flex min-h-11 w-full items-center justify-center gap-2 sm:w-auto"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Add delivery zone
-        </Button>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button
+            type="button"
+            onClick={() => {
+              setValidationErrors([]);
+              setError(null);
+              setConfig((current) => ({
+                ...current,
+                zones: [...current.zones, emptyZone()],
+              }));
+            }}
+            variant="outline"
+            className="flex min-h-11 w-full items-center justify-center gap-2 sm:w-auto"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add delivery zone
+          </Button>
+          <Button
+            type="button"
+            onClick={handleSave}
+            loading={saving}
+            className="min-h-11 w-full px-5 sm:w-auto"
+          >
+            <Save className="size-4" aria-hidden="true" />
+            {saving ? "Saving…" : "Save settings"}
+          </Button>
+        </div>
       </section>
     </main>
   );
