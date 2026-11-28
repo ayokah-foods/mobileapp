@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
-import { ArrowRight, BadgeCheck, MapPin, PackageCheck, Tag } from "lucide-react";
+import { ArrowRight, PackageCheck, Star, Tag } from "lucide-react";
 import { cache } from "react";
 import { ProductImageGallery } from "@/components/item/ProductImageGallery";
 import { ListingDiscovery } from "@/components/item/ListingDiscovery";
@@ -209,7 +209,11 @@ export default async function ListingDetailPage({
         </nav>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] lg:gap-10">
-          <ProductImageGallery title={listing.title} images={listing.images} />
+          <ProductImageGallery
+            title={listing.title}
+            images={listing.images}
+            videoUrl={listing.video_url}
+          />
 
           <section className="min-w-0">
             <div className="rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-7">
@@ -230,25 +234,29 @@ export default async function ListingDetailPage({
               </h1>
 
               {listing.shop && (
-                <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
-                  <BadgeCheck
-                    size={17}
-                    className="text-primary"
-                    aria-hidden="true"
-                  />
-                  Sold by{" "}
-                  <span className="font-semibold text-foreground">
-                    {listing.shop.name}
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                    <Star
+                      size={17}
+                      className="fill-primary text-primary"
+                      aria-hidden="true"
+                    />
+                    {listing.shop.average_rating.toFixed(1)}
                   </span>
-                  {(listing.shop.state || listing.shop.country) && (
-                    <>
-                      <MapPin size={15} aria-hidden="true" />
-                      {[listing.shop.state, listing.shop.country]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </>
-                  )}
-                </p>
+                  <span className="text-muted">
+                    {listing.shop.review_count.toLocaleString()}{" "}
+                    {listing.shop.review_count === 1 ? "review" : "reviews"}
+                  </span>
+                  <span className="text-muted" aria-hidden="true">
+                    ·
+                  </span>
+                  <Link
+                    href={`/shop/${listing.shop.slug}`}
+                    className="font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    View similar items from this seller
+                  </Link>
+                </div>
               )}
 
               <div className="mt-6 border-y border-border py-5">
@@ -293,16 +301,6 @@ export default async function ListingDetailPage({
                     : "Currently out of stock"}
               </div>
 
-              {listing.video_url && (
-                <a
-                  href={listing.video_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                >
-                  Watch product video
-                </a>
-              )}
               <ListingPurchaseActions listing={listing} />
             </div>
 

@@ -216,12 +216,7 @@ export function ListingDiscovery({
           {activeTab === "description" && (
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(250px,0.8fr)]">
               <section aria-labelledby="listing-description-heading">
-                <h2
-                  id="listing-description-heading"
-                  className="font-heading text-xl font-bold text-foreground"
-                >
-                  About this {listing.type}
-                </h2>
+                
                 <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted">
                   {listing.description?.trim() ||
                     "The seller has not added a description yet."}
@@ -234,7 +229,7 @@ export function ListingDiscovery({
                     id="listing-attributes-heading"
                     className="font-heading text-xl font-bold text-foreground"
                   >
-                    Product details
+                    Dimensions
                   </h2>
                   <dl className="mt-3 divide-y divide-border">
                     {attributeEntries.map(([name, value]) => (

@@ -56,6 +56,8 @@ export interface PublicListingDetail extends CategoryListing {
     slug: string;
     state: string | null;
     country: string | null;
+    average_rating: number;
+    review_count: number;
   } | null;
   category: {
     id: number;

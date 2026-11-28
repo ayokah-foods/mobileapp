@@ -1,18 +1,27 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, ImageOff, X, ZoomIn } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ImageOff,
+  Play,
+  X,
+  ZoomIn,
+} from "lucide-react";
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import type { ListingImage } from "@/services/listings";
 
 interface ProductImageGalleryProps {
   title: string;
   images: ListingImage[];
+  videoUrl?: string | null;
 }
 
 export function ProductImageGallery({
   title,
   images,
+  videoUrl,
 }: ProductImageGalleryProps) {
   const orderedImages = [
     ...images.filter((image) => image.is_primary),
@@ -22,11 +31,17 @@ export function ProductImageGallery({
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const touchStartX = useRef<number | null>(null);
-  const activeImage = orderedImages[activeIndex];
-  const canNavigate = orderedImages.length > 1;
+  const mediaItems = [
+    ...orderedImages.map((image) => ({ type: "image" as const, image })),
+    ...(videoUrl ? [{ type: "video" as const, url: videoUrl }] : []),
+  ];
+  const activeMedia = mediaItems[activeIndex];
+  const activeImage =
+    activeMedia?.type === "image" ? activeMedia.image : undefined;
+  const canNavigate = mediaItems.length > 1;
 
   const showImage = (index: number) => {
-    setActiveIndex((index + orderedImages.length) % orderedImages.length);
+    setActiveIndex((index + mediaItems.length) % mediaItems.length);
     setIsZoomed(false);
   };
 
@@ -54,12 +69,12 @@ export function ProductImageGallery({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsViewerOpen(false);
       if (event.key === "ArrowRight" && canNavigate) {
-        setActiveIndex((index) => (index + 1) % orderedImages.length);
+        setActiveIndex((index) => (index + 1) % mediaItems.length);
         setIsZoomed(false);
       }
       if (event.key === "ArrowLeft" && canNavigate) {
         setActiveIndex(
-          (index) => (index - 1 + orderedImages.length) % orderedImages.length,
+          (index) => (index - 1 + mediaItems.length) % mediaItems.length,
         );
         setIsZoomed(false);
       }
@@ -67,9 +82,9 @@ export function ProductImageGallery({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canNavigate, isViewerOpen, orderedImages.length]);
+  }, [canNavigate, isViewerOpen, mediaItems.length]);
 
-  if (!activeImage) {
+  if (!activeMedia) {
     return (
       <div className="flex aspect-square items-center justify-center rounded-3xl bg-surface text-muted">
         <ImageOff size={42} aria-hidden="true" />
@@ -86,27 +101,40 @@ export function ProductImageGallery({
         onTouchEnd={handleTouchEnd}
         style={{ touchAction: "pan-y" }}
       >
-        <button
-          type="button"
-          onClick={() => setIsViewerOpen(true)}
-          aria-label={`Enlarge image of ${title}`}
-          className="absolute inset-0 z-0 cursor-zoom-in"
-        >
-          <Image
-            src={activeImage.url}
-            alt={`${title}, image ${activeIndex + 1}`}
-            fill
-            loading="eager"
-            sizes="(max-width: 768px) 100vw, 55vw"
-            unoptimized
-            draggable={false}
-            className="object-contain p-2"
+        {activeImage ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setIsViewerOpen(true)}
+              aria-label={`Enlarge image of ${title}`}
+              className="absolute inset-0 z-0 cursor-zoom-in"
+            >
+              <Image
+                src={activeImage.url}
+                alt={`${title}, image ${activeIndex + 1}`}
+                fill
+                loading="eager"
+                sizes="(max-width: 768px) 100vw, 55vw"
+                unoptimized
+                draggable={false}
+                className="object-contain p-2"
+              />
+            </button>
+            <span className="pointer-events-none absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+              <ZoomIn size={15} aria-hidden="true" />
+              Tap to zoom
+            </span>
+          </>
+        ) : (
+          <video
+            src={activeMedia.type === "video" ? activeMedia.url : undefined}
+            controls
+            playsInline
+            preload="metadata"
+            className="h-full w-full bg-background object-contain"
+            aria-label={`${title} product video`}
           />
-        </button>
-        <span className="pointer-events-none absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
-          <ZoomIn size={15} aria-hidden="true" />
-          Tap to zoom
-        </span>
+        )}
         {canNavigate && (
           <>
             <button
@@ -126,7 +154,7 @@ export function ProductImageGallery({
               <ChevronRight size={20} aria-hidden="true" />
             </button>
             <span className="absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-semibold text-foreground">
-              {activeIndex + 1} / {orderedImages.length}
+              {activeIndex + 1} / {mediaItems.length}
             </span>
           </>
         )}
@@ -134,15 +162,23 @@ export function ProductImageGallery({
 
       {canNavigate && (
         <div
-          aria-label="Choose product image"
+          aria-label="Choose product media"
           className="mt-3 flex snap-x gap-2 overflow-x-auto pb-1"
         >
-          {orderedImages.map((image, index) => (
+          {mediaItems.map((media, index) => (
             <button
-              key={`${image.public_id ?? image.url}-${index}`}
+              key={
+                media.type === "image"
+                  ? `${media.image.public_id ?? media.image.url}-${index}`
+                  : `video-${media.url}`
+              }
               type="button"
               onClick={() => showImage(index)}
-              aria-label={`Show image ${index + 1} of ${title}`}
+              aria-label={
+                media.type === "image"
+                  ? `Show image ${index + 1} of ${title}`
+                  : `Show product video for ${title}`
+              }
               aria-current={index === activeIndex}
               className={`relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-xl border-2 bg-surface transition sm:h-20 sm:w-20 ${
                 index === activeIndex
@@ -150,15 +186,35 @@ export function ProductImageGallery({
                   : "border-border hover:border-primary/50"
               }`}
             >
-              <Image
-                src={image.url}
-                alt=""
-                fill
-                sizes="80px"
-                unoptimized
-                draggable={false}
-                className="object-cover"
-              />
+              {media.type === "image" ? (
+                <Image
+                  src={media.image.url}
+                  alt=""
+                  fill
+                  sizes="80px"
+                  unoptimized
+                  draggable={false}
+                  className="object-cover"
+                />
+              ) : (
+                <>
+                  <Image
+                    src="/logo.png"
+                    alt=""
+                    fill
+                    sizes="80px"
+                    className="object-contain p-2 opacity-80"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-background/20 text-primary">
+                    <Play
+                      size={22}
+                      fill="currentColor"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -209,41 +265,54 @@ export function ProductImageGallery({
               </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsZoomed((zoomed) => !zoomed);
-            }}
-            aria-label={isZoomed ? "Zoom out" : "Zoom in"}
-            className="absolute bottom-4 right-4 z-20 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20"
-          >
-            {isZoomed ? "Zoom out" : "Zoom in"}
-          </button>
+          {activeImage && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsZoomed((zoomed) => !zoomed);
+              }}
+              aria-label={isZoomed ? "Zoom out" : "Zoom in"}
+              className="absolute bottom-4 right-4 z-20 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20"
+            >
+              {isZoomed ? "Zoom out" : "Zoom in"}
+            </button>
+          )}
           <div
             className="relative h-full w-full max-w-6xl overflow-auto"
             onClick={(event) => event.stopPropagation()}
           >
-            <div
-              className={`relative h-full min-h-[50vh] w-full transition-transform duration-200 ${
-                isZoomed ? "scale-150 cursor-zoom-out" : "cursor-zoom-in"
-              }`}
-              onDoubleClick={() => setIsZoomed((zoomed) => !zoomed)}
-            >
-              <Image
-                src={activeImage.url}
-                alt={`${title}, image ${activeIndex + 1}`}
-                fill
-                sizes="100vw"
-                unoptimized
-                draggable={false}
-                className="object-contain"
+            {activeImage ? (
+              <div
+                className={`relative h-full min-h-[50vh] w-full transition-transform duration-200 ${
+                  isZoomed ? "scale-150 cursor-zoom-out" : "cursor-zoom-in"
+                }`}
+                onDoubleClick={() => setIsZoomed((zoomed) => !zoomed)}
+              >
+                <Image
+                  src={activeImage.url}
+                  alt={`${title}, image ${activeIndex + 1}`}
+                  fill
+                  sizes="100vw"
+                  unoptimized
+                  draggable={false}
+                  className="object-contain"
+                />
+              </div>
+            ) : (
+              <video
+                src={activeMedia.type === "video" ? activeMedia.url : undefined}
+                controls
+                autoPlay
+                playsInline
+                className="h-full w-full object-contain"
+                aria-label={`${title} product video`}
               />
-            </div>
+            )}
           </div>
           {canNavigate && (
             <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-white/80">
-              {activeIndex + 1} / {orderedImages.length}
+              {activeIndex + 1} / {mediaItems.length}
             </p>
           )}
         </div>
