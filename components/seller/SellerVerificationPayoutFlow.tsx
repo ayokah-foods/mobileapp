@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ShieldCheck, Wallet } from "lucide-react";
 import SellerIdentityVerificationPage from "@/components/seller/SellerIdentityVerificationPage";
 import SellerPayoutSettingsPage from "@/components/seller/SellerPayoutSettingsPage";
@@ -8,6 +8,14 @@ import SellerPayoutSettingsPage from "@/components/seller/SellerPayoutSettingsPa
 export function SellerVerificationPayoutFlow() {
   const [activeStep, setActiveStep] = useState<"identity" | "payout">(
     "identity",
+  );
+  const handleStatusLoaded = useCallback(
+    (status: "unsubmitted" | "pending" | "approved" | "rejected") => {
+      if (status === "pending" || status === "approved") {
+        setActiveStep("payout");
+      }
+    },
+    [],
   );
 
   return (
@@ -82,11 +90,7 @@ export function SellerVerificationPayoutFlow() {
       {activeStep === "identity" ? (
         <SellerIdentityVerificationPage
           embedded
-          onStatusLoaded={(status) => {
-            if (status === "pending" || status === "approved") {
-              setActiveStep("payout");
-            }
-          }}
+          onStatusLoaded={handleStatusLoaded}
           onCompleted={() => setActiveStep("payout")}
         />
       ) : (

@@ -155,14 +155,18 @@ export default function SellerPayoutSettingsPage({
           loadedAccounts[0];
         const suggestedCountry = getSuggestedCountry(
           activeCountries,
-          primaryAccount?.country_code ?? session?.country_code,
+          session?.country_code,
         );
         setAccounts(loadedAccounts);
         setAccountEmail(session?.user?.email ?? "");
         setCountries(activeCountries);
         setCountryCode(suggestedCountry?.code ?? "");
         if (primaryAccount) {
-          setMethod(primaryAccount.payout_method);
+          setMethod(
+            suggestedCountry?.code === "NG"
+              ? "bank_account"
+              : primaryAccount.payout_method,
+          );
           setForm((current) => ({
             ...current,
             bankName: primaryAccount.bank_name,
@@ -340,6 +344,7 @@ export default function SellerPayoutSettingsPage({
   };
 
   const resolveAccount = async () => {
+    if (countryCode !== "NG") return;
     if (!bankCode || !/^\d{10}$/.test(form.accountNumber)) {
       setActionError("Choose a bank and enter a valid 10-digit account number.");
       return;
@@ -482,6 +487,7 @@ export default function SellerPayoutSettingsPage({
             <SelectDropdown
               label="Payout method"
               value={method}
+              disabled={countryCode === "NG"}
               onChange={(event) => {
                 const value = event.target.value;
                 if (payoutMethods.some((option) => option.value === value)) {
@@ -490,9 +496,7 @@ export default function SellerPayoutSettingsPage({
               }}
               options={
                 countryCode === "NG"
-                  ? payoutMethods.filter(
-                      (option) => option.value === "bank_account",
-                    )
+                  ? [{ value: "bank_account", label: "Bank account" }]
                   : payoutMethods
               }
             />

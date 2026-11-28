@@ -14,7 +14,7 @@ import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
 import toast from "react-hot-toast";
 import { getAuthSession } from "@/services/authSession";
-import { fetchCountries, type Country } from "@/services/countries";
+import { fetchCountries } from "@/services/countries";
 import {
   getMySellerVerificationProfile,
   submitSellerVerification,
@@ -121,7 +121,6 @@ export default function SellerIdentityVerificationPage({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [countries, setCountries] = useState<Country[]>([]);
   const [countryCode, setCountryCode] = useState("");
   const [businessType, setBusinessType] =
     useState<SellerEntityType>("individual");
@@ -144,7 +143,6 @@ export default function SellerIdentityVerificationPage({
         const activeCountries = loadedCountries.filter(
           (country) => country.is_active,
         );
-        setCountries(activeCountries);
         setCountryCode(
           session?.country_code ??
             activeCountries.find((country) => country.code === "GB")?.code ??
@@ -305,16 +303,6 @@ export default function SellerIdentityVerificationPage({
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectDropdown
-              label="Country"
-              value={countryCode}
-              onChange={(event) => setCountryCode(event.target.value)}
-              options={countries.map((country) => ({
-                value: country.code,
-                label: `${country.flag ? `${country.flag} ` : ""}${country.name}`,
-              }))}
-              required
-            />
-            <SelectDropdown
               label="Seller registration"
               value={businessType}
               onChange={(event) =>
@@ -352,16 +340,14 @@ export default function SellerIdentityVerificationPage({
               </label>
             </div>
           )}
-          <SelectDropdown
-            label="Identity type"
-            name="identity_type"
-            value={isNigeria ? "bvn" : undefined}
-            options={
-              isNigeria
-                ? [{ value: "bvn", label: "Bank Verification Number (BVN)" }]
-                : standardIdentityOptions
-            }
-          />
+          {!isNigeria && (
+            <SelectDropdown
+              label="Identity type"
+              name="identity_type"
+              options={standardIdentityOptions}
+            />
+          )}
+          {isNigeria && <input type="hidden" name="identity_type" value="bvn" />}
           <TextInput
             label={
               isNigeria
