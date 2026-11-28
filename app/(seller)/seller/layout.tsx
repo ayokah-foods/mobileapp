@@ -101,12 +101,12 @@ const sellerNavigation: SellerNavItem[] = [
   {
     key: "settings",
     label: "Shop & Profile",
-    href: "/onboarding/seller",
+    href: "/seller/setup",
     icon: Settings,
     children: [
       { label: "Shop Setup", href: "/seller/setup", icon: Store },
-      { label: "Delivery settings", href: "/seller/shop", icon: Truck },
-      { label: "Profile Setup", href: "/onboarding/profile", icon: User },
+      { label: "Fulfilment settings", href: "/seller/fulfilment", icon: Truck },
+      { label: "Profile Setup", href: "/seller/profile", icon: User },
     ],
   },
 ];
@@ -570,7 +570,7 @@ export default function SellerDashboardLayout({
                 className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <ShoppingBasket size={17} aria-hidden="true" />
-                <span className="hidden sm:inline">Store Front</span>
+                <span className="hidden sm:inline">Preview Store</span>
               </a>
             )}
           </div>
