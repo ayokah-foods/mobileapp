@@ -6,6 +6,7 @@ import { isAxiosError } from "axios";
 import { ArrowRight, BadgeCheck, MapPin, PackageCheck, Tag } from "lucide-react";
 import { cache } from "react";
 import { ProductImageGallery } from "@/components/item/ProductImageGallery";
+import { ListingDiscovery } from "@/components/item/ListingDiscovery";
 import {
   fetchPublicListingDetail,
   type PublicListingDetail,
@@ -60,17 +61,6 @@ function getDiscountPercent(listing: PublicListingDetail): number | null {
       listing.display_regular_price) *
       100,
   );
-}
-
-function getAttributeEntries(attributes: Record<string, unknown> | null) {
-  return Object.entries(attributes ?? {})
-    .map(([name, value]) => {
-      const displayValue = Array.isArray(value)
-        ? value.map(String).join(", ")
-        : String(value ?? "");
-      return [name, displayValue] as const;
-    })
-    .filter(([, value]) => value.length > 0);
 }
 
 export async function generateMetadata({
@@ -132,7 +122,12 @@ export default async function ListingDetailPage({
   const discountPercent = getDiscountPercent(listing);
   const currentPrice =
     listing.display_sales_price ?? listing.display_regular_price;
-  const attributeEntries = getAttributeEntries(listing.attributes);
+  const requestHeaders = await headers();
+  const countryCode =
+    requestHeaders.get("cf-ipcountry") ??
+    requestHeaders.get("x-vercel-ip-country") ??
+    requestHeaders.get("cloudfront-viewer-country") ??
+    requestHeaders.get("x-country-code");
   const canonicalUrl = `${SITE_URL}/item/${encodeURIComponent(listing.slug)}`;
   const productJsonLd = JSON.stringify({
     "@context": "https://schema.org",
@@ -309,41 +304,10 @@ export default async function ListingDetailPage({
               )}
             </div>
 
-            {attributeEntries.length > 0 && (
-              <section className="mt-5 rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-6">
-                <h2 className="font-heading text-lg font-bold text-foreground">
-                  Product details
-                </h2>
-                <dl className="mt-4 divide-y divide-border">
-                  {attributeEntries.map(([name, value]) => (
-                    <div
-                      key={name}
-                      className="grid grid-cols-[minmax(100px,0.7fr)_minmax(0,1.3fr)] gap-4 py-3 text-sm first:pt-0 last:pb-0"
-                    >
-                      <dt className="capitalize text-muted">
-                        {name.replaceAll("_", " ")}
-                      </dt>
-                      <dd className="break-words font-medium text-foreground">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            )}
-
-            {listing.description && (
-              <section className="mt-5 rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-6">
-                <h2 className="font-heading text-lg font-bold text-foreground">
-                  About this {listing.type}
-                </h2>
-                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted">
-                  {listing.description}
-                </p>
-              </section>
-            )}
           </section>
         </div>
+
+        <ListingDiscovery listing={listing} countryCode={countryCode} />
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-5 py-4">
           <p className="text-sm text-muted">

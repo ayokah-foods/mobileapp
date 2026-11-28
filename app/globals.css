@@ -548,6 +548,10 @@
       align-items: flex-start;
       padding: 1.5rem 1rem 2.5rem;
     }
+    .ayokah-hero-surface {
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
   }
 
   @media (prefers-reduced-motion: reduce) {

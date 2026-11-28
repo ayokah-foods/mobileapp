@@ -45,6 +45,12 @@ export interface PublicListingDetail extends CategoryListing {
   stock_quantity: number;
   views: number;
   attributes: Record<string, unknown> | null;
+  parent_category: {
+    id: number;
+    name: string;
+    slug: string;
+    type: "product" | "service";
+  } | null;
   shop: {
     name: string;
     slug: string;
@@ -65,6 +71,12 @@ export interface CategoryListingsPage {
   limit: number;
   offset: number;
   currency: string;
+  items: CategoryListing[];
+}
+
+export interface ListingCollectionResponse {
+  total: number;
+  currency?: string;
   items: CategoryListing[];
 }
 
@@ -505,6 +517,76 @@ export async function fetchCategoryListingsBySlug(
     },
   );
 
+  return data;
+}
+
+export async function fetchPublicListingsByShopSlug(
+  shopSlug: string,
+  params: CategoryListingsParams = {},
+  signal?: AbortSignal,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<ListingCollectionResponse> {
+  const { data } = await apiClient.get<ListingCollectionResponse>(
+    `/listings/shop/${encodeURIComponent(shopSlug)}`,
+    {
+      params: {
+        limit: params.limit ?? 20,
+        offset: params.offset ?? 0,
+      },
+      headers: getRequestHeaders(requestContext),
+      signal,
+    },
+  );
+  return data;
+}
+
+export async function fetchListingRecommendations(
+  limit: number,
+  excludeListingId: number,
+  signal?: AbortSignal,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<ListingCollectionResponse> {
+  const { data } = await apiClient.get<ListingCollectionResponse>(
+    "/listings/recommendations",
+    {
+      params: { limit, exclude_listing_id: excludeListingId },
+      headers: getRequestHeaders(requestContext),
+      signal,
+    },
+  );
+  return data;
+}
+
+export async function fetchBoughtTogetherListings(
+  listingId: number,
+  limit = 6,
+  signal?: AbortSignal,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<ListingCollectionResponse> {
+  const { data } = await apiClient.get<ListingCollectionResponse>(
+    `/listings/bought-together/${listingId}`,
+    {
+      params: { limit },
+      headers: getRequestHeaders(requestContext),
+      signal,
+    },
+  );
+  return data;
+}
+
+export async function fetchRecentlyViewedListings(
+  listingIds: number[],
+  signal?: AbortSignal,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<ListingCollectionResponse> {
+  const { data } = await apiClient.get<ListingCollectionResponse>(
+    "/listings/recently-viewed",
+    {
+      params: { listing_ids: listingIds.slice(0, 20) },
+      headers: getRequestHeaders(requestContext),
+      signal,
+    },
+  );
   return data;
 }
 
