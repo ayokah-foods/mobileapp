@@ -138,7 +138,7 @@ export function MobileFooterNav({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={[
-                  "min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl mx-0.5 select-none transition-colors touch-manipulation",
+                  "min-h-12 flex flex-col items-center justify-center gap-1 rounded-xl mx-0.5 select-none transition-colors touch-manipulation",
                   active
                     ? "text-primary font-semibold"
                     : "text-muted hover:text-foreground",

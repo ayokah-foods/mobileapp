@@ -282,6 +282,32 @@ export function Header({
                 {searchOpen ? <X size={20} /> : <Search size={20} />}
               </button>
 
+              <Link
+                href="/wishlist"
+                aria-label={`Wishlist${wishlistCount ? `, ${wishlistCount} items` : ""}`}
+                className="relative hidden md:flex w-11 h-11 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-primary"
+              >
+                <Heart size={20} aria-hidden="true" />
+                {wishlistCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex min-w-4 h-4 items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-bold leading-none text-secondary-foreground">
+                    {wishlistCount > 99 ? "99+" : wishlistCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href="/cart"
+                aria-label={`Cart${cartCount ? `, ${cartCount} items` : ""}`}
+                className="relative hidden md:flex w-11 h-11 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-primary"
+              >
+                <ShoppingCart size={20} aria-hidden="true" />
+                {cartCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex min-w-4 h-4 items-center justify-center rounded-full bg-tertiary px-1 text-[10px] font-bold leading-none text-tertiary-foreground">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </Link>
+
               {/* Account Icon + Dropdown Menu */}
               <div ref={accountMenuRef} className="relative">
                 <button

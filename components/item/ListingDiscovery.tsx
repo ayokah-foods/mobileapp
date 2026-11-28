@@ -173,34 +173,7 @@ export function ListingDiscovery({
 
   return (
     <>
-      <ListingCollection
-        title="Recently viewed"
-        items={recentListingsQuery.data?.items ?? []}
-        layout="horizontal"
-        isLoading={recentHistoryQuery.isPending || recentListingsQuery.isPending}
-        errorMessage={
-          recentListingsQuery.isError
-            ? "Recently viewed listings could not be loaded."
-            : undefined
-        }
-        emptyMessage="Items you view on this device will appear here."
-      />
 
-      {categorySlug && (
-        <ListingCollection
-          title={`More in ${categoryName}`}
-          items={categoryListings}
-          layout="horizontal"
-          viewMoreHref={`/category/${encodeURIComponent(categorySlug)}`}
-          isLoading={categoryListingsQuery.isPending}
-          errorMessage={
-            categoryListingsQuery.isError
-              ? "Category listings could not be loaded."
-              : undefined
-          }
-          emptyMessage="There are no other listings in this category yet."
-        />
-      )}
 
       <section className="mt-10">
         <div
@@ -380,6 +353,35 @@ export function ListingDiscovery({
             />
           ))}
       </section>
+
+       <ListingCollection
+        title="Recently viewed"
+        items={recentListingsQuery.data?.items ?? []}
+        layout="horizontal"
+        isLoading={recentHistoryQuery.isPending || recentListingsQuery.isPending}
+        errorMessage={
+          recentListingsQuery.isError
+            ? "Recently viewed listings could not be loaded."
+            : undefined
+        }
+        emptyMessage="Items you view on this device will appear here."
+      />
+
+      {categorySlug && (
+        <ListingCollection
+          title={`More in ${categoryName}`}
+          items={categoryListings}
+          layout="horizontal"
+          viewMoreHref={`/category/${encodeURIComponent(categorySlug)}`}
+          isLoading={categoryListingsQuery.isPending}
+          errorMessage={
+            categoryListingsQuery.isError
+              ? "Category listings could not be loaded."
+              : undefined
+          }
+          emptyMessage="There are no other listings in this category yet."
+        />
+      )}
     </>
   );
 }

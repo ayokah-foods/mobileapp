@@ -60,7 +60,7 @@ export function SellerStatCard({
             className="mt-1 block h-8 w-24 animate-pulse rounded-lg bg-surface"
           />
         ) : (
-          <p className="break-words font-heading text-3xl font-bold tracking-tight text-foreground">
+          <p className="wrap-break-words font-heading text-3xl font-bold tracking-tight text-foreground">
             {value}
           </p>
         )}

@@ -7,6 +7,7 @@ import { ArrowRight, BadgeCheck, MapPin, PackageCheck, Tag } from "lucide-react"
 import { cache } from "react";
 import { ProductImageGallery } from "@/components/item/ProductImageGallery";
 import { ListingDiscovery } from "@/components/item/ListingDiscovery";
+import { ListingPurchaseActions } from "@/components/item/ListingPurchaseActions";
 import {
   fetchPublicListingDetail,
   type PublicListingDetail,
@@ -302,6 +303,7 @@ export default async function ListingDetailPage({
                   Watch product video
                 </a>
               )}
+              <ListingPurchaseActions listing={listing} />
             </div>
 
           </section>

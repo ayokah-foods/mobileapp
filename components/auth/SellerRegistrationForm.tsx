@@ -233,7 +233,7 @@ export function SellerRegistrationForm() {
               disabled={countriesLoading || countries.length === 0}
               required
               containerClassName="h-full"
-              className="!min-h-12 !rounded-none !border-0 !bg-transparent !pl-3 !pr-8 focus:!border-transparent focus:!ring-0"
+              className="min-h-12! rounded-none! border-0! bg-transparent! pl-3! pr-8! focus:border-transparent! focus:ring-0!"
             />
           </div>
           <TextInput
@@ -256,7 +256,7 @@ export function SellerRegistrationForm() {
             }}
             placeholder="Phone number"
             containerClassName="min-w-0 flex-1"
-            className="!min-h-12 !rounded-none !border-0 !bg-transparent !pr-3.5 focus:!border-transparent focus:!ring-0"
+            className="min-h-12! rounded-none! border-0! bg-transparent! pr-3.5! focus:border-transparent! focus:ring-0!"
           />
         </InputGroup>
         {countriesError && (
@@ -325,7 +325,7 @@ export function SellerRegistrationForm() {
           checked={acceptedTerms}
           onChange={(event) => setAcceptedTerms(event.target.checked)}
           label="I agree to the Terms and Conditions and Privacy Policy."
-        /> 
+        />
 
         <Button type="submit" fullWidth loading={submitting}>
           Create seller account

@@ -12,6 +12,10 @@ import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
+import {
+  MarketplaceCommerceProvider,
+  useMarketplaceCommerce,
+} from "@/hooks/useMarketplaceCommerce";
 
 const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/become-a-seller",
@@ -35,9 +39,17 @@ const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/admin",
 ];
 
-function MarketplaceHeader() {
+function MarketplaceHeader({
+  fallbackCartCount,
+  fallbackWishlistCount,
+}: {
+  fallbackCartCount: number;
+  fallbackWishlistCount: number;
+}) {
   const router = useRouter();
   const { headerCategories } = useHeaderCategories();
+  const { cartCount, wishlistCount, isAuthenticated, currentUser } =
+    useMarketplaceCommerce();
 
   const handleSearch = (query: string) => {
     const trimmed = query.trim();
@@ -52,9 +64,73 @@ function MarketplaceHeader() {
   return (
     <Header
       categories={headerCategories}
+      cartCount={Math.max(cartCount, fallbackCartCount)}
+      wishlistCount={Math.max(wishlistCount, fallbackWishlistCount)}
+      isAuthenticated={isAuthenticated}
+      userName={currentUser?.name}
       onSearch={handleSearch}
       onNavigateCategory={handleNavigateCategory}
     />
+  );
+}
+
+function MarketplaceLayout({
+  children,
+  isStandalonePage,
+  fallbackCartCount,
+  fallbackWishlistCount,
+}: {
+  children: React.ReactNode;
+  isStandalonePage: boolean;
+  fallbackCartCount: number;
+  fallbackWishlistCount: number;
+}) {
+  const commerce = useMarketplaceCommerce();
+
+  return (
+    <>
+      <NativeOAuthRedirectHandler />
+      {!isStandalonePage && (
+        <>
+          <AnnouncementBanner />
+          <MarketplaceHeader
+            fallbackCartCount={fallbackCartCount}
+            fallbackWishlistCount={fallbackWishlistCount}
+          />
+        </>
+      )}
+      <main
+        className={`flex-1 w-full ${
+          isStandalonePage ? "" : "pb-24 md:pb-0"
+        }`}
+      >
+        {children}
+      </main>
+      {!isStandalonePage && (
+        <>
+          <DesktopFooter />
+          <MobileFooterNav
+            cartCount={Math.max(commerce.cartCount, fallbackCartCount)}
+            wishlistCount={Math.max(
+              commerce.wishlistCount,
+              fallbackWishlistCount,
+            )}
+          />
+          <NotificationPrompt />
+        </>
+      )}
+      <CookieConsent />
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          style: {
+            background: "var(--background)",
+            color: "var(--foreground)",
+            border: "1px solid var(--border)",
+          },
+        }}
+      />
+    </>
   );
 }
 
@@ -87,38 +163,15 @@ export function AppShell({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <NativeOAuthRedirectHandler />
-      {!isStandalonePage && (
-        <>
-          <AnnouncementBanner />
-          <MarketplaceHeader />
-        </>
-      )}
-      <main
-        className={`flex-1 w-full ${
-          isStandalonePage ? "" : "pb-24 md:pb-0"
-        }`}
-      >
-        {children}
-      </main>
-      {!isStandalonePage && (
-        <>
-          <DesktopFooter />
-          <MobileFooterNav cartCount={cartCount} wishlistCount={wishlistCount} />
-          <NotificationPrompt />
-        </>
-      )}
-      <CookieConsent />
-      <Toaster
-        position="top-center"
-        toastOptions={{
-          style: {
-            background: "var(--background)",
-            color: "var(--foreground)",
-            border: "1px solid var(--border)",
-          },
-        }}
-      />
+      <MarketplaceCommerceProvider>
+        <MarketplaceLayout
+          isStandalonePage={isStandalonePage}
+          fallbackCartCount={cartCount}
+          fallbackWishlistCount={wishlistCount}
+        >
+          {children}
+        </MarketplaceLayout>
+      </MarketplaceCommerceProvider>
     </QueryClientProvider>
   );
 }

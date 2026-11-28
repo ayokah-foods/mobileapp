@@ -15,6 +15,7 @@ export interface AuthSession {
 
 const SESSION_KEY = "ayokah_auth_session";
 export const AUTH_SESSION_CLEARED_EVENT = "ayokah:auth-session-cleared";
+export const AUTH_SESSION_UPDATED_EVENT = "ayokah:auth-session-updated";
 let browserSession: AuthSession | null = null;
 
 function isNativeApp(): boolean {
@@ -94,6 +95,7 @@ export async function saveAuthSession(session: AuthSession): Promise<void> {
       "@aparajita/capacitor-secure-storage"
     );
     await SecureStorage.set(SESSION_KEY, JSON.stringify(session));
+    window.dispatchEvent(new Event(AUTH_SESSION_UPDATED_EVENT));
     return;
   }
 
@@ -116,6 +118,7 @@ export async function saveAuthSession(session: AuthSession): Promise<void> {
     },
   };
   window.localStorage.removeItem(SESSION_KEY);
+  window.dispatchEvent(new Event(AUTH_SESSION_UPDATED_EVENT));
 }
 
 export async function getAuthSession(): Promise<AuthSession | null> {

@@ -39,7 +39,7 @@ const DEFAULT_COMPANY_LINKS: FooterLinkItem[] = [
 const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
   { label: "FAQ", href: "/faq" },
   { label: "Cart", href: "/cart" },
-  { label: "Report item", href: "/report" },
+  { label: "Report item", href: "/report-item" },
   { label: "Track Order", href: "/track-order" },
   { label: "How to order item", href: "/how-to-order" },
   { label: "Shipping & Delivery", href: "/shipping" },
