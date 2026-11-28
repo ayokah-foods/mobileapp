@@ -12,11 +12,14 @@ import { requestPayoutChangeOtp } from "@/services/auth";
 import { getAuthSession } from "@/services/authSession";
 import { fetchCountries, type Country } from "@/services/countries";
 import {
+  fetchNigerianPayoutBanks,
+  resolveNigerianPayoutAccount,
   getMySellerPayoutAccounts,
   saveSellerPayoutAccount,
   type SellerPayoutAccount,
   type SellerPayoutPayload,
   type SellerPayoutMethod,
+  type NigerianBank,
 } from "@/services/sellerOnboarding";
 
 const payoutMethods: Array<{
@@ -28,12 +31,6 @@ const payoutMethods: Array<{
   { value: "paypal", label: "PayPal" },
   { value: "other", label: "Other" },
 ];
-
-const countryOptions = (countries: Country[]) =>
-  countries.map((country) => ({
-    value: country.code,
-    label: `${country.flag ? `${country.flag} ` : ""}${country.name}`,
-  }));
 
 type PayoutForm = {
   bankName: string;
@@ -91,11 +88,19 @@ function getSuggestedCountry(
   );
 }
 
-export default function SellerPayoutSettingsPage() {
+export default function SellerPayoutSettingsPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const [accounts, setAccounts] = useState<SellerPayoutAccount[]>([]);
   const [accountEmail, setAccountEmail] = useState("");
   const [countries, setCountries] = useState<Country[]>([]);
   const [countryCode, setCountryCode] = useState("");
+  const [bankCode, setBankCode] = useState("");
+  const [nigerianBanks, setNigerianBanks] = useState<NigerianBank[]>([]);
+  const [resolvedAccountName, setResolvedAccountName] = useState("");
+  const [verifyingAccount, setVerifyingAccount] = useState(false);
   const [method, setMethod] = useState<SellerPayoutMethod>("bank_account");
   const [form, setForm] = useState<PayoutForm>({
     bankName: "",
@@ -115,6 +120,15 @@ export default function SellerPayoutSettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const selectedCountry = countries.find(
+    (country) => country.code === countryCode,
+  );
+  const payoutCurrency = selectedCountry?.currency_code ?? "GBP";
+  const payoutCurrencyName = payoutCurrency
+    ? new Intl.DisplayNames(undefined, { type: "currency" }).of(
+        payoutCurrency,
+      )
+    : null;
 
   useEffect(() => {
     let active = true;
@@ -170,6 +184,21 @@ export default function SellerPayoutSettingsPage() {
     };
   }, [loadAttempt]);
 
+  useEffect(() => {
+    if (countryCode !== "NG") return;
+    let active = true;
+    fetchNigerianPayoutBanks()
+      .then((banks) => {
+        if (active) setNigerianBanks(banks);
+      })
+      .catch((error: unknown) => {
+        if (active) setActionError(getErrorMessage(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [countryCode]);
+
   const updateForm = (field: keyof PayoutForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => {
@@ -189,8 +218,15 @@ export default function SellerPayoutSettingsPage() {
     if (!selectedCountry) {
       validationErrors.country = "Choose the country where the account is held.";
     }
-    if (form.bankName.trim().length < 2) {
+    if (countryCode !== "NG" && form.bankName.trim().length < 2) {
       validationErrors.bankName = "Enter a bank or payout provider name.";
+    }
+    if (countryCode === "NG" && !bankCode) {
+      validationErrors.bankName = "Choose a Nigerian bank.";
+    }
+    if (countryCode === "NG" && !resolvedAccountName) {
+      validationErrors.accountName =
+        "Verify the account to fill its confirmed holder name.";
     }
     if (form.accountName.trim().length < 2) {
       validationErrors.accountName = "Enter the account holder name.";
@@ -208,6 +244,13 @@ export default function SellerPayoutSettingsPage() {
     ) {
       validationErrors.accountNumber =
         "Enter 4–50 letters or numbers, or a valid payout email.";
+    }
+    if (
+      countryCode === "NG" &&
+      !/^\d{10}$/.test(normalizedIdentifier)
+    ) {
+      validationErrors.accountNumber =
+        "Enter a valid 10-digit Nigerian bank account number.";
     }
     if (form.iban.trim().length > 34) {
       validationErrors.iban = "IBAN must be 34 characters or fewer.";
@@ -229,14 +272,21 @@ export default function SellerPayoutSettingsPage() {
     }
 
     const payoutPayload: SellerPayoutPayload = {
-      payout_method: method,
-      bank_name: form.bankName.trim(),
-      account_name: form.accountName.trim(),
+      payout_method: countryCode === "NG" ? "bank_account" : method,
+      bank_name:
+        countryCode === "NG"
+          ? nigerianBanks.find((bank) => bank.code === bankCode)?.name ?? ""
+          : form.bankName.trim(),
+      bank_code: countryCode === "NG" ? bankCode : null,
+      account_name:
+        countryCode === "NG"
+          ? resolvedAccountName
+          : form.accountName.trim(),
       account_number: accountIdentifier,
       iban: form.iban.trim() || null,
       routing_number: form.routingNumber.trim() || null,
       swift_bic: form.swiftBic.trim() || null,
-      currency: "GBP",
+      currency: selectedCountry.currency_code,
       country_code: selectedCountry.code,
       is_primary: true,
     };
@@ -289,6 +339,35 @@ export default function SellerPayoutSettingsPage() {
     setPendingPayout(null);
   };
 
+  const resolveAccount = async () => {
+    if (!bankCode || !/^\d{10}$/.test(form.accountNumber)) {
+      setActionError("Choose a bank and enter a valid 10-digit account number.");
+      return;
+    }
+    setVerifyingAccount(true);
+    setResolvedAccountName("");
+    try {
+      const resolved = await resolveNigerianPayoutAccount(
+        form.accountNumber,
+        bankCode,
+      );
+      setResolvedAccountName(resolved.account_name);
+      setForm((current) => ({
+        ...current,
+        accountName: resolved.account_name,
+      }));
+      setErrors((current) => {
+        const next = { ...current };
+        delete next.accountName;
+        return next;
+      });
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setVerifyingAccount(false);
+    }
+  };
+
   if (loading) {
     return (
       <div
@@ -324,8 +403,8 @@ export default function SellerPayoutSettingsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      <header className="flex gap-3 rounded-2xl border border-border bg-background p-5 sm:p-6">
+    <div className={embedded ? "space-y-5" : "mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"}>
+      {!embedded && <header className="flex gap-3 rounded-2xl border border-border bg-background p-5 sm:p-6">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Wallet className="size-5" aria-hidden="true" />
         </span>
@@ -339,7 +418,7 @@ export default function SellerPayoutSettingsPage() {
             Changes require a confirmation code sent to your account email.
           </p>
         </div>
-      </header>
+      </header>}
 
       {actionError && (
         <p
@@ -350,7 +429,7 @@ export default function SellerPayoutSettingsPage() {
         </p>
       )}
 
-      <section className="space-y-5 rounded-2xl border border-border bg-background p-5 sm:p-6">
+      <section className="space-y-4 rounded-3xl border border-border bg-surface p-5 sm:p-6">
         {accounts.length > 0 && (
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-foreground">
@@ -373,7 +452,7 @@ export default function SellerPayoutSettingsPage() {
                       {account.bank_name} ·{" "}
                       {payoutMethodLabel(account.payout_method)}
                     </p>
-                    <p className="mt-1 break-words text-sm text-muted">
+                    <p className="mt-1 wrap-break-word text-sm text-muted">
                       {account.account_name} ·{" "}
                       {maskAccountIdentifier(account.account_number)}
                     </p>
@@ -409,22 +488,51 @@ export default function SellerPayoutSettingsPage() {
                   setMethod(value as SellerPayoutMethod);
                 }
               }}
-              options={payoutMethods}
+              options={
+                countryCode === "NG"
+                  ? payoutMethods.filter(
+                      (option) => option.value === "bank_account",
+                    )
+                  : payoutMethods
+              }
             />
-            <TextInput
-              label="Bank or payout provider"
-              value={form.bankName}
-              onChange={(event) => updateForm("bankName", event.target.value)}
-              minLength={2}
-              maxLength={100}
-              autoComplete="organization"
-              error={errors.bankName}
-              required
-              placeholder="Your bank or wallet provider"
-            />
+            {countryCode === "NG" ? (
+              <SelectDropdown
+                label="Bank"
+                value={bankCode}
+                onChange={(event) => {
+                  setBankCode(event.target.value);
+                  setResolvedAccountName("");
+                }}
+                options={nigerianBanks.map((bank) => ({
+                  value: bank.code,
+                  label: bank.name,
+                }))}
+                placeholder="Choose bank"
+                error={errors.bankName}
+                required
+              />
+            ) : (
+              <TextInput
+                label="Bank or payout provider"
+                value={form.bankName}
+                onChange={(event) => updateForm("bankName", event.target.value)}
+                minLength={2}
+                maxLength={100}
+                autoComplete="organization"
+                error={errors.bankName}
+                required
+                placeholder="Your bank or wallet provider"
+              />
+            )}
             <TextInput
               label="Account holder name"
-              value={form.accountName}
+              value={
+                countryCode === "NG"
+                  ? resolvedAccountName
+                  : form.accountName
+              }
+              readOnly={countryCode === "NG"}
               onChange={(event) => updateForm("accountName", event.target.value)}
               minLength={2}
               maxLength={150}
@@ -437,39 +545,54 @@ export default function SellerPayoutSettingsPage() {
               type="text"
               value={form.accountNumber}
               onChange={(event) =>
-                updateForm("accountNumber", event.target.value)
+                {
+                  updateForm(
+                    "accountNumber",
+                    countryCode === "NG"
+                      ? event.target.value.replace(/\D/g, "").slice(0, 10)
+                      : event.target.value,
+                  );
+                  setResolvedAccountName("");
+                }
               }
-              minLength={4}
-              maxLength={50}
+              minLength={countryCode === "NG" ? 10 : 4}
+              maxLength={countryCode === "NG" ? 10 : 50}
+              inputMode={countryCode === "NG" ? "numeric" : undefined}
               autoComplete="new-password"
               error={errors.accountNumber}
               helperText="Re-enter the full identifier to save or update the account."
               required
             />
-            <SelectDropdown
-              label="Account country"
-              value={countryCode}
-              onChange={(event) => {
-                setCountryCode(event.target.value);
-                setErrors((current) => {
-                  const next = { ...current };
-                  delete next.country;
-                  return next;
-                });
-              }}
-              options={countryOptions(countries)}
-              placeholder="Choose country"
-              error={errors.country}
-              required
-            />
-            <TextInput
-              label="Payout currency"
-              value={"GBP"}
-              readOnly
-              aria-readonly="true"
-            />
+            {countryCode === "NG" && (
+              <Button
+                type="button"
+                variant="outline"
+                loading={verifyingAccount}
+                disabled={
+                  !bankCode ||
+                  form.accountNumber.length !== 10 ||
+                  Boolean(resolvedAccountName)
+                }
+                onClick={() => void resolveAccount()}
+                className="self-end"
+              >
+                {resolvedAccountName
+                  ? "Account verified"
+                  : "Verify bank account"}
+              </Button>
+            )}
+            <div className="rounded-xl border border-border bg-background px-3.5 py-3 sm:col-span-2">
+              <p className="text-xs font-medium text-muted">
+                Payout country and currency
+              </p>
+              <p className="mt-1 text-sm font-semibold text-foreground">
+                {selectedCountry?.flag ? `${selectedCountry.flag} ` : ""}
+                {selectedCountry?.name ?? countryCode} · {payoutCurrency}
+                {payoutCurrencyName ? ` — ${payoutCurrencyName}` : ""}
+              </p>
+            </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          {countryCode !== "NG" && <div className="grid gap-4 sm:grid-cols-3">
             <TextInput
               label="IBAN (optional)"
               value={form.iban}
@@ -496,11 +619,11 @@ export default function SellerPayoutSettingsPage() {
               autoComplete="off"
               error={errors.swiftBic}
             />
-          </div>
+          </div>}
           <Button
             type="submit"
+            fullWidth
             loading={saving || requestingOtp}
-            className="w-full sm:w-auto"
           >
             Save payout account
           </Button>

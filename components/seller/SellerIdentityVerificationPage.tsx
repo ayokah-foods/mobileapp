@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import {
   BadgeCheck,
@@ -11,11 +10,17 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
+import { SelectDropdown } from "@/components/common/SelectDropdown";
+import { TextInput } from "@/components/common/TextInput";
+import toast from "react-hot-toast";
+import { getAuthSession } from "@/services/authSession";
+import { fetchCountries, type Country } from "@/services/countries";
 import {
-  getMySellerVerificationDocumentLinks,
   getMySellerVerificationProfile,
+  submitSellerVerification,
+  uploadSellerDocument,
+  type SellerEntityType,
   type SellerIdentityType,
-  type SellerVerificationDocumentLinks,
   type SellerVerificationProfileResponse,
 } from "@/services/sellerOnboarding";
 
@@ -58,6 +63,17 @@ const identityTypeLabels: Record<SellerIdentityType, string> = {
   other: "Other government ID",
 };
 
+const standardIdentityOptions: Array<{
+  value: SellerIdentityType;
+  label: string;
+}> = [
+  { value: "national_id", label: "National identity card" },
+  { value: "passport", label: "Passport" },
+  { value: "drivers_license", label: "Driving licence" },
+  { value: "residence_permit", label: "Residence permit" },
+  { value: "other", label: "Other government ID" },
+];
+
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const detail: unknown = error.response?.data?.detail;
@@ -89,70 +105,52 @@ function formatDate(value: string | null): string | null {
   );
 }
 
-function VerificationDocument({
-  title,
-  url,
-  isPdf,
+export default function SellerIdentityVerificationPage({
+  embedded = false,
+  onCompleted,
+  onStatusLoaded,
 }: {
-  title: string;
-  url: string;
-  isPdf: boolean;
+  embedded?: boolean;
+  onCompleted?: () => void;
+  onStatusLoaded?: (
+    status: SellerVerificationProfileResponse["verification_status"],
+  ) => void;
 }) {
-  return (
-    <article className="space-y-3 rounded-xl border border-border bg-background p-4">
-      <h3 className="font-medium text-foreground">{title}</h3>
-      <div className="flex min-h-64 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface">
-        {isPdf ? (
-          <iframe
-            title={title}
-            src={url}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="h-80 w-full"
-          />
-        ) : (
-          <Image
-            src={url}
-            alt={title}
-            width={1200}
-            height={900}
-            unoptimized
-            className="max-h-80 w-full object-contain"
-          />
-        )}
-      </div>
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        Open document
-      </a>
-    </article>
-  );
-}
-
-export default function SellerIdentityVerificationPage() {
   const [profile, setProfile] =
     useState<SellerVerificationProfileResponse | null>(null);
-  const [documents, setDocuments] =
-    useState<SellerVerificationDocumentLinks | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [countryCode, setCountryCode] = useState("");
+  const [businessType, setBusinessType] =
+    useState<SellerEntityType>("individual");
+  const [identityDocument, setIdentityDocument] = useState<File | null>(null);
+  const [businessDocument, setBusinessDocument] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
 
     void Promise.all([
       getMySellerVerificationProfile(),
-      getMySellerVerificationDocumentLinks(),
+      fetchCountries(),
+      getAuthSession(),
     ])
-      .then(([loadedProfile, loadedDocuments]) => {
+      .then(([loadedProfile, loadedCountries, session]) => {
         if (!active) return;
         setProfile(loadedProfile);
-        setDocuments(loadedDocuments);
+        onStatusLoaded?.(loadedProfile.verification_status);
+        const activeCountries = loadedCountries.filter(
+          (country) => country.is_active,
+        );
+        setCountries(activeCountries);
+        setCountryCode(
+          session?.country_code ??
+            activeCountries.find((country) => country.code === "GB")?.code ??
+            activeCountries[0]?.code ??
+            "",
+        );
       })
       .catch((error: unknown) => {
         if (active) setLoadError(getErrorMessage(error));
@@ -164,7 +162,7 @@ export default function SellerIdentityVerificationPage() {
     return () => {
       active = false;
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, onStatusLoaded]);
 
   const retryLoading = () => {
     setLoadError(null);
@@ -183,7 +181,7 @@ export default function SellerIdentityVerificationPage() {
     );
   }
 
-  if (loadError || !profile || !documents) {
+  if (loadError || !profile) {
     return (
       <section className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10 sm:px-6">
         <ShieldCheck className="size-8 text-tertiary" aria-hidden="true" />
@@ -207,10 +205,71 @@ export default function SellerIdentityVerificationPage() {
   const status = verificationStatus[profile.verification_status];
   const submittedDate = formatDate(profile.submitted_at);
   const verifiedDate = formatDate(profile.verified_at);
+  const isNigeria = countryCode === "NG";
+  const editable =
+    profile.verification_status === "unsubmitted" ||
+    profile.verification_status === "rejected";
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const identityNumber = String(formData.get("identity_no") ?? "").trim();
+    if (isNigeria && !/^\d{11}$/.test(identityNumber)) {
+      toast.error("Enter your 11-digit Bank Verification Number.");
+      return;
+    }
+    if (!isNigeria && !identityDocument) {
+      toast.error("Upload your identity document.");
+      return;
+    }
+    if (businessType === "business" && !businessDocument) {
+      toast.error("Upload your business registration document.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const identityPath =
+        identityDocument && !isNigeria
+          ? await uploadSellerDocument(identityDocument)
+          : null;
+      const businessPath =
+        businessDocument && businessType === "business"
+          ? await uploadSellerDocument(businessDocument)
+          : undefined;
+      const updated = await submitSellerVerification(countryCode, {
+        entity_type: businessType,
+        ...(businessType === "business"
+          ? {
+              business_name: String(
+                formData.get("business_name") ?? "",
+              ).trim(),
+              business_registration_number: String(
+                formData.get("business_registration_number") ?? "",
+              ).trim(),
+              business_document_path: businessPath,
+            }
+          : {}),
+        identity_type:
+          isNigeria
+            ? "bvn"
+            : (String(formData.get("identity_type")) as SellerIdentityType),
+        identity_document_path: identityPath,
+        identity_no: identityNumber,
+      });
+      setProfile(updated);
+      toast.success("Your identity details have been submitted.");
+      onCompleted?.();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+    <div className={embedded ? "space-y-5" : "mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"}>
+      {!embedded && <header className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="flex gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             {profile.verification_status === "approved" ? (
@@ -224,8 +283,8 @@ export default function SellerIdentityVerificationPage() {
               Identity verification
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-              Review the identity details and documents submitted for your
-              seller account. This page is read-only.
+              Submit and review the identity details used to verify your seller
+              account.
             </p>
           </div>
         </div>
@@ -234,9 +293,110 @@ export default function SellerIdentityVerificationPage() {
         >
           {status.label}
         </span>
-      </header>
+      </header>}
 
-      <section className="space-y-5 rounded-2xl border border-border bg-background p-5 sm:p-6">
+      {editable && (
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-3xl border border-border bg-surface p-5 sm:p-6"
+        >
+          <h2 className="text-lg font-semibold text-foreground">
+            Verify your identity
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectDropdown
+              label="Country"
+              value={countryCode}
+              onChange={(event) => setCountryCode(event.target.value)}
+              options={countries.map((country) => ({
+                value: country.code,
+                label: `${country.flag ? `${country.flag} ` : ""}${country.name}`,
+              }))}
+              required
+            />
+            <SelectDropdown
+              label="Seller registration"
+              value={businessType}
+              onChange={(event) =>
+                setBusinessType(event.target.value as SellerEntityType)
+              }
+              options={[
+                { value: "individual", label: "Not yet registered" },
+                { value: "business", label: "Registered business" },
+              ]}
+            />
+          </div>
+          {businessType === "business" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextInput
+                label="Registered business name"
+                name="business_name"
+                required
+              />
+              <TextInput
+                label="Business registration number"
+                name="business_registration_number"
+                required
+              />
+              <label className="space-y-1.5 text-sm font-medium text-foreground sm:col-span-2">
+                Business registration document
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(event) =>
+                    setBusinessDocument(event.target.files?.[0] ?? null)
+                  }
+                  className="block min-h-12 w-full rounded-xl border border-border bg-background p-2"
+                  required
+                />
+              </label>
+            </div>
+          )}
+          <SelectDropdown
+            label="Identity type"
+            name="identity_type"
+            value={isNigeria ? "bvn" : undefined}
+            options={
+              isNigeria
+                ? [{ value: "bvn", label: "Bank Verification Number (BVN)" }]
+                : standardIdentityOptions
+            }
+          />
+          <TextInput
+            label={
+              isNigeria
+                ? "Bank Verification Number (BVN)"
+                : "Identity document number"
+            }
+            name="identity_no"
+            type={isNigeria ? "tel" : "text"}
+            inputMode={isNigeria ? "numeric" : undefined}
+            minLength={isNigeria ? 11 : 4}
+            maxLength={isNigeria ? 11 : 50}
+            pattern={isNigeria ? "[0-9]{11}" : undefined}
+            required
+          />
+          {!isNigeria && (
+            <label className="space-y-1.5 text-sm font-medium text-foreground">
+              Identity document
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                onChange={(event) =>
+                  setIdentityDocument(event.target.files?.[0] ?? null)
+                }
+                className="block min-h-12 w-full rounded-xl border border-border bg-background p-2"
+                required
+              />
+            </label>
+          )}
+          <Button type="submit" fullWidth loading={submitting}>
+            Submit verification
+          </Button>
+        </form>
+      )}
+
+      {!editable && <section className="space-y-5 rounded-3xl border border-border bg-surface p-5 sm:p-6">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             {profile.verification_status === "pending" ? (
@@ -304,42 +464,7 @@ export default function SellerIdentityVerificationPage() {
             </div>
           )}
         </dl>
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-border bg-background p-5 sm:p-6">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">
-            Submitted documents
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-muted">
-            Private previews are available only to you and expire after a short
-            time. Refresh the page to renew them.
-          </p>
-        </div>
-        {documents.identity_document_url || documents.business_document_url ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {documents.identity_document_url && (
-              <VerificationDocument
-                title="Identity document"
-                url={documents.identity_document_url}
-                isPdf={documents.identity_document_is_pdf}
-              />
-            )}
-            {profile.entity_type === "business" &&
-              documents.business_document_url && (
-                <VerificationDocument
-                  title="Business registration document"
-                  url={documents.business_document_url}
-                  isPdf={documents.business_document_is_pdf}
-                />
-              )}
-          </div>
-        ) : (
-          <p className="rounded-xl border border-border bg-surface p-4 text-sm leading-6 text-muted">
-            No verification documents have been submitted yet.
-          </p>
-        )}
-      </section>
+      </section>}
     </div>
   );
 }

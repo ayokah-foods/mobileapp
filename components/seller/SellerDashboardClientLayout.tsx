@@ -8,7 +8,6 @@ import axios from "axios";
 import {
   BadgeCheck,
   BanknoteArrowUp,
-  FileCheck2,
   ChevronDown,
   LayoutDashboard,
   ListChecks,
@@ -140,14 +139,9 @@ const sellerNavigation: SellerNavItem[] = [
       { label: "Fulfilment settings", href: "/seller/fulfilment", icon: Truck },
       { label: "Profile Setup", href: "/seller/profile", icon: User },
       {
-        label: "Payout Settings",
-        href: "/seller/payout",
-        icon: BanknoteArrowUp,
-      },
-      {
-        label: "Identity Verification",
+        label: "Identity & Payout",
         href: "/seller/identity-verification",
-        icon: FileCheck2,
+        icon: BanknoteArrowUp,
       },
     ],
   },

@@ -99,6 +99,7 @@ export interface SellerPayoutAccount {
   seller_profile_id: number;
   payout_method: SellerPayoutMethod;
   bank_name: string;
+  bank_code?: string | null;
   account_name: string;
   account_number: string;
   iban: string | null;
@@ -125,6 +126,7 @@ export interface SellerVerificationPayload {
 export interface SellerPayoutPayload {
   payout_method: SellerPayoutMethod;
   bank_name: string;
+  bank_code: string | null;
   account_name: string;
   account_number: string;
   iban: string | null;
@@ -303,6 +305,38 @@ export async function saveSellerPayoutAccount(
   const { data } = await apiClient.post<SellerPayoutAccount>(
     "/seller_profile/payout-accounts",
     { ...payload, verification_token: verificationToken },
+  );
+  return data;
+}
+
+export interface NigerianBank {
+  name: string;
+  code: string;
+}
+
+export async function fetchNigerianPayoutBanks(): Promise<NigerianBank[]> {
+  const { data } = await apiClient.get<NigerianBank[]>(
+    "/seller_profile/payout-banks",
+    { params: { country_code: "NG" } },
+  );
+  return data;
+}
+
+export interface ResolvedNigerianAccount {
+  account_name: string;
+  account_number: string;
+  bank_code: string;
+  match_status: string;
+  match_percentage: number | null;
+}
+
+export async function resolveNigerianPayoutAccount(
+  accountNumber: string,
+  bankCode: string,
+): Promise<ResolvedNigerianAccount> {
+  const { data } = await apiClient.post<ResolvedNigerianAccount>(
+    "/seller_profile/payout-accounts/resolve-ng",
+    { account_number: accountNumber, bank_code: bankCode },
   );
   return data;
 }
