@@ -16,7 +16,6 @@ export interface PublicShop {
   city: string | null;
   state: string | null;
   country: string | null;
-  postal_code: string | null;
   self_fulfillment_enabled: boolean;
   shop_type: "product" | "service";
   average_rating: number;

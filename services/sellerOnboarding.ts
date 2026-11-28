@@ -22,7 +22,9 @@ export interface SellerShopPayload {
   city: string | null;
   state: string | null;
   country: string | null;
+  country_code: string | null;
   postal_code: string | null;
+  place_id: string | null;
   primary_category_id: number | null;
   logo: { url: string; public_id: string } | null;
   banner: { url: string; public_id: string } | null;
@@ -50,7 +52,9 @@ export interface SellerShopResponse {
   city: string | null;
   state: string | null;
   country: string | null;
+  country_code: string | null;
   postal_code: string | null;
+  place_id: string | null;
   vacation_mode: boolean;
   vacation_message: string | null;
   support_email: string | null;

@@ -13,6 +13,10 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js";
 import {
+  GooglePlaceAutocomplete,
+  type GooglePlaceAddress,
+} from "@/components/common/GooglePlaceAutocomplete";
+import {
   ArrowLeft,
   LockKeyhole,
   PackageCheck,
@@ -51,7 +55,9 @@ interface ShippingForm {
   city: string;
   state: string;
   country: string;
+  countryCode: string;
   postalCode: string;
+  placeId: string;
 }
 
 interface PaymentDetails {
@@ -234,8 +240,10 @@ export function CheckoutClient({
     addressLine: "",
     city: "",
     state: "",
-    country: "GB",
+    country: "",
+    countryCode: "",
     postalCode: "",
+    placeId: "",
   });
   const [isStarting, setIsStarting] = useState(false);
   const [payment, setPayment] = useState<PaymentDetails | null>(null);
@@ -430,6 +438,20 @@ export function CheckoutClient({
     setForm((current) => ({ ...current, [name]: value }));
   };
 
+  const updateDeliveryAddress = (address: GooglePlaceAddress | null) => {
+    setForm((current) => ({
+      ...current,
+      addressLine: address?.address_line ?? "",
+      city: address?.city ?? "",
+      state: address?.state ?? "",
+      country: address?.country ?? "",
+      countryCode: address?.country_code ?? "",
+      postalCode: address?.postal_code ?? "",
+      placeId: address?.place_id ?? "",
+    }));
+    setCheckoutError(null);
+  };
+
   const startCheckout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCheckoutError(null);
@@ -449,6 +471,19 @@ export function CheckoutClient({
     }
     if (!fulfillmentMethod) {
       setCheckoutError("Choose a delivery or pickup option to continue.");
+      return;
+    }
+    if (
+      fulfillmentMethod !== "pickup" &&
+      (!form.placeId ||
+        !form.addressLine ||
+        !form.city ||
+        !form.country ||
+        !form.countryCode)
+    ) {
+      setCheckoutError(
+        "Choose a Google Maps delivery address that includes a city and country.",
+      );
       return;
     }
     if (
@@ -485,7 +520,9 @@ export function CheckoutClient({
                 city: form.city,
                 state: form.state || undefined,
                 country: form.country,
-                postal_code: form.postalCode,
+                country_code: form.countryCode,
+                postal_code: form.postalCode || undefined,
+                place_id: form.placeId,
               },
         items: checkoutLines,
       });
@@ -705,49 +742,23 @@ export function CheckoutClient({
                       <h3 className="text-sm font-semibold text-foreground">
                         Delivery address
                       </h3>
-                      <FormField
-                        label="Address"
-                        name="addressLine"
+                      <GooglePlaceAutocomplete
+                        label="Delivery address"
                         value={form.addressLine}
-                        onChange={updateForm}
-                        autoComplete="street-address"
-                        required
+                        placeholder="Search for your delivery address"
+                        onPlaceSelected={updateDeliveryAddress}
+                        onQueryChange={(value) =>
+                          updateForm("addressLine", value)
+                        }
                       />
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                          label="City"
-                          name="city"
-                          value={form.city}
-                          onChange={updateForm}
-                          autoComplete="address-level2"
-                          required
-                        />
-                        <FormField
-                          label="State / region"
-                          name="state"
-                          value={form.state}
-                          onChange={updateForm}
-                          autoComplete="address-level1"
-                        />
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                          label="Country code"
-                          name="country"
-                          value={form.country}
-                          onChange={updateForm}
-                          autoComplete="country"
-                          required
-                        />
-                        <FormField
-                          label="Postal code"
-                          name="postalCode"
-                          value={form.postalCode}
-                          onChange={updateForm}
-                          autoComplete="postal-code"
-                          required
-                        />
-                      </div>
+                      {form.placeId && (
+                        <p className="text-xs text-muted" aria-live="polite">
+                          Delivery area:{" "}
+                          {[form.city, form.state, form.country]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                      )}
                     </section>
                   )}
 
@@ -762,7 +773,6 @@ export function CheckoutClient({
                         checkoutShop.city,
                         checkoutShop.state,
                         checkoutShop.country,
-                        checkoutShop.postal_code,
                       ]
                         .filter(Boolean)
                         .join(", ")}

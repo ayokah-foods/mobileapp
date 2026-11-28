@@ -76,7 +76,9 @@ export interface CheckoutInitPayload {
     city?: string;
     state?: string;
     country?: string;
+    country_code?: string;
     postal_code?: string;
+    place_id?: string;
   };
   session_id?: string;
   items?: CheckoutItem[];

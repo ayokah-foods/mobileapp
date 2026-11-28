@@ -12,6 +12,10 @@ import {
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
+import {
+  GooglePlaceAutocomplete,
+  type GooglePlaceAddress,
+} from "@/components/common/GooglePlaceAutocomplete";
 import { TextInput } from "@/components/common/TextInput";
 import {
   getSellerFulfillmentConfig,
@@ -33,6 +37,8 @@ const emptyZone = (): SellerFulfillmentZone => ({
   country_code: "",
   state: null,
   city: null,
+  postal_code: null,
+  place_id: null,
   currency: "",
   contact_name: "",
   contact_email: "",
@@ -76,6 +82,12 @@ function validateConfig(
     const countryCode = zone.country_code.trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) {
       addError(`${base}.country_code`, "Enter a valid two-letter country code.");
+    }
+    if (zone.is_active && !zone.place_id) {
+      addError(
+        `${base}.country_code`,
+        "Choose a Google Maps country, region, or city for this zone.",
+      );
     }
     if (zone.city?.trim() && !zone.state?.trim()) {
       addError(`${base}.state`, "State or region is required when a city is specified.");
@@ -294,6 +306,29 @@ export default function SellerDeliverySettingsPage() {
     }));
   };
 
+  const updateZoneLocation = (
+    index: number,
+    address: GooglePlaceAddress | null,
+  ) => {
+    setValidationErrors([]);
+    setError(null);
+    setConfig((current) => ({
+      ...current,
+      zones: current.zones.map((zone, zoneIndex) =>
+        zoneIndex === index
+          ? {
+              ...zone,
+              country_code: address?.country_code ?? "",
+              state: address?.state || null,
+              city: address?.city || null,
+              postal_code: address?.postal_code || null,
+              place_id: address?.place_id ?? null,
+            }
+          : zone,
+      ),
+    }));
+  };
+
   const handleSave = async () => {
     const errors = validateConfig(config);
     setValidationErrors(errors);
@@ -473,41 +508,30 @@ export default function SellerDeliverySettingsPage() {
                 label="This zone is active"
               />
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <TextInput
-                  label="Country code (ISO alpha-2)"
-                  value={zone.country_code}
-                  maxLength={2}
-                  placeholder="GB"
-                  autoComplete="country"
-                  error={getFieldError(`zones.${zoneIndex}.country_code`)}
-                  onChange={(event) =>
-                    updateZone(
-                      zoneIndex,
-                      "country_code",
-                      event.target.value.toUpperCase(),
-                    )
-                  }
-                />
-                <TextInput
-                  label="State or region (optional)"
-                  value={zone.state ?? ""}
-                  autoComplete="address-level1"
-                  error={getFieldError(`zones.${zoneIndex}.state`)}
-                  onChange={(event) =>
-                    updateZone(zoneIndex, "state", event.target.value || null)
-                  }
-                />
-                <TextInput
-                  label="City (optional)"
-                  value={zone.city ?? ""}
-                  autoComplete="address-level2"
-                  error={getFieldError(`zones.${zoneIndex}.city`)}
-                  onChange={(event) =>
-                    updateZone(zoneIndex, "city", event.target.value || null)
-                  }
-                />
-              </div>
+              <GooglePlaceAutocomplete
+                label="Delivery country, state, or city"
+                value={[zone.city, zone.state, zone.country_code]
+                  .filter(Boolean)
+                  .join(", ")}
+                placeholder="Search for a country, state, or city"
+                mode="location"
+                error={
+                  getFieldError(`zones.${zoneIndex}.country_code`) ??
+                  getFieldError(`zones.${zoneIndex}.state`) ??
+                  getFieldError(`zones.${zoneIndex}.city`)
+                }
+                onPlaceSelected={(address) =>
+                  updateZoneLocation(zoneIndex, address)
+                }
+              />
+              {(zone.city || zone.state || zone.country_code) && (
+                <p className="text-xs text-muted">
+                  Matching location:{" "}
+                  {[zone.city, zone.state, zone.country_code]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+              )}
 
               <section className="space-y-3 rounded-xl border border-border p-4">
                 <h4 className="text-sm font-semibold text-foreground">

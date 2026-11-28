@@ -14,6 +14,8 @@ export interface SellerFulfillmentZone {
   country_code: string;
   state: string | null;
   city: string | null;
+  postal_code: string | null;
+  place_id: string | null;
   currency: string;
   contact_name: string;
   contact_email: string;

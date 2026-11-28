@@ -64,9 +64,7 @@ function getWebFirebaseConfig() {
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:
       process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-    NEXT_PUBLIC_FIREBASE_VAPID_KEY:
-      process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
-      process.env.NEXT_PUBLIC_VAPID_KEY,
+    NEXT_PUBLIC_FIREBASE_VAPID_KEY: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
   };
   const missing = Object.entries(variables)
     .filter(([, value]) => !value)
@@ -349,7 +347,7 @@ export function NotificationPrompt() {
       {isOpen ? (
         <section
           aria-label="Notification preferences"
-          className="fixed inset-x-4 bottom-20 z-[55] mx-auto max-w-lg rounded-2xl border border-border bg-background p-5 text-foreground shadow-2xl md:bottom-4 md:left-auto md:right-4 md:mx-0"
+          className="fixed inset-x-4 bottom-20 z-55 mx-auto max-w-lg rounded-2xl border border-border bg-background p-5 text-foreground shadow-2xl md:bottom-4 md:left-auto md:right-4 md:mx-0"
         >
           <div className="flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">

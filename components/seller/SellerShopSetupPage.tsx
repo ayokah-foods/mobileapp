@@ -8,10 +8,8 @@ import {
   type FormEvent,
 } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import axios from "axios";
 import {
-  ArrowUpRight,
   Check,
   ImagePlus,
   LoaderCircle,
@@ -22,8 +20,11 @@ import {
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
+import {
+  GooglePlaceAutocomplete,
+  type GooglePlaceAddress,
+} from "@/components/common/GooglePlaceAutocomplete";
 import { InputGroup } from "@/components/common/InputGroup";
-import { RadioGroup } from "@/components/common/Radio";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextArea } from "@/components/common/TextArea";
@@ -48,7 +49,9 @@ type ShopForm = {
   city: string;
   state: string;
   country: string;
+  country_code: string;
   postal_code: string;
+  place_id: string;
   primary_category_id: string;
   vacation_mode: boolean;
   vacation_message: string;
@@ -73,7 +76,9 @@ const initialForm: ShopForm = {
   city: "",
   state: "",
   country: "",
+  country_code: "",
   postal_code: "",
+  place_id: "",
   primary_category_id: "",
   vacation_mode: false,
   vacation_message: "",
@@ -178,6 +183,13 @@ function validateShopForm(
     if (!form.city.trim()) errors.city = message;
     if (!form.country.trim()) errors.country = message;
   }
+  if (
+    addressFields.some((value) => value.trim()) &&
+    (!form.place_id.trim() || !form.country_code.trim())
+  ) {
+    errors.address_line =
+      "Choose a Google Maps address suggestion to confirm the location.";
+  }
   if (form.address_line.trim().length > 255) {
     errors.address_line = "Address must be 255 characters or fewer.";
   }
@@ -190,10 +202,6 @@ function validateShopForm(
   if (form.country.trim().length > 100) {
     errors.country = "Country must be 100 characters or fewer.";
   }
-  if (form.postal_code.trim().length > 20) {
-    errors.postal_code = "Postal code must be 20 characters or fewer.";
-  }
-
   const email = form.support_email.trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.support_email = "Enter a valid support email address.";
@@ -274,7 +282,9 @@ function formFromShop(shop: SellerShopResponse): ShopForm {
     city: shop.city ?? "",
     state: shop.state ?? "",
     country: shop.country ?? "",
+    country_code: shop.country_code ?? "",
     postal_code: shop.postal_code ?? "",
+    place_id: shop.place_id ?? "",
     primary_category_id: shop.primary_category_id
       ? String(shop.primary_category_id)
       : "",
@@ -390,15 +400,17 @@ export default function SellerShopSetupPage() {
       [
         Boolean(form.name.trim() && form.primary_category_id),
         Boolean(form.headline.trim() && form.description.trim()),
-        Boolean(form.address_line.trim() && form.city.trim() && form.country.trim()),
+        Boolean(
+          form.address_line.trim() &&
+            form.city.trim() &&
+            form.country.trim() &&
+            form.place_id.trim(),
+        ),
         Boolean(form.support_email.trim() || form.support_phone.trim()),
         Boolean(shop?.logo_url || logoFile || shop?.banner_url || bannerFile),
       ].filter(Boolean).length,
     [bannerFile, form, logoFile, shop],
   );
-  const shopUrl = shop?.slug
-    ? `/shop/${encodeURIComponent(shop.slug)}`
-    : null;
 
   const updateForm = <K extends ShopFieldErrorKey>(
     key: K,
@@ -406,6 +418,26 @@ export default function SellerShopSetupPage() {
   ) => {
     setForm((current) => ({ ...current, [key]: value }));
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
+  };
+
+  const updateShopAddress = (address: GooglePlaceAddress | null) => {
+    setForm((current) => ({
+      ...current,
+      address_line: address?.address_line ?? "",
+      city: address?.city ?? "",
+      state: address?.state ?? "",
+      country: address?.country ?? "",
+      country_code: address?.country_code ?? "",
+      postal_code: address?.postal_code ?? "",
+      place_id: address?.place_id ?? "",
+    }));
+    setFieldErrors((current) => ({
+      ...current,
+      address_line: undefined,
+      city: undefined,
+      state: undefined,
+      country: undefined,
+    }));
   };
 
   const handleImageChange = (
@@ -502,7 +534,9 @@ export default function SellerShopSetupPage() {
         city: form.city.trim() || null,
         state: form.state.trim() || null,
         country: form.country.trim() || null,
+        country_code: form.country_code.trim() || null,
         postal_code: form.postal_code.trim() || null,
+        place_id: form.place_id.trim() || null,
         primary_category_id: categoryId,
         support_email: form.support_email.trim() || null,
         support_phone: form.support_phone.trim() || null,
@@ -628,7 +662,12 @@ export default function SellerShopSetupPage() {
           {[
             Boolean(form.name.trim() && form.primary_category_id),
             Boolean(form.headline.trim() && form.description.trim()),
-            Boolean(form.address_line.trim() && form.city.trim() && form.country.trim()),
+            Boolean(
+              form.address_line.trim() &&
+                form.city.trim() &&
+                form.country.trim() &&
+                form.place_id.trim(),
+            ),
             Boolean(form.support_email.trim() || form.support_phone.trim()),
             Boolean(shop?.logo_url || logoFile || shop?.banner_url || bannerFile),
           ].map((complete, index) => (
@@ -759,7 +798,7 @@ export default function SellerShopSetupPage() {
               >
                 <div
                   className={`relative flex overflow-hidden rounded-lg bg-surface ${
-                    asset.kind === "logo" ? "aspect-square max-h-48" : "aspect-[3/1]"
+                    asset.kind === "logo" ? "aspect-square max-h-48" : "aspect-3/1"
                   }`}
                 >
                   {asset.image && !asset.removed ? (
@@ -844,44 +883,37 @@ export default function SellerShopSetupPage() {
             <p className="mt-1 text-sm text-muted">
               Add the address customers should use if you offer pickup. This
               address is shown at checkout only when pickup is available.
+              Choose a Google Maps suggestion to fill the location accurately.
             </p>
           </div>
-          <TextInput
+          <GooglePlaceAutocomplete
             label="Address"
             value={form.address_line}
-            autoComplete="street-address"
-            maxLength={255}
             error={fieldErrors.address_line}
-            onChange={(event) => updateForm("address_line", event.target.value)}
+            placeholder="Search for the shop or pickup address"
+            onPlaceSelected={updateShopAddress}
+            onQueryChange={(value) => updateForm("address_line", value)}
           />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <TextInput
               label="City"
               value={form.city}
               autoComplete="address-level2"
+              readOnly
               error={fieldErrors.city}
-              onChange={(event) => updateForm("city", event.target.value)}
             />
             <TextInput
               label="State / region"
               value={form.state}
               autoComplete="address-level1"
+              readOnly
               error={fieldErrors.state}
-              onChange={(event) => updateForm("state", event.target.value)}
             />
             <TextInput
               label="Country"
               value={form.country}
               autoComplete="country-name"
-              error={fieldErrors.country}
-              onChange={(event) => updateForm("country", event.target.value)}
-            />
-            <TextInput
-              label="Postal code"
-              value={form.postal_code}
-              autoComplete="postal-code"
-              error={fieldErrors.postal_code}
-              onChange={(event) => updateForm("postal_code", event.target.value)}
+              readOnly
             />
           </div>
         </section>
@@ -983,7 +1015,7 @@ export default function SellerShopSetupPage() {
                     placeholder={field.placeholder}
                     onChange={(event) => updateSocialLink(event.target.value)}
                     containerClassName="min-w-0 flex-1 gap-0"
-                    className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3 !text-sm focus:!border-0 focus:!ring-0"
+                    className="min-h-12! rounded-none! border-0! bg-transparent! px-3! text-sm! focus:border-0! focus:ring-0!"
                   />
                 </InputGroup>
               );
