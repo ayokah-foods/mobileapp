@@ -11,10 +11,13 @@ import {
   ShoppingCart,
   Heart,
   LogIn,
+  LogOut,
+  Store,
   ChevronLeft,
   ChevronRight,
   Sparkles,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { Logo } from "./Logo";
 import { SearchInput } from "./SearchInput";
 
@@ -29,8 +32,10 @@ export interface HeaderProps {
   categories: HeaderCategory[];
   isAuthenticated?: boolean;
   userName?: string;
+  userRole?: string;
   cartCount?: number;
   wishlistCount?: number;
+  onLogout?: () => Promise<void>;
   onSearch?: (query: string) => void;
   onNavigateCategory?: (category: HeaderCategory) => void;
 }
@@ -39,14 +44,17 @@ export function Header({
   categories,
   isAuthenticated = false,
   userName,
+  userRole,
   cartCount = 0,
   wishlistCount = 0,
+  onLogout,
   onSearch,
   onNavigateCategory,
 }: HeaderProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryScrollState, setCategoryScrollState] = useState({
     canScrollLeft: false,
@@ -164,6 +172,20 @@ export function Header({
 
   const handleSearchSubmit = (val: string) => {
     onSearch?.(val.trim());
+  };
+
+  const handleLogout = async () => {
+    if (!onLogout || logoutPending) return;
+
+    setLogoutPending(true);
+    try {
+      await onLogout();
+      setAccountOpen(false);
+    } catch {
+      toast.error("We couldn’t clear your session. Please try again.");
+    } finally {
+      setLogoutPending(false);
+    }
   };
 
   const scrollCategories = (direction: -1 | 1) => {
@@ -386,6 +408,45 @@ export function Header({
                         </span>
                       )}
                     </Link>
+
+                    {isAuthenticated && (
+                      <div className="mt-1.5 border-t border-border pt-1.5">
+                        {userRole === "seller" && (
+                          <Link
+                            href="/seller"
+                            role="menuitem"
+                            onClick={() => setAccountOpen(false)}
+                            className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                          >
+                            <Store
+                              size={18}
+                              className="text-primary shrink-0"
+                            />
+                            <span className="flex-1 truncate">
+                              Seller Portal
+                            </span>
+                          </Link>
+                        )}
+                        {onLogout && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => void handleLogout()}
+                            disabled={logoutPending}
+                            aria-busy={logoutPending}
+                            className="min-h-11.5 w-full px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface disabled:cursor-wait disabled:opacity-60 transition-colors touch-manipulation"
+                          >
+                            <LogOut
+                              size={18}
+                              className="text-primary shrink-0"
+                            />
+                            <span className="flex-1 truncate text-left">
+                              {logoutPending ? "Signing out…" : "Log out"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {/* Login: rendered ONLY when user is unauthenticated */}
                     {!isAuthenticated && (

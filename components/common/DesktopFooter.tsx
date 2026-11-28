@@ -30,7 +30,7 @@ export interface DesktopFooterProps {
 const DEFAULT_COMPANY_LINKS: FooterLinkItem[] = [
   { label: "Wishlist", href: "/wishlist" },
   { label: "Services", href: "/services" },
-  { label: "Products", href: "/products" },
+  { label: "Products", href: "/items" },
   { label: "Categories", href: "/categories" },
   { label: "Contact Us", href: "/contact" },
   { label: "About Us", href: "/about" },

@@ -24,7 +24,6 @@ import {
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
 
 const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 interface ReasonOption {
   code: ReportReasonCode;
@@ -146,11 +145,6 @@ export function ReportItemSection() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setErrorMessage("Please upload a JPG, PNG, or WebP photo.");
-      e.target.value = "";
-      return;
-    }
 
     if (file.size > MAX_EVIDENCE_BYTES) {
       setErrorMessage("Photo must be 5 MB or smaller.");
@@ -479,14 +473,14 @@ export function ReportItemSection() {
                     htmlFor="report-evidence-file"
                     className="block text-xs font-semibold uppercase tracking-wider text-foreground"
                   >
-                    Photo of Damaged / Reported Item (Optional)
+                    Photo of Damaged (Optional)
                   </label>
 
                   <input
                     ref={fileInputRef}
                     id="report-evidence-file"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/*"
                     onChange={handleEvidenceFileChange}
                     className="sr-only"
                   />
@@ -529,9 +523,6 @@ export function ReportItemSection() {
                         <span className="block text-xs font-semibold text-foreground">
                           Upload or take a photo
                         </span>
-                        <span className="block text-[11px] text-muted">
-                          JPG, PNG, or WebP up to 5 MB
-                        </span>
                       </span>
                     </button>
                   )}
@@ -565,4 +556,4 @@ export function ReportItemSection() {
       </div>
     </div>
   );
-} 
+}

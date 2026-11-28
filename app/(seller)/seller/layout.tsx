@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import axios from "axios";
 import {
   BanknoteArrowUp,
   ChevronDown,
@@ -28,6 +29,7 @@ import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
 import { logout } from "@/services/auth";
 import { clearAuthSession, getAuthSession } from "@/services/authSession";
+import { getMySellerShop } from "@/services/sellerOnboarding";
 
 export interface SellerSubMenuItem {
   label: string;
@@ -44,7 +46,12 @@ export interface SellerNavItem {
 }
 
 const sellerNavigation: SellerNavItem[] = [
-  { key: "overview", label: "Overview", href: "/seller", icon: LayoutDashboard },
+  {
+    key: "overview",
+    label: "Overview",
+    href: "/seller",
+    icon: LayoutDashboard,
+  },
   {
     key: "items",
     label: "Items",
@@ -52,8 +59,16 @@ const sellerNavigation: SellerNavItem[] = [
     icon: ListChecks,
     children: [
       { label: "All Items", href: "/seller/items", icon: ListChecks },
-      { label: "Stock Management", href: "/seller/items/stocks", icon: ListChecks },
-      { label: "Item Variations", href: "/seller/items/variants", icon: ListChecks },
+      {
+        label: "Stock Management",
+        href: "/seller/items/stocks",
+        icon: ListChecks,
+      },
+      {
+        label: "Item Variations",
+        href: "/seller/items/variants",
+        icon: ListChecks,
+      },
       { label: "Add New Item", href: "/seller/items/new", icon: PlusCircle },
     ],
   },
@@ -64,7 +79,11 @@ const sellerNavigation: SellerNavItem[] = [
     icon: ShoppingBasket,
     children: [
       { label: "All Orders", href: "/seller/orders", icon: ShoppingBasket },
-      { label: "Returns", href: "/seller/returns", icon: PackageArrowBendUpLeft },
+      {
+        label: "Returns",
+        href: "/seller/returns",
+        icon: PackageArrowBendUpLeft,
+      },
     ],
   },
   {
@@ -127,18 +146,32 @@ export default function SellerDashboardLayout({
   const [seller, setSeller] = useState<{
     name: string;
     email: string;
+    slug: string | null;
   } | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
     getAuthSession()
-      .then((session) => {
-        if (active && session?.user?.role === "seller") {
-          setSeller({
-            name: session.user.name,
-            email: session.user.email,
-          });
+      .then(async (session) => {
+        if (!active || session?.user?.role !== "seller") return;
+
+        setSeller({
+          name: session.user.name,
+          email: session.user.email,
+          slug: null,
+        });
+        try {
+          const shop = await getMySellerShop();
+          if (active) {
+            setSeller((current) =>
+              current ? { ...current, slug: shop.slug } : current,
+            );
+          }
+        } catch (error) {
+          if (!axios.isAxiosError(error) || error.response?.status !== 404) {
+            throw error;
+          }
         }
       })
       .catch((error: unknown) => {
@@ -172,13 +205,19 @@ export default function SellerDashboardLayout({
       await logout();
     } catch (error) {
       serverLogoutFailed = true;
-      console.error("Could not clear the server authentication cookies.", error);
+      console.error(
+        "Could not clear the server authentication cookies.",
+        error,
+      );
     }
 
     try {
       await clearAuthSession();
     } catch (error) {
-      console.error("Could not clear the seller session from this device.", error);
+      console.error(
+        "Could not clear the seller session from this device.",
+        error,
+      );
       deviceClearFailed = true;
     }
 
@@ -361,7 +400,7 @@ export default function SellerDashboardLayout({
                         (other) =>
                           other.href !== sub.href &&
                           other.href.startsWith(`${sub.href}/`) &&
-                          isRouteMatch(pathname, other.href)
+                          isRouteMatch(pathname, other.href),
                       );
                       const isSubActive =
                         !hasMoreSpecificSibling &&
@@ -405,7 +444,7 @@ export default function SellerDashboardLayout({
                           (other) =>
                             other.href !== sub.href &&
                             other.href.startsWith(`${sub.href}/`) &&
-                            isRouteMatch(pathname, other.href)
+                            isRouteMatch(pathname, other.href),
                         );
                         const isSubActive =
                           !hasMoreSpecificSibling &&
@@ -504,7 +543,9 @@ export default function SellerDashboardLayout({
 
             <button
               type="button"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={
+                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+              }
               aria-controls="seller-dashboard-sidebar"
               aria-expanded={!sidebarCollapsed}
               className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground transition-colors hover:bg-surface md:inline-flex"
@@ -520,13 +561,17 @@ export default function SellerDashboardLayout({
             <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-bold text-foreground sm:text-xl">
               {activePageTitle}
             </h1>
-            <a
-              href={`mailto:${supportEmail}?subject=Seller%20support`}
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Mail size={17} aria-hidden="true" />
-              <span className="hidden sm:inline">Get help</span>
-            </a>
+            {seller?.slug && (
+              <a
+                target="_blank"
+                rel="noopener noreferrer"
+                href={`https://ayokah.co.uk/shop/${encodeURIComponent(seller.slug)}`}
+                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <ShoppingBasket size={17} aria-hidden="true" />
+                <span className="hidden sm:inline">Store Front</span>
+              </a>
+            )}
           </div>
         </header>
 

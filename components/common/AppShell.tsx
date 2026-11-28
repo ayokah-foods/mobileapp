@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
 import { MobileFooterNav } from "./MobileFooterNav";
@@ -16,6 +16,8 @@ import {
   MarketplaceCommerceProvider,
   useMarketplaceCommerce,
 } from "@/hooks/useMarketplaceCommerce";
+import { logout } from "@/services/auth";
+import { clearAuthSession } from "@/services/authSession";
 
 const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/become-a-seller",
@@ -51,6 +53,27 @@ function MarketplaceHeader({
   const { cartCount, wishlistCount, isAuthenticated, currentUser } =
     useMarketplaceCommerce();
 
+  const handleLogout = async () => {
+    let serverLogoutFailed = false;
+    try {
+      await logout();
+    } catch {
+      serverLogoutFailed = true;
+    }
+
+    await clearAuthSession();
+    router.replace("/");
+    router.refresh();
+
+    if (serverLogoutFailed) {
+      toast.error(
+        "You’re signed out on this device, but the server could not confirm logout.",
+      );
+    } else {
+      toast.success("You’re signed out.");
+    }
+  };
+
   const handleSearch = (query: string) => {
     const trimmed = query.trim();
     if (!trimmed) return;
@@ -68,6 +91,8 @@ function MarketplaceHeader({
       wishlistCount={Math.max(wishlistCount, fallbackWishlistCount)}
       isAuthenticated={isAuthenticated}
       userName={currentUser?.name}
+      userRole={currentUser?.role}
+      onLogout={handleLogout}
       onSearch={handleSearch}
       onNavigateCategory={handleNavigateCategory}
     />
