@@ -1,4 +1,3 @@
-import axios from "axios";
 import { apiClient } from "@/lib/api";
 
 export interface ListingImage {
@@ -43,22 +42,22 @@ export interface CategoryListing {
 }
 
 export interface PublicListingDetail extends CategoryListing {
-  shop_id: number;
-  category_id: number | null;
-  description: string | null;
-  status: "ACTIVE";
   stock_quantity: number;
   views: number;
   attributes: Record<string, unknown> | null;
-  created_at: string;
-  updated_at: string;
   shop: {
     name: string;
     slug: string;
     state: string | null;
     country: string | null;
   } | null;
-  category: { id: number; name: string; slug: string; type: string } | null;
+  category: {
+    id: number;
+    name: string;
+    slug: string;
+    type: string;
+    is_active: boolean;
+  } | null;
 }
 
 export interface CategoryListingsPage {
@@ -475,22 +474,15 @@ export async function fetchPublicListings(
   return data;
 }
 
-export async function fetchPublicListingBySlug(
+export async function fetchPublicListingDetail(
   slug: string,
   requestContext?: CategoryListingsRequestContext,
-): Promise<PublicListingDetail | null> {
-  try {
-    const { data } = await apiClient.get<PublicListingDetail>(
-      `/listings/details/${encodeURIComponent(slug)}`,
-      { headers: getRequestHeaders(requestContext) },
-    );
-    return data;
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) {
-      return null;
-    }
-    throw error;
-  }
+): Promise<PublicListingDetail> {
+  const { data } = await apiClient.get<PublicListingDetail>(
+    `/listings/details/${encodeURIComponent(slug)}`,
+    { headers: getRequestHeaders(requestContext) },
+  );
+  return data;
 }
 
 export async function fetchCategoryListingsBySlug(

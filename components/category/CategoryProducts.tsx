@@ -259,7 +259,7 @@ export function CategoryProducts({
                   <Link
                     href={`/item/${encodeURIComponent(listing.slug)}`}
                     aria-label={`View ${listing.title}`}
-                    className="absolute inset-0 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group absolute inset-0"
                   >
                     {image ? (
                       <Image
@@ -268,19 +268,19 @@ export function CategoryProducts({
                         fill
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                         unoptimized
-                        className="object-cover transition-transform duration-300 hover:scale-105"
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center text-muted">
                         <PackageSearch size={34} aria-hidden="true" />
                       </div>
                     )}
+                    {listing.type === "service" && (
+                      <span className="absolute left-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-foreground">
+                        Service
+                      </span>
+                    )}
                   </Link>
-                  {listing.type === "service" && (
-                    <span className="absolute left-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-foreground">
-                      Service
-                    </span>
-                  )}
                   {listing.video_url && (
                     <a
                       href={listing.video_url}
@@ -295,35 +295,25 @@ export function CategoryProducts({
                   )}
                 </div>
                 <div className="p-3 sm:p-4">
-                  <h3 className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground">
-                    <Link
-                      href={`/item/${encodeURIComponent(listing.slug)}`}
-                      className="transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-                    >
+                  <Link
+                    href={`/item/${encodeURIComponent(listing.slug)}`}
+                    className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <h3 className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground">
                       {listing.title}
-                    </Link>
-                  </h3>
-                  <p className="mt-2 font-bold text-primary">
-                    {formatCurrency(price, listing.display_currency)}
-                  </p>
-                  {listing.display_sales_price !== null && (
-                    <>
+                    </h3>
+                    <p className="mt-2 font-bold text-primary">
+                      {formatCurrency(price, listing.display_currency)}
+                    </p>
+                    {listing.display_sales_price !== null && (
                       <p className="text-xs text-muted line-through">
                         {formatCurrency(
                           listing.display_regular_price,
                           listing.display_currency,
                         )}
                       </p>
-                      <span className="mt-1 inline-flex rounded-full bg-tertiary/10 px-2 py-0.5 text-[10px] font-bold text-tertiary">
-                        {Math.round(
-                          ((listing.display_regular_price - listing.display_sales_price) /
-                            listing.display_regular_price) *
-                            100,
-                        )}
-                        % off
-                      </span>
-                    </>
-                  )}
+                    )}
+                  </Link>
                 </div>
               </article>
             );

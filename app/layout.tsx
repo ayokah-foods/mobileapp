@@ -13,6 +13,8 @@ const elmsSans = Elms_Sans({
   subsets: ["latin"],
   variable: "--font-elms-sans",
   display: "swap",
+  adjustFontFallback: false,
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
 const SITE_URL = "https://ayokah.co.uk";
