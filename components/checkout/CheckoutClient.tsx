@@ -37,6 +37,7 @@ import {
   type PublicListingDetail,
 } from "@/services/listings";
 import { fetchPublicShopBySlug, type PublicShop } from "@/services/shops";
+import { TextInput } from "@/components/common/TextInput";
 
 interface CheckoutClientProps {
   buyNowSlug?: string;
@@ -248,6 +249,7 @@ export function CheckoutClient({
   const [isStarting, setIsStarting] = useState(false);
   const [payment, setPayment] = useState<PaymentDetails | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [promoCode, setPromoCode] = useState("");
   const stripePromise = useMemo(
     () => (STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : null),
     [],
@@ -525,6 +527,7 @@ export function CheckoutClient({
                 place_id: form.placeId,
               },
         items: checkoutLines,
+        promo_code: promoCode.trim() || undefined,
       });
       const intent = await createPaymentIntent(
         initialized.checkout_session_id,
@@ -692,6 +695,18 @@ export function CheckoutClient({
                     required
                   />
                 </div>
+                <TextInput
+                  label="Promo code"
+                  name="promoCode"
+                  value={promoCode}
+                  onChange={(event) =>
+                    setPromoCode(event.target.value.toUpperCase())
+                  }
+                  autoComplete="off"
+                  maxLength={40}
+                  placeholder="Enter a seller promo code"
+                  helperText="Codes apply only to eligible item prices, not delivery."
+                />
                 <fieldset className="space-y-3">
                   <legend className="text-sm font-semibold text-foreground">
                     How would you like to receive your order?
@@ -838,9 +853,37 @@ export function CheckoutClient({
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Subtotal</dt>
               <dd className="font-semibold text-foreground">
-                {formatCurrency(itemsSubtotal, checkoutCurrency)}
+                {formatCurrency(
+                  payment
+                    ? payment.checkout.subtotal *
+                        (payment.checkout.total_amount > 0
+                          ? payment.amount / payment.checkout.total_amount
+                          : 1)
+                    : itemsSubtotal,
+                  payment?.currency ?? checkoutCurrency,
+                )}
               </dd>
             </div>
+            {payment && payment.checkout.discount_amount > 0 && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">
+                  Promo discount
+                  {payment.checkout.promo_code
+                    ? ` · ${payment.checkout.promo_code}`
+                    : ""}
+                </dt>
+                <dd className="font-semibold text-primary">
+                  -
+                  {formatCurrency(
+                    payment.checkout.discount_amount *
+                      (payment.checkout.total_amount > 0
+                        ? payment.amount / payment.checkout.total_amount
+                        : 1),
+                    payment.currency,
+                  )}
+                </dd>
+              </div>
+            )}
             {payment && (
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">
@@ -848,7 +891,10 @@ export function CheckoutClient({
                 </dt>
                 <dd className="font-semibold text-foreground">
                   {formatCurrency(
-                    Math.max(0, payment.amount - itemsSubtotal),
+                    payment.checkout.shipping.price *
+                      (payment.checkout.total_amount > 0
+                        ? payment.amount / payment.checkout.total_amount
+                        : 1),
                     payment.currency,
                   )}
                 </dd>

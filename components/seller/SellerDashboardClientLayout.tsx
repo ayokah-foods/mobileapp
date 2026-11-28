@@ -101,6 +101,14 @@ const sellerNavigation: SellerNavItem[] = [
     label: "Transactions",
     href: "/seller/transactions",
     icon: KazakhTenge,
+    children: [
+      { label: "Overview", href: "/seller/transactions", icon: KazakhTenge },
+      { label: "Item sales", href: "/seller/transactions/sales", icon: ShoppingBasket },
+      { label: "Commissions", href: "/seller/transactions/commissions", icon: KazakhTenge },
+      { label: "Delivery fees", href: "/seller/transactions/delivery", icon: Truck },
+      { label: "Discounted items", href: "/seller/transactions/discounts", icon: BadgePercent },
+      { label: "Payout activity", href: "/seller/transactions/payouts", icon: BanknoteArrowUp },
+    ],
   },
   {
     key: "Promotions",

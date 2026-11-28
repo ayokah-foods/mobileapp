@@ -82,11 +82,15 @@ export interface CheckoutInitPayload {
   };
   session_id?: string;
   items?: CheckoutItem[];
+  promo_code?: string;
 }
 
 export interface CheckoutInitResponse {
   status: string;
   checkout_session_id: number;
+  subtotal: number;
+  discount_amount: number;
+  promo_code: string | null;
   total_amount: number;
   currency: string;
   shipping: {

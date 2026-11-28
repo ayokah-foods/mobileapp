@@ -2,13 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
-import {
-  LoaderCircle,
-  Plus,
-  Save,
-  Trash2,
-  Truck,
-} from "lucide-react";
+import { LoaderCircle, Plus, Save, Trash2, Truck } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
@@ -73,14 +67,20 @@ function validateConfig(
   const locations = new Set<string>();
 
   if (config.enabled && !config.zones.some((zone) => zone.is_active)) {
-    addError("enabled", "Add at least one active delivery zone before enabling delivery.");
+    addError(
+      "enabled",
+      "Add at least one active delivery zone before enabling delivery.",
+    );
   }
 
   config.zones.forEach((zone, zoneIndex) => {
     const base = `zones.${zoneIndex}`;
     const countryCode = zone.country_code.trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) {
-      addError(`${base}.country_code`, "Enter a valid two-letter country code.");
+      addError(
+        `${base}.country_code`,
+        "Enter a valid two-letter country code.",
+      );
     }
     if (!zone.place_id) {
       addError(
@@ -89,23 +89,35 @@ function validateConfig(
       );
     }
     if (zone.city?.trim() && !zone.state?.trim()) {
-      addError(`${base}.state`, "State or region is required when a city is specified.");
+      addError(
+        `${base}.state`,
+        "State or region is required when a city is specified.",
+      );
     }
     if ((zone.city?.trim().length ?? 0) > 100) {
       addError(`${base}.city`, "City must be 100 characters or fewer.");
     }
     if ((zone.state?.trim().length ?? 0) > 100) {
-      addError(`${base}.state`, "State or region must be 100 characters or fewer.");
+      addError(
+        `${base}.state`,
+        "State or region must be 100 characters or fewer.",
+      );
     }
-    if (zone.contact_name.trim().length < 2 || zone.contact_name.trim().length > 150) {
-      addError(`${base}.contact_name`, "Contact name must be 2–150 characters.");
+    if (
+      zone.contact_name.trim().length < 2 ||
+      zone.contact_name.trim().length > 150
+    ) {
+      addError(
+        `${base}.contact_name`,
+        "Contact name must be 2–150 characters.",
+      );
     }
     const email = zone.contact_email.trim();
-    if (
-      email.length > 255 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
-      addError(`${base}.contact_email`, "Enter a valid contact email (up to 255 characters).");
+    if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      addError(
+        `${base}.contact_email`,
+        "Enter a valid contact email (up to 255 characters).",
+      );
     }
     const phone = zone.contact_phone.trim();
     if (
@@ -114,7 +126,10 @@ function validateConfig(
       !/^[+()\d.\-\s]+$/.test(phone) ||
       phone.replace(/\D/g, "").length < 5
     ) {
-      addError(`${base}.contact_phone`, "Enter a valid phone number (5–30 characters).");
+      addError(
+        `${base}.contact_phone`,
+        "Enter a valid phone number (5–30 characters).",
+      );
     }
 
     const locationKey = [
@@ -123,7 +138,10 @@ function validateConfig(
       (zone.city ?? "").trim().toLocaleLowerCase(),
     ].join("|");
     if (locations.has(locationKey)) {
-      addError(`${base}.country_code`, "This delivery location duplicates another zone.");
+      addError(
+        `${base}.country_code`,
+        "This delivery location duplicates another zone.",
+      );
     }
     locations.add(locationKey);
 
@@ -140,7 +158,10 @@ function validateConfig(
         rate.min_weight_kg < 0 ||
         !isValidPrecision(rate.min_weight_kg, 8, 3)
       ) {
-        addError(`${rateBase}.min_weight_kg`, "Minimum weight must be non-negative with up to 3 decimals.");
+        addError(
+          `${rateBase}.min_weight_kg`,
+          "Minimum weight must be non-negative with up to 3 decimals.",
+        );
         valid = false;
       }
       if (
@@ -149,7 +170,10 @@ function validateConfig(
           rate.max_weight_kg <= rate.min_weight_kg ||
           !isValidPrecision(rate.max_weight_kg, 8, 3))
       ) {
-        addError(`${rateBase}.max_weight_kg`, "Maximum weight must be greater than minimum, with up to 3 decimals.");
+        addError(
+          `${rateBase}.max_weight_kg`,
+          "Maximum weight must be greater than minimum, with up to 3 decimals.",
+        );
         valid = false;
       }
       if (
@@ -157,7 +181,10 @@ function validateConfig(
         rate.price_per_kg < 0 ||
         !isValidPrecision(rate.price_per_kg, 12, 4)
       ) {
-        addError(`${rateBase}.price_per_kg`, "Price must be non-negative with up to 4 decimals.");
+        addError(
+          `${rateBase}.price_per_kg`,
+          "Price must be non-negative with up to 4 decimals.",
+        );
         valid = false;
       }
       if (
@@ -165,7 +192,10 @@ function validateConfig(
         rate.estimated_min_days < 0 ||
         rate.estimated_min_days > 365
       ) {
-        addError(`${rateBase}.estimated_min_days`, "Enter a whole number from 0 to 365.");
+        addError(
+          `${rateBase}.estimated_min_days`,
+          "Enter a whole number from 0 to 365.",
+        );
         valid = false;
       }
       if (
@@ -173,7 +203,10 @@ function validateConfig(
         rate.estimated_max_days < rate.estimated_min_days ||
         rate.estimated_max_days > 365
       ) {
-        addError(`${rateBase}.estimated_max_days`, "Maximum days must be a whole number at or above the minimum, up to 365.");
+        addError(
+          `${rateBase}.estimated_max_days`,
+          "Maximum days must be a whole number at or above the minimum, up to 365.",
+        );
         valid = false;
       }
       return valid;
@@ -213,10 +246,14 @@ function getSaveErrorMessage(error: unknown): string {
           const message = item.msg;
           const location =
             "loc" in item && Array.isArray(item.loc)
-              ? item.loc.filter((part): part is string => typeof part === "string")
+              ? item.loc.filter(
+                  (part): part is string => typeof part === "string",
+                )
               : [];
           if (typeof message !== "string") return null;
-          return location.length ? `${location.join(".")}: ${message}` : message;
+          return location.length
+            ? `${location.join(".")}: ${message}`
+            : message;
         })
         .filter((message): message is string => Boolean(message));
       if (messages.length) return messages.join(". ");
@@ -293,9 +330,7 @@ export default function SellerDeliverySettingsPage() {
           ? {
               ...zone,
               rates: zone.rates.map((rate, currentRateIndex) =>
-                currentRateIndex === rateIndex
-                  ? { ...rate, ...updates }
-                  : rate,
+                currentRateIndex === rateIndex ? { ...rate, ...updates } : rate,
               ),
             }
           : zone,
@@ -376,10 +411,8 @@ export default function SellerDeliverySettingsPage() {
               Self-fulfilment
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-              Set delivery areas, per-kilogram weight bands, delivery estimates,
-              and the contact customers should use after their order is paid.
-              If no matching rate is available, checkout uses the existing
-              courier options.
+              Set zones, weight rates, delivery times, and post-payment contact,
+              else it fall back to platform couriers.
             </p>
           </div>
         </div>
@@ -390,7 +423,7 @@ export default function SellerDeliverySettingsPage() {
           className="px-5"
         >
           <Save className="size-4" aria-hidden="true" />
-          {saving ? "Saving…" : "Save settings"}
+          {saving ? "Saving…" : "Save"}
         </Button>
       </header>
 
@@ -458,18 +491,16 @@ export default function SellerDeliverySettingsPage() {
                 </div>
                 <Button
                   type="button"
-                  onClick={() =>
-                    {
-                      setValidationErrors([]);
-                      setError(null);
-                      setConfig((current) => ({
-                        ...current,
-                        zones: current.zones.filter(
-                          (_, index) => index !== zoneIndex,
-                        ),
-                      }));
-                    }
-                  }
+                  onClick={() => {
+                    setValidationErrors([]);
+                    setError(null);
+                    setConfig((current) => ({
+                      ...current,
+                      zones: current.zones.filter(
+                        (_, index) => index !== zoneIndex,
+                      ),
+                    }));
+                  }}
                   variant="ghost"
                   className="size-10 shrink-0 px-0 text-muted hover:text-tertiary"
                   aria-label={`Remove delivery zone ${zoneIndex + 1}`}
@@ -507,7 +538,6 @@ export default function SellerDeliverySettingsPage() {
                   Delivery contact for this zone
                 </h4>
                 <div className="grid gap-4 sm:grid-cols-2">
-
                   <TextInput
                     label="City"
                     value={zone.city ?? ""}
@@ -575,8 +605,8 @@ export default function SellerDeliverySettingsPage() {
                       Weight bands
                     </h4>
                     <p className="mt-1 text-xs text-muted">
-                      Price per kg is applied to each line’s total weight
-                      (item weight × quantity).
+                      Price per kg is applied to each line’s total weight (item
+                      weight × quantity).
                     </p>
                   </div>
                   <Button
