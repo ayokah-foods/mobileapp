@@ -70,6 +70,99 @@ export interface LoginResponse extends AuthSession {
   };
 }
 
+export interface UserAccountProfile {
+  first_name: string;
+  last_name: string | null;
+  email: string;
+  phone: string | null;
+  email_verified_at: string | null;
+  phone_verified_at: string | null;
+}
+
+export interface UserAccountProfilePayload {
+  first_name: string;
+  last_name: string | null;
+  phone: string | null;
+}
+
+export async function getUserAccountProfile(): Promise<UserAccountProfile> {
+  const { data } =
+    await apiClient.get<UserAccountProfile>("/auth/profile");
+  return data;
+}
+
+export async function updateUserAccountProfile(
+  payload: UserAccountProfilePayload,
+): Promise<UserAccountProfile> {
+  const { data } = await apiClient.put<UserAccountProfile>(
+    "/auth/profile",
+    payload,
+  );
+  return data;
+}
+
+export async function changeAccountPassword(
+  currentPassword: string,
+  newPassword: string,
+  verificationToken: string,
+): Promise<{ detail: string }> {
+  const { data } = await apiClient.post<{ detail: string }>(
+    "/auth/change-password",
+    {
+      current_password: currentPassword,
+      new_password: newPassword,
+      verification_token: verificationToken,
+    },
+  );
+  return data;
+}
+
+export async function requestPasswordChangeOtp(): Promise<{
+  detail: string;
+}> {
+  const { data } = await apiClient.post<{ detail: string }>(
+    "/auth/request-password-change-otp",
+  );
+  return data;
+}
+
+export async function verifyPasswordChangeOtp(
+  email: string,
+  otp: string,
+): Promise<{ message: string; verification_token: string }> {
+  const { data } = await apiClient.post<{
+    message: string;
+    verification_token: string;
+  }>("/auth/verify-otp", {
+    email,
+    otp,
+    purpose: "password_change",
+  });
+  return data;
+}
+
+export async function requestPayoutChangeOtp(): Promise<{ detail: string }> {
+  const { data } = await apiClient.post<{ detail: string }>(
+    "/auth/request-payout-change-otp",
+  );
+  return data;
+}
+
+export async function verifyPayoutChangeOtp(
+  email: string,
+  otp: string,
+): Promise<{ message: string; verification_token: string }> {
+  const { data } = await apiClient.post<{
+    message: string;
+    verification_token: string;
+  }>("/auth/verify-otp", {
+    email,
+    otp,
+    purpose: "payout_change",
+  });
+  return data;
+}
+
 export async function registerSeller(
   payload: RegisterUserPayload,
 ): Promise<RegisterUserResponse> {

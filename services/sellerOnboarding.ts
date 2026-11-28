@@ -63,9 +63,52 @@ export interface SellerShopResponse {
 }
 
 export interface SellerProfileResponse {
+  id: number;
+  user_id: number;
+  entity_type: SellerEntityType;
+  business_name: string | null;
+  business_registration_number: string | null;
+  business_document_path: string | null;
   verification_status: "unsubmitted" | "pending" | "approved" | "rejected";
+  identity_type: SellerIdentityType | null;
+  identity_document_path: string | null;
+  identity_verified: boolean;
   rejection_reason: string | null;
-  payout_accounts: Array<{ id: number }>;
+  submitted_at: string | null;
+  verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+  payout_accounts: SellerPayoutAccount[];
+}
+
+export type SellerVerificationProfileResponse = Omit<
+  SellerProfileResponse,
+  "payout_accounts"
+>;
+
+export interface SellerVerificationDocumentLinks {
+  identity_document_url: string | null;
+  identity_document_is_pdf: boolean;
+  business_document_url: string | null;
+  business_document_is_pdf: boolean;
+}
+
+export interface SellerPayoutAccount {
+  id: number;
+  seller_profile_id: number;
+  payout_method: SellerPayoutMethod;
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  iban: string | null;
+  routing_number: string | null;
+  swift_bic: string | null;
+  currency: string;
+  country_code: string | null;
+  is_primary: boolean;
+  is_verified: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface SellerVerificationPayload {
@@ -121,6 +164,29 @@ export async function getMySellerProfile(): Promise<SellerProfileResponse> {
   return data;
 }
 
+export async function getMySellerVerificationProfile(): Promise<SellerVerificationProfileResponse> {
+  const { data } = await apiClient.get<SellerVerificationProfileResponse>(
+    "/seller_profile/verification",
+  );
+  return data;
+}
+
+export async function getMySellerVerificationDocumentLinks(): Promise<SellerVerificationDocumentLinks> {
+  const { data } = await apiClient.get<SellerVerificationDocumentLinks>(
+    "/seller_profile/verification/documents",
+  );
+  return data;
+}
+
+export async function getMySellerPayoutAccounts(): Promise<
+  SellerPayoutAccount[]
+> {
+  const { data } = await apiClient.get<SellerPayoutAccount[]>(
+    "/seller_profile/payout-accounts",
+  );
+  return data;
+}
+
 export async function getMySellerShop(): Promise<SellerShopResponse> {
   const { data } =
     await apiClient.get<SellerShopResponse>("/shops/me/storefront");
@@ -142,12 +208,15 @@ export async function uploadSellerShopImage(
 ): Promise<{ url: string; public_id: string }> {
   const allowedTypes = new Set([
     "image/jpeg",
+    "image/jpg",
     "image/png",
     "image/webp",
+    "image/heic",
+    "image/heif",
     "image/avif",
   ]);
   if (!allowedTypes.has(file.type)) {
-    throw new Error("Choose a JPG, PNG, WebP, or AVIF image.");
+    throw new Error("Choose a JPG, PNG, JPEG, WebP, HEIC, HEIF, or AVIF image.");
   }
   if (file.size > 8 * 1024 * 1024) {
     throw new Error("Shop images must be smaller than 8 MB.");
@@ -228,8 +297,13 @@ export async function submitSellerVerification(
 
 export async function saveSellerPayoutAccount(
   payload: SellerPayoutPayload,
-): Promise<void> {
-  await apiClient.post("/seller_profile/payout-accounts", payload);
+  verificationToken: string,
+): Promise<SellerPayoutAccount> {
+  const { data } = await apiClient.post<SellerPayoutAccount>(
+    "/seller_profile/payout-accounts",
+    { ...payload, verification_token: verificationToken },
+  );
+  return data;
 }
 
 export async function uploadSellerDocument(
@@ -238,11 +312,14 @@ export async function uploadSellerDocument(
   const allowedTypes = new Set([
     "application/pdf",
     "image/jpeg",
+    "image/jpg",
     "image/png",
     "image/webp",
+    "image/heic",
+    "image/heif",
   ]);
   if (!allowedTypes.has(file.type)) {
-    throw new Error("Choose a PDF, JPG, PNG, or WebP document.");
+    throw new Error("Choose a PDF, JPG, JPEG, PNG, WebP, HEIC, or HEIF document.");
   }
   if (file.size > 10 * 1024 * 1024) {
     throw new Error("Each document must be smaller than 10 MB.");

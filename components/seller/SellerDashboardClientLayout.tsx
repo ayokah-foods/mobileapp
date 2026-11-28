@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
 import {
   BanknoteArrowUp,
+  FileCheck2,
   ChevronDown,
   LayoutDashboard,
   ListChecks,
@@ -23,7 +24,9 @@ import {
   Truck,
   User,
   X,
+  KazakhTenge,
   type LucideIcon,
+  BadgePercent,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
@@ -92,11 +95,18 @@ const sellerNavigation: SellerNavItem[] = [
     href: "/seller/reviews",
     icon: MessageSquareText,
   },
+
   {
-    key: "payouts",
-    label: "Payouts",
-    href: "/seller/payouts",
-    icon: BanknoteArrowUp,
+    key: "transactions",
+    label: "Transactions",
+    href: "/seller/transactions",
+    icon: KazakhTenge,
+  },
+  {
+    key: "Promotions",
+    label: "Promotions",
+    href: "/seller/promotions",
+    icon: BadgePercent,
   },
   {
     key: "settings",
@@ -107,6 +117,16 @@ const sellerNavigation: SellerNavItem[] = [
       { label: "Shop Setup", href: "/seller/setup", icon: Store },
       { label: "Fulfilment settings", href: "/seller/fulfilment", icon: Truck },
       { label: "Profile Setup", href: "/seller/profile", icon: User },
+      {
+        label: "Payout Settings",
+        href: "/seller/payout",
+        icon: BanknoteArrowUp,
+      },
+      {
+        label: "Identity Verification",
+        href: "/seller/identity-verification",
+        icon: FileCheck2,
+      },
     ],
   },
 ];

@@ -428,9 +428,7 @@ export default function SellerDeliverySettingsPage() {
             </h2>
             <p className="mt-1 text-sm text-muted">
               Narrower city and state zones take priority over a country-wide
-              zone. Weight bands use minimum-inclusive, maximum-exclusive
-              kilogram ranges and are priced per product line in your shop
-              currency ({config.currency}).
+              zone.
             </p>
           </div>
         </div>

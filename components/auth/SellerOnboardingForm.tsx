@@ -20,6 +20,8 @@ import { Button } from "@/components/common/Button";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextArea } from "@/components/common/TextArea";
 import { TextInput } from "@/components/common/TextInput";
+import PayoutChangeOtpModal from "@/components/seller/PayoutChangeOtpModal";
+import { requestPayoutChangeOtp } from "@/services/auth";
 import { getAuthSession } from "@/services/authSession";
 import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import { fetchCountries, type Country } from "@/services/countries";
@@ -30,6 +32,7 @@ import {
   saveSellerShop,
   submitSellerVerification,
   uploadSellerDocument,
+  type SellerPayoutPayload,
   type SellerEntityType,
   type SellerIdentityType,
   type SellerProfileResponse,
@@ -54,7 +57,7 @@ const steps: Array<{
   {
     id: "identity",
     title: "Your identity",
-    description: "Verify your seller profile",
+    description: "Submit documents for manual review",
     icon: ShieldCheck,
   },
   {
@@ -122,6 +125,10 @@ export function SellerOnboardingForm() {
   const [countries, setCountries] = useState<Country[]>([]);
   const [identityCountryCode, setIdentityCountryCode] = useState("");
   const [payoutCountryCode, setPayoutCountryCode] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [pendingPayout, setPendingPayout] =
+    useState<SellerPayoutPayload | null>(null);
+  const [showPayoutOtpModal, setShowPayoutOtpModal] = useState(false);
   const [shopType, setShopType] = useState<SellerShopType>("product");
   const [categories, setCategories] = useState<RootCategory[]>([]);
   const [categoryId, setCategoryId] = useState("");
@@ -168,6 +175,7 @@ export function SellerOnboardingForm() {
         setProfile(loadedProfile);
         setCountries(activeCountries);
         setShop(loadedShop);
+        setAccountEmail(session?.user?.email ?? "");
         if (suggestedCountry) {
           setIdentityCountryCode(suggestedCountry.code);
           setPayoutCountryCode(suggestedCountry.code);
@@ -351,11 +359,7 @@ export function SellerOnboardingForm() {
       setStep(
         updatedProfile.payout_accounts.length ? "complete" : "payout",
       );
-      toast.success(
-        updatedProfile.verification_status === "approved"
-          ? "Your identity has been verified."
-          : "Your documents are submitted for review.",
-      );
+      toast.success("Your documents are submitted for manual review.");
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -380,28 +384,57 @@ export function SellerOnboardingForm() {
       toast.error("Choose a valid payout method.");
       return;
     }
+    if (!accountEmail) {
+      toast.error("Your account email is unavailable. Reload and try again.");
+      return;
+    }
+
+    const payoutPayload: SellerPayoutPayload = {
+      payout_method: payoutMethod,
+      bank_name: String(data.get("bank_name") ?? "").trim(),
+      account_name: String(data.get("account_name") ?? "").trim(),
+      account_number: String(data.get("account_number") ?? "").trim(),
+      iban: String(data.get("iban") ?? "").trim() || null,
+      routing_number: String(data.get("routing_number") ?? "").trim() || null,
+      swift_bic: String(data.get("swift_bic") ?? "").trim() || null,
+      currency: selectedCountry.currency_code,
+      country_code: selectedCountry.code,
+      is_primary: true,
+    };
 
     setSubmitting(true);
     try {
-      await saveSellerPayoutAccount({
-        payout_method: payoutMethod,
-        bank_name: String(data.get("bank_name") ?? "").trim(),
-        account_name: String(data.get("account_name") ?? "").trim(),
-        account_number: String(data.get("account_number") ?? "").trim(),
-        iban: String(data.get("iban") ?? "").trim() || null,
-        routing_number: String(data.get("routing_number") ?? "").trim() || null,
-        swift_bic: String(data.get("swift_bic") ?? "").trim() || null,
-        currency: selectedCountry.currency_code,
-        country_code: selectedCountry.code,
-        is_primary: true,
-      });
-      setStep("complete");
-      toast.success("Your payout details have been saved.");
+      await requestPayoutChangeOtp();
+      setPendingPayout(payoutPayload);
+      setShowPayoutOtpModal(true);
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePayoutOtpConfirm = async (verificationToken: string) => {
+    if (!pendingPayout) {
+      throw new Error("Your payout change has expired. Start again.");
+    }
+
+    setSubmitting(true);
+    try {
+      await saveSellerPayoutAccount(pendingPayout, verificationToken);
+      setPendingPayout(null);
+      setShowPayoutOtpModal(false);
+      setStep("complete");
+      toast.success("Your payout details have been saved.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const closePayoutOtpModal = () => {
+    if (submitting) return;
+    setShowPayoutOtpModal(false);
+    setPendingPayout(null);
   };
 
   if (loading) {
@@ -749,6 +782,7 @@ export function SellerOnboardingForm() {
               </h2>
               <p className="mt-1 text-sm leading-6 text-muted">
                 Add the account where you want to receive your seller earnings.
+                We’ll confirm it with a code sent to your account email.
               </p>
             </div>
             {profile?.verification_status === "pending" && (
@@ -880,6 +914,13 @@ export function SellerOnboardingForm() {
             <ArrowRight size={17} aria-hidden="true" />
           </Link>
         </section>
+      )}
+      {showPayoutOtpModal && (
+        <PayoutChangeOtpModal
+          email={accountEmail}
+          onClose={closePayoutOtpModal}
+          onConfirm={handlePayoutOtpConfirm}
+        />
       )}
     </div>
   );
