@@ -438,7 +438,7 @@ export default function SellerPayoutSettingsPage() {
             />
             <TextInput
               label="Account number or wallet ID"
-              type="password"
+              type="text"
               value={form.accountNumber}
               onChange={(event) =>
                 updateForm("accountNumber", event.target.value)
@@ -468,10 +468,9 @@ export default function SellerPayoutSettingsPage() {
             />
             <TextInput
               label="Payout currency"
-              value={currentCountry?.currency_code ?? ""}
+              value={"GBP"}
               readOnly
               aria-readonly="true"
-              helperText="Set by the selected account country."
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-3">

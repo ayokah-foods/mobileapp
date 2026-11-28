@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import { BadgePercent, Plus, Tag } from "lucide-react";
 import toast from "react-hot-toast";
@@ -21,6 +23,7 @@ import {
 } from "@/services/listings";
 
 const LISTING_PAGE_SIZE = 50;
+const MAX_ELIGIBLE_LISTINGS = 100;
 
 interface CampaignForm {
   campaignName: string;
@@ -109,7 +112,12 @@ function formatDiscount(campaign: PromotionCampaign, currency: string): string {
   }).format(campaign.discount_value);
 }
 
-export default function SellerPromotionsPage() {
+export default function SellerPromotionsPage({
+  view = "campaigns",
+}: {
+  view?: "campaigns" | "new";
+}) {
+  const router = useRouter();
   const [campaigns, setCampaigns] = useState<PromotionCampaign[]>([]);
   const [listings, setListings] = useState<SellerListing[]>([]);
   const [listingTotal, setListingTotal] = useState(0);
@@ -119,7 +127,7 @@ export default function SellerPromotionsPage() {
   >({});
   const [form, setForm] = useState<CampaignForm>(createEmptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(view === "new");
   const [loading, setLoading] = useState(true);
   const [loadingListings, setLoadingListings] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -139,8 +147,10 @@ export default function SellerPromotionsPage() {
 
   useEffect(() => {
     let active = true;
+    const campaignsRequest =
+      view === "campaigns" ? fetchSellerPromotions() : Promise.resolve([]);
     Promise.all([
-      fetchSellerPromotions(),
+      campaignsRequest,
       fetchSellerListings({ limit: LISTING_PAGE_SIZE, offset: 0, status: "ACTIVE" }),
     ])
       .then(([campaignData, listingPage]) => {
@@ -164,7 +174,7 @@ export default function SellerPromotionsPage() {
     return () => {
       active = false;
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, view]);
 
   const loadMoreListings = async () => {
     setLoadingListings(true);
@@ -189,13 +199,6 @@ export default function SellerPromotionsPage() {
     } finally {
       setLoadingListings(false);
     }
-  };
-
-  const startNewCampaign = () => {
-    setForm(createEmptyForm());
-    setEditingId(null);
-    setFormError(null);
-    setFormOpen(true);
   };
 
   const editCampaign = (campaign: PromotionCampaign) => {
@@ -228,6 +231,17 @@ export default function SellerPromotionsPage() {
   };
 
   const toggleListing = (listing: SellerListing, checked: boolean) => {
+    if (
+      checked &&
+      !form.listingIds.includes(listing.id) &&
+      form.listingIds.length >= MAX_ELIGIBLE_LISTINGS
+    ) {
+      setFormError(
+        `A campaign can target up to ${MAX_ELIGIBLE_LISTINGS} listings.`,
+      );
+      return;
+    }
+    setFormError(null);
     setForm((current) => ({
       ...current,
       listingIds: checked
@@ -238,6 +252,29 @@ export default function SellerPromotionsPage() {
       ...current,
       [listing.id]: listing.title,
     }));
+  };
+
+  const selectAllLoadedListings = () => {
+    const listingIds = listingOptions.map((listing) => listing.id);
+    const selectedIds = new Set(form.listingIds);
+    const availableSlots = MAX_ELIGIBLE_LISTINGS - selectedIds.size;
+    const unselectedIds = listingIds.filter((id) => !selectedIds.has(id));
+    const addedIds = unselectedIds.slice(0, availableSlots);
+
+    setForm((current) => ({
+      ...current,
+      listingIds: [...current.listingIds, ...addedIds],
+    }));
+    setFormError(
+      addedIds.length < unselectedIds.length
+        ? `A campaign can target up to ${MAX_ELIGIBLE_LISTINGS} listings. Select fewer listings to include the rest.`
+        : null,
+    );
+  };
+
+  const clearListingSelection = () => {
+    setForm((current) => ({ ...current, listingIds: [] }));
+    setFormError(null);
   };
 
   const submitCampaign = async (event: FormEvent<HTMLFormElement>) => {
@@ -257,16 +294,17 @@ export default function SellerPromotionsPage() {
       const saved = editingId
         ? await updateSellerPromotion(editingId, payload)
         : await createSellerPromotion(payload);
-      setCampaigns((current) =>
-        editingId
-          ? current.map((campaign) =>
-              campaign.id === saved.id ? saved : campaign,
-            )
-          : [saved, ...current],
-      );
+      if (view === "campaigns") {
+        setCampaigns((current) =>
+          current.map((campaign) =>
+            campaign.id === saved.id ? saved : campaign,
+          ),
+        );
+      }
       setFormOpen(false);
       setEditingId(null);
       toast.success(editingId ? "Campaign updated." : "Campaign created.");
+      if (view === "new") router.replace("/seller/promotions");
     } catch (error) {
       const message = errorMessage(error);
       setFormError(message);
@@ -310,21 +348,30 @@ export default function SellerPromotionsPage() {
         <div>
           <p className="text-sm font-semibold text-primary">Seller tools</p>
           <h1 className="mt-1 font-heading text-2xl font-bold text-foreground sm:text-3xl">
-            Promotions
+            {view === "new" ? "Add new campaign" : "Promotions"}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-            Create promo codes for selected listings. Discounts apply to eligible
-            item totals only; delivery fees are excluded.
+            {view === "new"
+              ? "Create a promo code for selected listings. Discounts apply to eligible item totals only; delivery fees are excluded."
+              : "Manage promo codes for selected listings. Discounts apply to eligible item totals only; delivery fees are excluded."}
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={startNewCampaign}
-          className="shrink-0"
-        >
-          <Plus size={18} aria-hidden="true" />
-          New campaign
-        </Button>
+        {view === "new" ? (
+          <Link
+            href="/seller/promotions"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-surface"
+          >
+            Back to campaigns
+          </Link>
+        ) : (
+          <Link
+            href="/seller/promotions/new"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+          >
+            <Plus size={18} aria-hidden="true" />
+            New campaign
+          </Link>
+        )}
       </header>
 
       {pageError && (
@@ -410,7 +457,7 @@ export default function SellerPromotionsPage() {
               placeholder="Internal reference for this campaign"
             />
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
               <SelectDropdown
                 label="Discount type"
                 value={form.discountType}
@@ -504,34 +551,65 @@ export default function SellerPromotionsPage() {
                 Eligible listings
               </legend>
               <p className="text-xs text-muted">
-                Select one or more active listings in your shop.
+                Choose all loaded listings or select them individually. The
+                displayed price is used for the discount; minimum eligible
+                subtotal applies to the combined selected items.
               </p>
               {listingOptions.length ? (
-                <div className="grid max-h-72 gap-2 overflow-y-auto rounded-xl border border-border p-3 sm:grid-cols-2">
-                  {listingOptions.map((listing) => (
-                    <label
-                      key={listing.id}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm text-foreground hover:bg-surface"
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={selectAllLoadedListings}
+                      disabled={
+                        listingOptions.every((listing) =>
+                          form.listingIds.includes(listing.id),
+                        ) || form.listingIds.length >= MAX_ELIGIBLE_LISTINGS
+                      }
                     >
-                      <input
-                        type="checkbox"
-                        checked={form.listingIds.includes(listing.id)}
-                        onChange={(event) =>
-                          toggleListing(listing, event.target.checked)
-                        }
-                        className="size-4 shrink-0 accent-primary"
-                      />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">
-                          {listing.title}
+                      Select all loaded ({listingOptions.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={clearListingSelection}
+                      disabled={form.listingIds.length === 0}
+                    >
+                      Clear selection
+                    </Button>
+                  </div>
+                  <div className="grid max-h-72 gap-2 overflow-y-auto rounded-xl border border-border p-3 sm:grid-cols-2">
+                    {listingOptions.map((listing) => (
+                      <label
+                        key={listing.id}
+                        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm text-foreground hover:bg-surface"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.listingIds.includes(listing.id)}
+                          onChange={(event) =>
+                            toggleListing(listing, event.target.checked)
+                          }
+                          className="size-4 shrink-0 accent-primary"
+                        />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">
+                            {listing.title}
+                          </span>
+                          <span className="text-xs text-muted">
+                            {listing.currency} {listing.sales_price ?? listing.regular_price}
+                          </span>
                         </span>
-                        <span className="text-xs text-muted">
-                          {listing.currency} {listing.sales_price ?? listing.regular_price}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted">
+                    Up to {MAX_ELIGIBLE_LISTINGS} listings may be selected per
+                    campaign. “Select all loaded” includes listings currently
+                    loaded above; use “Load more listings” to add another page.
+                  </p>
+                </>
               ) : (
                 <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
                   No active listings are available for this campaign.
@@ -600,6 +678,7 @@ export default function SellerPromotionsPage() {
                   setFormOpen(false);
                   setEditingId(null);
                   setFormError(null);
+                  if (view === "new") router.push("/seller/promotions");
                 }}
               >
                 Cancel
@@ -612,6 +691,7 @@ export default function SellerPromotionsPage() {
         </section>
       )}
 
+      {view === "campaigns" && (
       <section aria-labelledby="campaign-list-title" className="space-y-4">
         <div>
           <h2
@@ -727,6 +807,7 @@ export default function SellerPromotionsPage() {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

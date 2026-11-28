@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
 import {
+  BadgeCheck,
   BanknoteArrowUp,
   FileCheck2,
   ChevronDown,
@@ -95,7 +96,25 @@ const sellerNavigation: SellerNavItem[] = [
     href: "/seller/reviews",
     icon: MessageSquareText,
   },
-
+  {
+    key: "promotions",
+    label: "Promotions",
+    href: "/seller/promotions",
+    icon: BadgePercent,
+    children: [
+      { label: "Campaigns", href: "/seller/promotions", icon: BadgePercent },
+      {
+        label: "Redemptions",
+        href: "/seller/promotions/redeemed",
+        icon: BadgeCheck,
+      },
+      {
+        label: "Add new campaign",
+        href: "/seller/promotions/new",
+        icon: PlusCircle,
+      },
+    ],
+  },
   {
     key: "transactions",
     label: "Transactions",
@@ -110,12 +129,7 @@ const sellerNavigation: SellerNavItem[] = [
       { label: "Payout activity", href: "/seller/transactions/payouts", icon: BanknoteArrowUp },
     ],
   },
-  {
-    key: "Promotions",
-    label: "Promotions",
-    href: "/seller/promotions",
-    icon: BadgePercent,
-  },
+
   {
     key: "settings",
     label: "Shop & Profile",

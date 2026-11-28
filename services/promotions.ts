@@ -40,8 +40,39 @@ export interface PromotionCampaignPayload {
   listing_ids: number[];
 }
 
+export interface PromotionRedemption {
+  id: number;
+  promotion_id: number;
+  campaign_name: string;
+  customer_email: string;
+  user_id: number | null;
+  promo_code: string;
+  discount_amount: number;
+  currency: string;
+  order_id: number | null;
+  redeemed_at: string;
+}
+
+export interface PromotionRedemptionsPage {
+  items: PromotionRedemption[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export async function fetchSellerPromotions(): Promise<PromotionCampaign[]> {
   const { data } = await apiClient.get<PromotionCampaign[]>("/promotions");
+  return data;
+}
+
+export async function fetchSellerPromotionRedemptions(
+  limit = 50,
+  offset = 0,
+): Promise<PromotionRedemptionsPage> {
+  const { data } = await apiClient.get<PromotionRedemptionsPage>(
+    "/promotions/redemptions",
+    { params: { limit, offset } },
+  );
   return data;
 }
 
