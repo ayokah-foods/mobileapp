@@ -111,6 +111,7 @@ export interface CheckoutInitResponse {
 export interface PaymentIntentResponse {
   status: string;
   client_secret: string;
+  publishable_key: string;
   payment_intent_id: string;
   amount: number;
   currency: string;

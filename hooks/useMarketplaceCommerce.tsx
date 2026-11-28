@@ -265,6 +265,11 @@ export function MarketplaceCommerceProvider({
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const cartItemsRef = useRef<CartLine[]>([]);
+
+  useEffect(() => {
+    cartItemsRef.current = cartItems;
+  }, [cartItems]);
 
   const syncCart = useCallback((items: CartLine[]): Promise<void> => {
     const operation = syncQueueRef.current.then(async () => {
@@ -354,9 +359,10 @@ export function MarketplaceCommerceProvider({
       });
 
     const handleAuthUpdate = () => {
-      void refreshWishlist().catch((error: unknown) =>
-        toast.error(getErrorMessage(error)),
-      );
+      void Promise.all([
+        refreshWishlist(),
+        syncCart(cartItemsRef.current),
+      ]).catch((error: unknown) => toast.error(getErrorMessage(error)));
     };
     const handleAuthClear = () => {
       setCurrentUser(null);
@@ -372,7 +378,7 @@ export function MarketplaceCommerceProvider({
       window.removeEventListener(AUTH_SESSION_UPDATED_EVENT, handleAuthUpdate);
       window.removeEventListener(AUTH_SESSION_CLEARED_EVENT, handleAuthClear);
     };
-  }, [refreshWishlist]);
+  }, [refreshWishlist, syncCart]);
 
   const updateCart = useCallback(
     (nextItems: CartLine[]) => {

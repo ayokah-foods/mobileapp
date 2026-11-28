@@ -308,6 +308,7 @@ export default function CartPage() {
                             size={19}
                             strokeWidth={2.25}
                             aria-hidden="true"
+                            className="size-4.5 shrink-0"
                           />
                         </Button>
                       </div>

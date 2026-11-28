@@ -5,7 +5,10 @@ import type { FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Capacitor } from "@capacitor/core";
 import { loadStripe } from "@stripe/stripe-js";
+import type { Appearance } from "@stripe/stripe-js";
+import { getDeviceCountryCode } from "@/lib/api";
 import {
   Elements,
   PaymentElement,
@@ -39,9 +42,12 @@ import {
 import { fetchPublicShopBySlug, type PublicShop } from "@/services/shops";
 import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import { Radio } from "@/components/common/Radio";
+import { Button } from "@/components/common/Button";
 import {
   fetchEligiblePromotions,
+  previewPromotion,
   type EligiblePromotion,
+  type PromotionPreview,
 } from "@/services/promotions";
 
 interface CheckoutClientProps {
@@ -68,16 +74,12 @@ interface ShippingForm {
 
 interface PaymentDetails {
   clientSecret: string;
+  publishableKey: string;
   checkout: CheckoutInitResponse;
   amount: number;
   currency: string;
 }
 
-const STRIPE_PUBLISHABLE_KEY =
-  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
-const stripePromise = STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
-  : null;
 
 function formatCurrency(amount: number, currency: string): string {
   try {
@@ -98,6 +100,56 @@ function getApiErrorMessage(error: unknown): string {
   }
   if (error instanceof Error) return error.message;
   return "Checkout could not be started. Please try again.";
+}
+
+function getStripeAppearance(): Appearance {
+  const styles = getComputedStyle(document.documentElement);
+  const variable = (name: string) => styles.getPropertyValue(name).trim();
+  return {
+    theme: window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "night"
+      : "stripe",
+    variables: {
+      colorPrimary: variable("--primary"),
+      colorBackground: variable("--background"),
+      colorText: variable("--foreground"),
+      colorTextSecondary: variable("--muted"),
+      colorDanger: variable("--tertiary"),
+      colorIcon: variable("--primary"),
+      fontFamily: styles.getPropertyValue("--font-elms-sans").trim()
+        ? `${variable("--font-elms-sans")}, sans-serif`
+        : "inherit",
+      spacingUnit: "4px",
+      borderRadius: "12px",
+    },
+    rules: {
+      ".Input": {
+        borderColor: variable("--border"),
+        backgroundColor: variable("--background"),
+        boxShadow: "none",
+      },
+      ".Input:focus": {
+        borderColor: variable("--primary"),
+        boxShadow: `0 0 0 2px color-mix(in srgb, ${variable("--primary")} 20%, transparent)`,
+      },
+      ".Label": {
+        color: variable("--foreground"),
+        fontWeight: "600",
+      },
+      ".Tab": {
+        borderColor: variable("--border"),
+        backgroundColor: variable("--surface"),
+      },
+      ".Tab--selected": {
+        borderColor: variable("--primary"),
+        color: variable("--primary"),
+      },
+      ".Block": {
+        borderColor: variable("--border"),
+        backgroundColor: variable("--background"),
+      },
+    },
+  };
 }
 
 function parseAttributes(value: string | undefined): Record<string, string> | null {
@@ -130,18 +182,18 @@ function StripePaymentForm({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentReady, setPaymentReady] = useState(false);
   const [loadTimedOut, setLoadTimedOut] = useState(false);
+  const [elementRetry, setElementRetry] = useState(0);
 
   useEffect(() => {
+    if (paymentReady) return;
     const timeout = window.setTimeout(() => {
-      if (!paymentReady) {
-        setLoadTimedOut(true);
-        setErrorMessage(
-          "Stripe is taking too long to load. Check your connection or change the shipping details and try again.",
-        );
-      }
-    }, 15000);
+      setLoadTimedOut(true);
+      setErrorMessage(
+        "Secure payment fields did not load. Check your connection and retry.",
+      );
+    }, 20000);
     return () => window.clearTimeout(timeout);
-  }, [paymentReady]);
+  }, [elementRetry, paymentReady]);
 
   const submitPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -150,10 +202,13 @@ function StripePaymentForm({
     setErrorMessage(null);
 
     try {
+      const returnUrl = Capacitor.isNativePlatform()
+        ? `https://ayokah.co.uk/checkout/success?checkout_session=${payment.checkout.checkout_session_id}`
+        : `${window.location.origin}/checkout/success?checkout_session=${payment.checkout.checkout_session_id}`;
       const result = await stripe.confirmPayment({
         elements,
         confirmParams: {
-          return_url: `${window.location.origin}/checkout/success?checkout_session=${payment.checkout.checkout_session_id}`,
+          return_url: returnUrl,
         },
         redirect: "if_required",
       });
@@ -183,13 +238,31 @@ function StripePaymentForm({
         {!paymentReady && !loadTimedOut && (
           <div
             role="status"
-            className="absolute inset-0 z-10 flex min-h-20 items-center justify-center rounded-xl border border-border bg-surface text-sm text-muted"
+            aria-label="Loading secure payment fields"
+            className="absolute inset-0 z-10 rounded-xl border border-border bg-background p-4"
           >
-            Loading secure payment fields…
+            <div className="animate-pulse space-y-4">
+              <div className="space-y-2">
+                <div className="h-3 w-28 rounded bg-surface" />
+                <div className="h-11 w-full rounded-xl border border-border bg-surface" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <div className="h-3 w-20 rounded bg-surface" />
+                  <div className="h-11 rounded-xl border border-border bg-surface" />
+                </div>
+                <div className="space-y-2">
+                  <div className="h-3 w-16 rounded bg-surface" />
+                  <div className="h-11 rounded-xl border border-border bg-surface" />
+                </div>
+              </div>
+              <div className="h-10 w-full rounded-xl bg-surface" />
+            </div>
           </div>
         )}
         <div className={`min-h-20 w-full ${paymentReady ? "" : "opacity-0"}`}>
           <PaymentElement
+            key={elementRetry}
             onReady={() => {
               setPaymentReady(true);
               setLoadTimedOut(false);
@@ -207,9 +280,23 @@ function StripePaymentForm({
         </div>
       </div>
       {errorMessage && (
-        <p role="alert" className="text-sm font-medium text-tertiary">
-          {errorMessage}
-        </p>
+        <div role="alert" className="space-y-3">
+          <p className="text-sm font-medium text-tertiary">{errorMessage}</p>
+          {loadTimedOut && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPaymentReady(false);
+                setLoadTimedOut(false);
+                setErrorMessage(null);
+                setElementRetry((attempt) => attempt + 1);
+              }}
+            >
+              Retry payment fields
+            </Button>
+          )}
+        </div>
       )}
       <button
         type="submit"
@@ -261,6 +348,7 @@ function FormField({
 export function CheckoutClient({
   buyNowSlug,
   shopSlug,
+  currency: requestedCurrency,
   quantity: requestedQuantity,
   attributes: rawAttributes,
 }: CheckoutClientProps) {
@@ -300,9 +388,16 @@ export function CheckoutClient({
     useState<CheckoutInitResponse | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [promoCode, setPromoCode] = useState("");
+  const stripePromise = useMemo(
+    () =>
+      payment?.publishableKey ? loadStripe(payment.publishableKey) : null,
+    [payment],
+  );
   const [eligiblePromotions, setEligiblePromotions] = useState<
     EligiblePromotion[]
   >([]);
+  const [promotionPreview, setPromotionPreview] =
+    useState<PromotionPreview | null>(null);
   const selectedAttributes = useMemo(
     () => parseAttributes(rawAttributes),
     [rawAttributes],
@@ -312,7 +407,10 @@ export function CheckoutClient({
   useEffect(() => {
     if (!buyNowSlug) return;
     let active = true;
-    fetchPublicListingDetail(buyNowSlug)
+    fetchPublicListingDetail(buyNowSlug, {
+      countryCode: getDeviceCountryCode(),
+      currency: requestedCurrency,
+    })
       .then((listing) => {
         if (active) setDirectListing(listing);
       })
@@ -325,7 +423,7 @@ export function CheckoutClient({
     return () => {
       active = false;
     };
-  }, [buyNowSlug]);
+  }, [buyNowSlug, requestedCurrency]);
 
   const selectedCartItems = useMemo(() => {
     if (!shopSlug) return cartItems;
@@ -393,7 +491,6 @@ export function CheckoutClient({
       .then((promotions) => {
         if (!active) return;
         setEligiblePromotions(promotions);
-        setPromoCode((current) => current || promotions[0]?.promo_code || "");
       })
       .catch((error: unknown) => {
         if (active) {
@@ -480,6 +577,7 @@ export function CheckoutClient({
   );
 
   const checkoutCurrency =
+    requestedCurrency ??
     directListing?.display_currency ??
     selectedCartItems[0]?.listing?.display_currency ??
     "GBP";
@@ -488,6 +586,9 @@ export function CheckoutClient({
       ? directListing.conversion_rate ?? 1
       : (selectedCartItems[0]?.listing?.conversion_rate ?? 1);
   const displayedCheckout = payment?.checkout ?? checkoutQuote;
+  const appliedDiscount = promotionPreview
+    ? (displayedCheckout?.discount_amount ?? promotionPreview.discount_amount)
+    : (displayedCheckout?.discount_amount ?? 0);
   const normalizeLocation = (value: string | null | undefined) =>
     (value ?? "").trim().toLocaleLowerCase();
   const deliveryLocationMatchesSeller =
@@ -546,6 +647,7 @@ export function CheckoutClient({
   const updateForm = (name: keyof ShippingForm, value: string) => {
     setForm((current) => ({ ...current, [name]: value }));
     setCheckoutQuote(null);
+    setPromotionPreview(null);
   };
 
   const updateDeliveryAddress = (address: GooglePlaceAddress | null) => {
@@ -631,24 +733,24 @@ export function CheckoutClient({
   const applyPromotion = async (promotion: EligiblePromotion) => {
     setPromoCode(promotion.promo_code);
     setCheckoutQuote(null);
+    setPromotionPreview(null);
     setCheckoutError(null);
-    if (
-      !fulfillmentMethod ||
-      !form.email.trim() ||
-      !form.firstName.trim() ||
-      !form.phone.trim() ||
-      !form.placeId
-    ) {
-      return;
-    }
     setIsQuoting(true);
     try {
-      setCheckoutQuote(
-        await initializeCheckout(
-          checkoutPayload(fulfillmentMethod, promotion.promo_code),
-        ),
+      const preview = await previewPromotion(
+        promotion.promo_code,
+        checkoutLines,
       );
+      setPromotionPreview(preview);
+      if (fulfillmentMethod && form.placeId) {
+        setCheckoutQuote(
+          await initializeCheckout(
+            checkoutPayload(fulfillmentMethod, promotion.promo_code),
+          ),
+        );
+      }
     } catch (error) {
+      setPromoCode("");
       setCheckoutError(getApiErrorMessage(error));
     } finally {
       setIsQuoting(false);
@@ -658,12 +760,6 @@ export function CheckoutClient({
   const startCheckout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCheckoutError(null);
-    if (!STRIPE_PUBLISHABLE_KEY) {
-      setCheckoutError(
-        "Online payment is not configured. Please contact customer support.",
-      );
-      return;
-    }
     if (selectedAttributes === null) {
       setCheckoutError("The selected variation is invalid. Return to the item.");
       return;
@@ -717,6 +813,7 @@ export function CheckoutClient({
       );
       setPayment({
         clientSecret: intent.client_secret,
+        publishableKey: intent.publishable_key,
         checkout: initialized,
         amount: intent.amount,
         currency: "GBP",
@@ -820,7 +917,10 @@ export function CheckoutClient({
               </div>
               <Elements
                 stripe={stripePromise}
-                options={{ clientSecret: payment.clientSecret }}
+                options={{
+                  clientSecret: payment.clientSecret,
+                  appearance: getStripeAppearance(),
+                }}
               >
                 <StripePaymentForm payment={payment} />
               </Elements>
@@ -973,17 +1073,11 @@ export function CheckoutClient({
                 )}
                 <button
                   type="submit"
-                  disabled={isStarting || isQuoting || !stripePromise}
+                  disabled={isStarting || isQuoting}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isStarting ? "Preparing secure payment…" : "Continue to payment"}
                 </button>
-                {!STRIPE_PUBLISHABLE_KEY && (
-                  <p className="text-xs text-muted">
-                    Payment setup is not complete. Configure the Stripe
-                    publishable key to enable checkout.
-                  </p>
-                )}
               </form>
             </>
           )}
@@ -1061,7 +1155,8 @@ export function CheckoutClient({
                           ) / 100
                         : 0;
                     const applied =
-                      displayedCheckout?.promo_code === promotion.promo_code;
+                      displayedCheckout?.promo_code === promotion.promo_code ||
+                      promotionPreview?.promo_code === promotion.promo_code;
                     return (
                       <div
                         key={promotion.id}
@@ -1137,18 +1232,22 @@ export function CheckoutClient({
                 )}
               </dd>
             </div>
-            {displayedCheckout && displayedCheckout.discount_amount > 0 && (
+            {appliedDiscount > 0 && (
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">
                   Promo discount
-                  {displayedCheckout.promo_code
-                    ? ` · ${displayedCheckout.promo_code}`
+                  {(displayedCheckout?.promo_code ??
+                    promotionPreview?.promo_code)
+                    ? ` · ${
+                        displayedCheckout?.promo_code ??
+                        promotionPreview?.promo_code
+                      }`
                     : ""}
                 </dt>
                 <dd className="font-semibold text-primary">
                   -
                   {formatCurrency(
-                    displayedCheckout.discount_amount * checkoutDisplayRate,
+                    appliedDiscount * checkoutDisplayRate,
                     checkoutCurrency,
                   )}
                 </dd>
@@ -1172,7 +1271,7 @@ export function CheckoutClient({
                 <dt className="font-bold text-foreground">Total</dt>
                 <dd className="font-heading text-lg font-bold text-primary">
                   {formatCurrency(
-                    displayedCheckout.total_amount * checkoutDisplayRate,
+                    (displayedCheckout.total_amount) * checkoutDisplayRate,
                     checkoutCurrency,
                   )}
                 </dd>

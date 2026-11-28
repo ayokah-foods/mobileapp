@@ -39,6 +39,14 @@ export interface CategoryListing {
   video_url?: string | null;
   video_public_id?: string | null;
   variant_prices?: ListingVariantPrice[] | null;
+  shop?: {
+    name: string;
+    slug: string;
+    state: string | null;
+    country: string | null;
+    average_rating: number;
+    review_count: number;
+  } | null;
 }
 
 export interface PublicListingDetail extends CategoryListing {
@@ -50,14 +58,6 @@ export interface PublicListingDetail extends CategoryListing {
     name: string;
     slug: string;
     type: "product" | "service";
-  } | null;
-  shop: {
-    name: string;
-    slug: string;
-    state: string | null;
-    country: string | null;
-    average_rating: number;
-    review_count: number;
   } | null;
   category: {
     id: number;
@@ -85,6 +85,7 @@ export interface ListingCollectionResponse {
 export interface CategoryListingsRequestContext {
   forwardedFor?: string | null;
   countryCode?: string | null;
+  currency?: string | null;
 }
 
 interface CategoryListingsParams {
@@ -465,6 +466,9 @@ function getRequestHeaders(
   }
   if (requestContext?.countryCode) {
     headers["x-country-code"] = requestContext.countryCode;
+  }
+  if (requestContext?.currency) {
+    headers["x-currency-code"] = requestContext.currency;
   }
   return headers;
 }

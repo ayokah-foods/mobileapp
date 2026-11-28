@@ -37,6 +37,13 @@ export interface EligiblePromotion {
   listing_ids: number[];
 }
 
+export interface PromotionPreview {
+  promo_code: string;
+  discount_amount: number;
+  eligible_subtotal: number;
+  currency: "GBP";
+}
+
 export interface PromotionCampaignPayload {
   campaign_name: string;
   campaign_type: "promo_code";
@@ -83,6 +90,21 @@ export async function fetchEligiblePromotions(
   const { data } = await apiClient.post<EligiblePromotion[]>(
     "/promotions/eligible",
     { listing_ids: listingIds },
+  );
+  return data;
+}
+
+export async function previewPromotion(
+  promoCode: string,
+  items: {
+    listing_id: number;
+    quantity: number;
+    selected_attributes: Record<string, string>;
+  }[],
+): Promise<PromotionPreview> {
+  const { data } = await apiClient.post<PromotionPreview>(
+    "/promotions/preview",
+    { promo_code: promoCode, items },
   );
   return data;
 }

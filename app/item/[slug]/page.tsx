@@ -121,6 +121,12 @@ export default async function ListingDetailPage({
   }
 
   const discountPercent = getDiscountPercent(listing);
+  const stockStatusClass =
+    listing.stock_quantity <= 5
+      ? "stock-status-low"
+      : listing.stock_quantity <= 50
+        ? "stock-status-medium"
+        : "stock-status-high";
   const currentPrice =
     listing.display_sales_price ?? listing.display_regular_price;
   const requestHeaders = await headers();
@@ -218,8 +224,24 @@ export default async function ListingDetailPage({
           <section className="min-w-0">
             <div className="rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary">
-                  {listing.type}
+                <span
+                  className={
+                    listing.type === "service"
+                      ? "stock-status-service"
+                      : stockStatusClass
+                  }
+                >
+                  <PackageCheck
+                    size={14}
+                    aria-hidden="true"
+                  />
+                  <span className="whitespace-nowrap">
+                    {listing.type === "service"
+                      ? "Available now"
+                      : listing.stock_quantity > 0
+                        ? `${listing.stock_quantity} in stock`
+                        : "Out of stock"}
+                  </span>
                 </span>
                 {discountPercent !== null && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-tertiary/10 px-3 py-1 text-xs font-bold text-tertiary">
@@ -254,12 +276,12 @@ export default async function ListingDetailPage({
                     href={`/shop/${listing.shop.slug}`}
                     className="font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    View similar items from this seller
+                    More from this seller
                   </Link>
                 </div>
               )}
 
-              <div className="mt-6 border-y border-border py-5">
+              <div className="mt-2 py-5">
                 <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
                   <p className="font-heading text-3xl font-bold text-primary sm:text-4xl">
                     {formatCurrency(currentPrice, listing.display_currency)}
@@ -283,24 +305,6 @@ export default async function ListingDetailPage({
                   </p>
                 )}
               </div>
-
-              <div className="mt-5 flex items-center gap-2 text-sm">
-                <PackageCheck
-                  size={18}
-                  className={
-                    listing.type === "service" || listing.stock_quantity > 0
-                      ? "text-primary"
-                      : "text-muted"
-                  }
-                  aria-hidden="true"
-                />
-                {listing.type === "service"
-                  ? "Available from this seller"
-                  : listing.stock_quantity > 0
-                    ? `${listing.stock_quantity} in stock`
-                    : "Currently out of stock"}
-              </div>
-
               <ListingPurchaseActions listing={listing} />
             </div>
 

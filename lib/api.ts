@@ -35,7 +35,7 @@ export const apiClient = axios.create({
 
 let refreshInFlight: Promise<AuthSession> | null = null;
 
-function getDeviceCountryCode(): string | undefined {
+export function getDeviceCountryCode(): string | undefined {
   if (typeof navigator === "undefined") return undefined;
   for (const language of navigator.languages ?? [navigator.language]) {
     try {

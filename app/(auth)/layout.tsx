@@ -16,7 +16,7 @@ export default function AuthLayout({
           <div className="mb-8 flex items-center justify-between gap-4">
             <Logo size="sm" />
             <Link
-              href="/products"
+              href="/items"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
             >
               Explore marketplace

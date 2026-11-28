@@ -13,7 +13,7 @@ export default function CustomerAccountPage() {
         Your Àyòkáh customer space.
       </p>
       <Link
-        href="/products"
+        href="/items"
         className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         Explore the marketplace

@@ -69,9 +69,14 @@ export function QuantityStepper({
         aria-label={`Decrease ${itemLabel} quantity`}
         disabled={decreaseDisabled}
         onClick={() => updateValue(safeValue - 1)}
-        className="h-11 min-h-11 w-11 rounded-none bg-primary/5 px-0 text-primary hover:bg-primary/10 hover:text-primary"
+        className="h-11 min-h-11 w-11 shrink-0 rounded-none bg-primary/5 px-0! text-primary hover:bg-primary/10 hover:text-primary"
       >
-        <Minus size={18} strokeWidth={2.5} aria-hidden="true" />
+        <Minus
+          size={18}
+          strokeWidth={2.5}
+          className="size-4.5 shrink-0"
+          aria-hidden="true"
+        />
       </Button>
       <output
         aria-live="polite"
@@ -85,9 +90,14 @@ export function QuantityStepper({
         aria-label={`Increase ${itemLabel} quantity`}
         disabled={increaseDisabled}
         onClick={() => updateValue(safeValue + 1)}
-        className="h-11 min-h-11 w-11 rounded-none bg-primary/5 px-0 text-primary hover:bg-primary/10 hover:text-primary"
+        className="h-11 min-h-11 w-11 shrink-0 rounded-none bg-primary/5 px-0! text-primary hover:bg-primary/10 hover:text-primary"
       >
-        <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
+        <Plus
+          size={18}
+          strokeWidth={2.5}
+          className="size-4.5 shrink-0"
+          aria-hidden="true"
+        />
       </Button>
     </div>
   );

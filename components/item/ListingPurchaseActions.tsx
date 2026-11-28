@@ -3,13 +3,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Heart, ShoppingCart, SlidersHorizontal, Zap } from "lucide-react";
+import {
+  Check,
+  Heart,
+  ShoppingCart,
+  SlidersHorizontal,
+  Zap,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
-import type {
-  PublicListingDetail,
-} from "@/services/listings";
+import type { PublicListingDetail } from "@/services/listings";
 import type { SelectedAttributes } from "@/services/commerce";
 import { QuantityStepper } from "@/components/common/QuantityStepper";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
@@ -35,7 +39,8 @@ function getVariantOptions(
     for (const [key, value] of Object.entries(listing.attributes)) {
       if (!Array.isArray(value)) continue;
       const options = value.filter(
-        (option): option is string | number => typeof option === "string" || typeof option === "number",
+        (option): option is string | number =>
+          typeof option === "string" || typeof option === "number",
       );
       if (options.length) {
         optionsByKey.set(key, new Set(options.map(String)));
@@ -56,16 +61,21 @@ function attributesMatch(
   left: SelectedAttributes,
   right: SelectedAttributes,
 ): boolean {
-  const leftEntries = Object.entries(left).sort(([a], [b]) => a.localeCompare(b));
-  const rightEntries = Object.entries(right).sort(([a], [b]) => a.localeCompare(b));
+  const leftEntries = Object.entries(left).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  const rightEntries = Object.entries(right).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
   return JSON.stringify(leftEntries) === JSON.stringify(rightEntries);
 }
 
 function formatCurrency(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en", {
       style: "currency",
       currency,
+      currencyDisplay: "narrowSymbol",
     }).format(amount);
   } catch (error) {
     if (error instanceof RangeError) return `${currency} ${amount.toFixed(2)}`;
@@ -77,13 +87,8 @@ export function ListingPurchaseActions({
   listing,
 }: ListingPurchaseActionsProps) {
   const router = useRouter();
-  const {
-    addToCart,
-    cartReady,
-    isAuthenticated,
-    toggleWishlist,
-    wishlistIds,
-  } = useMarketplaceCommerce();
+  const { addToCart, cartReady, isAuthenticated, toggleWishlist, wishlistIds } =
+    useMarketplaceCommerce();
   const variants = useMemo(() => getVariantOptions(listing), [listing]);
   const [quantity, setQuantity] = useState(1);
   const [selectedAttributes, setSelectedAttributes] =
@@ -100,7 +105,7 @@ export function ListingPurchaseActions({
   const isWishlisted = wishlistIds.has(listing.id);
   const displayedVariantPrice = selectedVariant
     ? selectedVariant.price *
-      (listing.conversion_applied ? listing.conversion_rate ?? 1 : 1)
+      (listing.conversion_applied ? (listing.conversion_rate ?? 1) : 1)
     : null;
   const displayedUnitPrice =
     displayedVariantPrice ??
@@ -158,6 +163,7 @@ export function ListingPurchaseActions({
     const params = new URLSearchParams({
       slug: listing.slug,
       quantity: String(quantity),
+      currency: listing.display_currency,
     });
     if (Object.keys(selectedAttributes).length) {
       params.set("attributes", JSON.stringify(selectedAttributes));
@@ -269,7 +275,9 @@ export function ListingPurchaseActions({
             </span>
             <div className="min-w-0">
               <p className="text-xs text-muted">
-                {selectedVariant ? "Variation selected" : "Complete your selection"}
+                {selectedVariant
+                  ? "Variation selected"
+                  : "Complete your selection"}
               </p>
               <p className="mt-0.5 font-heading text-lg font-bold text-foreground">
                 {formatCurrency(displayedUnitPrice, listing.display_currency)}
@@ -315,13 +323,21 @@ export function ListingPurchaseActions({
           <span className="hidden sm:inline">
             {isWishlisted ? "Wishlisted" : "Wishlist"}
           </span>
-          <span className="sm:hidden">
-            {isWishlisted ? "Saved" : "Save"}
-          </span>
+          <span className="sm:hidden">{isWishlisted ? "Saved" : "Save"}</span>
         </Button>
       </div>
 
       <div className="grid gap-3 rounded-2xl bg-surface/70 p-3 sm:grid-cols-2 sm:p-0 sm:bg-transparent">
+        <Button
+          type="button"
+          fullWidth
+          disabled={!cartReady || !canPurchase}
+          onClick={handleBuyNow}
+          className="min-h-13 font-bold"
+        >
+          <Zap size={18} aria-hidden="true" />
+          Buy now
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -332,16 +348,6 @@ export function ListingPurchaseActions({
         >
           <ShoppingCart size={18} aria-hidden="true" />
           Add to cart
-        </Button>
-        <Button
-          type="button"
-          fullWidth
-          disabled={!cartReady || !canPurchase}
-          onClick={handleBuyNow}
-          className="min-h-13 font-bold"
-        >
-          <Zap size={18} aria-hidden="true" />
-          Buy now
         </Button>
       </div>
       {requiresVariation && !selectedVariant && (

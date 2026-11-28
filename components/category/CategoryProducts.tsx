@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, PackageSearch, Play } from "lucide-react";
+import { ArrowDown, PackageSearch, Play, Star } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { SearchInput } from "@/components/common/SearchInput";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
@@ -249,13 +249,23 @@ export function CategoryProducts({
               listing.images[0]?.url;
             const price =
               listing.display_sales_price ?? listing.display_regular_price;
+            const discountPercent =
+              listing.display_sales_price !== null &&
+              listing.display_regular_price > 0
+                ? Math.round(
+                    ((listing.display_regular_price -
+                      listing.display_sales_price) /
+                      listing.display_regular_price) *
+                      100,
+                  )
+                : 0;
 
             return (
               <article
                 key={listing.id}
                 className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
               >
-                <div className="relative aspect-square overflow-hidden bg-surface">
+                <div className="relative aspect-4/5 overflow-hidden bg-surface">
                   <Link
                     href={`/item/${encodeURIComponent(listing.slug)}`}
                     aria-label={`View ${listing.title}`}
@@ -280,6 +290,17 @@ export function CategoryProducts({
                         Service
                       </span>
                     )}
+                    <div className="absolute right-2 top-2 flex flex-col items-end gap-1.5">
+                     
+                      {discountPercent > 0 && (
+                        <span className="rounded-full bg-tertiary px-2 py-1 text-[11px] font-bold text-tertiary-foreground shadow-sm sm:px-2.5 sm:py-1.5 sm:text-xs">
+                          {discountPercent}% off
+                        </span>
+                      )}
+                    </div>
+                    <span className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 translate-y-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground opacity-0 shadow-lg transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 group-active:translate-y-0 group-active:opacity-100">
+                      View now
+                    </span>
                   </Link>
                   {listing.video_url && (
                     <a
@@ -294,15 +315,15 @@ export function CategoryProducts({
                     </a>
                   )}
                 </div>
-                <div className="p-3 sm:p-4">
+                <div className="px-3 py-2.5 sm:px-4 sm:py-3">
                   <Link
                     href={`/item/${encodeURIComponent(listing.slug)}`}
                     className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    <h3 className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground">
+                    <h3 className="line-clamp-1 min-h-5 text-sm font-semibold text-foreground sm:line-clamp-2 sm:min-h-10">
                       {listing.title}
                     </h3>
-                    <p className="mt-2 font-bold text-primary">
+                    <p className="mt-1.5 font-bold text-primary">
                       {formatCurrency(price, listing.display_currency)}
                     </p>
                     {listing.display_sales_price !== null && (
@@ -347,7 +368,7 @@ export function CategoryProducts({
           )}
           {categorySlug && (
             <Link
-              href="/products"
+              href="/items"
               className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-background px-5 font-medium text-foreground transition-colors hover:border-primary/30 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               View all products

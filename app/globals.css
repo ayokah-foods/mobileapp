@@ -14,6 +14,12 @@
   --secondary-foreground: #ffffff;
   --tertiary: #b92519;
   --tertiary-foreground: #ffffff;
+  --stock-low: #b92519;
+  --stock-low-surface: #fff1f0;
+  --stock-medium: #2563eb;
+  --stock-medium-surface: #eff6ff;
+  --stock-high: #15803d;
+  --stock-high-surface: #f0fdf4;
 }
 
 @theme inline {
@@ -41,6 +47,61 @@
     --surface: #141416;
     --muted: #a1a1aa;
     --border: #27272a;
+    --stock-low: #f87171;
+    --stock-low-surface: #2b1212;
+    --stock-medium: #60a5fa;
+    --stock-medium-surface: #102039;
+    --stock-high: #4ade80;
+    --stock-high-surface: #102a18;
+  }
+}
+
+@layer components {
+  .stock-status-low,
+  .stock-status-medium,
+  .stock-status-high,
+  .stock-status-service {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 9999px;
+    min-height: 1.75rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .stock-status-low {
+    background: var(--stock-low-surface);
+    color: var(--stock-low);
+  }
+
+  .stock-status-medium {
+    background: var(--stock-medium-surface);
+    color: var(--stock-medium);
+  }
+
+  .stock-status-high {
+    background: var(--stock-high-surface);
+    color: var(--stock-high);
+  }
+
+  .stock-status-service {
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    color: var(--primary);
+  }
+
+  @media (min-width: 640px) {
+    .stock-status-low,
+    .stock-status-medium,
+    .stock-status-high,
+    .stock-status-service {
+      min-height: 2rem;
+      padding-inline: 0.75rem;
+      font-size: 0.75rem;
+    }
   }
 }
 
