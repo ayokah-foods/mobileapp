@@ -87,8 +87,7 @@ export function ListingPurchaseActions({
   listing,
 }: ListingPurchaseActionsProps) {
   const router = useRouter();
-  const { addToCart, cartReady, isAuthenticated, toggleWishlist, wishlistIds } =
-    useMarketplaceCommerce();
+  const { addToCart, cartReady } = useMarketplaceCommerce();
   const variants = useMemo(() => getVariantOptions(listing), [listing]);
   const [quantity, setQuantity] = useState(1);
   const [selectedAttributes, setSelectedAttributes] =
@@ -102,7 +101,6 @@ export function ListingPurchaseActions({
   const canPurchase =
     (listing.type === "service" || listing.stock_quantity > 0) &&
     (!requiresVariation || Boolean(selectedVariant));
-  const isWishlisted = wishlistIds.has(listing.id);
   const displayedVariantPrice = selectedVariant
     ? selectedVariant.price *
       (listing.conversion_applied ? (listing.conversion_rate ?? 1) : 1)
@@ -169,24 +167,6 @@ export function ListingPurchaseActions({
       params.set("attributes", JSON.stringify(selectedAttributes));
     }
     router.push(`/checkout?${params.toString()}`);
-  };
-
-  const handleWishlist = async () => {
-    if (!isAuthenticated) {
-      toast.error("Sign in to save items to your wishlist.");
-      router.push("/login");
-      return;
-    }
-    try {
-      await toggleWishlist(listing.id);
-      toast.success(
-        isWishlisted ? "Removed from wishlist." : "Added to wishlist.",
-      );
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Wishlist update failed.",
-      );
-    }
   };
 
   const updateQuantity = (nextQuantity: number) => {
@@ -304,27 +284,7 @@ export function ListingPurchaseActions({
           />
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={isWishlisted}
-          onClick={() => void handleWishlist()}
-          className={
-            isWishlisted
-              ? "min-h-11 border-primary bg-primary/5 px-3 text-primary sm:px-4"
-              : "min-h-11 px-3 text-muted hover:border-primary hover:text-primary sm:px-4"
-          }
-        >
-          <Heart
-            size={18}
-            fill={isWishlisted ? "currentColor" : "none"}
-            aria-hidden="true"
-          />
-          <span className="hidden sm:inline">
-            {isWishlisted ? "Wishlisted" : "Wishlist"}
-          </span>
-          <span className="sm:hidden">{isWishlisted ? "Saved" : "Save"}</span>
-        </Button>
+        <ListingWishlistButton listingId={listing.id} />
       </div>
 
       <div className="grid gap-3 rounded-2xl bg-surface/70 p-3 sm:grid-cols-2 sm:p-0 sm:bg-transparent">
@@ -361,5 +321,54 @@ export function ListingPurchaseActions({
         </p>
       )}
     </div>
+  );
+}
+
+export function ListingWishlistButton({ listingId }: { listingId: number }) {
+  const router = useRouter();
+  const { isAuthenticated, toggleWishlist, wishlistIds } =
+    useMarketplaceCommerce();
+  const isWishlisted = wishlistIds.has(listingId);
+
+  const handleWishlist = async () => {
+    if (!isAuthenticated) {
+      toast.error("Sign in to save items to your wishlist.");
+      router.push("/login");
+      return;
+    }
+    try {
+      await toggleWishlist(listingId);
+      toast.success(
+        isWishlisted ? "Removed from wishlist." : "Added to wishlist.",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Wishlist update failed.",
+      );
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      aria-pressed={isWishlisted}
+      onClick={() => void handleWishlist()}
+      className={
+        isWishlisted
+          ? "min-h-11 border-primary bg-primary/5 px-3 text-primary sm:px-4"
+          : "min-h-11 px-3 text-muted hover:border-primary hover:text-primary sm:px-4"
+      }
+    >
+      <Heart
+        size={18}
+        fill={isWishlisted ? "currentColor" : "none"}
+        aria-hidden="true"
+      />
+      <span className="hidden sm:inline">
+        {isWishlisted ? "Wishlisted" : "Wishlist"}
+      </span>
+      <span className="sm:hidden">{isWishlisted ? "Saved" : "Save"}</span>
+    </Button>
   );
 }

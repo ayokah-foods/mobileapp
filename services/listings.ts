@@ -53,6 +53,13 @@ export interface PublicListingDetail extends CategoryListing {
   stock_quantity: number;
   views: number;
   attributes: Record<string, unknown> | null;
+  description_text?: string | null;
+  pricing_model?: ListingPricingModel | null;
+  delivery_method?: string | null;
+  estimated_delivery_time?: string | null;
+  available_days?: string[] | null;
+  available_from?: string | null;
+  available_to?: string | null;
   parent_category: {
     id: number;
     name: string;
@@ -66,6 +73,14 @@ export interface PublicListingDetail extends CategoryListing {
     type: string;
     is_active: boolean;
   } | null;
+}
+
+export function getListingDescription(
+  listing: PublicListingDetail,
+): string | null | undefined {
+  return listing.type === "service" && listing.description_text !== undefined
+    ? listing.description_text
+    : listing.description;
 }
 
 export interface CategoryListingsPage {

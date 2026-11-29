@@ -15,6 +15,7 @@ import {
   fetchListingRecommendations,
   fetchPublicListingsByShopSlug,
   fetchRecentlyViewedListings,
+  getListingDescription,
   type PublicListingDetail,
 } from "@/services/listings";
 
@@ -129,7 +130,7 @@ export function ListingDiscovery({
     queryKey: ["item-bought-together", listing.id, countryCode],
     queryFn: ({ signal }) =>
       fetchBoughtTogetherListings(listing.id, 6, signal, requestContext),
-    enabled: activeTab === "recommendations",
+    enabled: activeTab === "recommendations" && listing.type !== "service",
     staleTime: 60_000,
   });
 
@@ -218,7 +219,7 @@ export function ListingDiscovery({
               <section aria-labelledby="listing-description-heading">
                 
                 <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted">
-                  {listing.description?.trim() ||
+                  {getListingDescription(listing)?.trim() ||
                     "The seller has not added a description yet."}
                 </p>
               </section>
@@ -229,7 +230,7 @@ export function ListingDiscovery({
                     id="listing-attributes-heading"
                     className="font-heading text-xl font-bold text-foreground"
                   >
-                    Dimensions
+                    {listing.type === "service" ? "Service details" : "Dimensions"}
                   </h2>
                   <dl className="mt-3 divide-y divide-border">
                     {attributeEntries.map(([name, value]) => (
@@ -276,18 +277,20 @@ export function ListingDiscovery({
                 }
                 emptyMessage="No recommendations are available yet."
               />
-              <ListingCollection
-                title="Frequently bought together"
-                items={boughtTogetherQuery.data?.items ?? []}
-                layout="horizontal"
-                isLoading={boughtTogetherQuery.isPending}
-                errorMessage={
-                  boughtTogetherQuery.isError
-                    ? "Frequently bought together listings could not be loaded."
-                    : undefined
-                }
-                emptyMessage="No related listings are available yet."
-              />
+              {listing.type !== "service" && (
+                <ListingCollection
+                  title="Frequently bought together"
+                  items={boughtTogetherQuery.data?.items ?? []}
+                  layout="horizontal"
+                  isLoading={boughtTogetherQuery.isPending}
+                  errorMessage={
+                    boughtTogetherQuery.isError
+                      ? "Frequently bought together listings could not be loaded."
+                      : undefined
+                  }
+                  emptyMessage="No related listings are available yet."
+                />
+              )}
             </>
           )}
 

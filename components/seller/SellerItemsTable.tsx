@@ -217,7 +217,7 @@ export default function SellerItemsTable({
         </p>
       )}
       <div className="overflow-x-auto" aria-busy={isLoading}>
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full min-w-215 text-left text-sm">
           <thead className="bg-surface text-xs font-semibold uppercase tracking-wide text-muted">
             <tr>
               <th scope="col" className="px-4 py-3 sm:px-5">Item</th>
@@ -283,7 +283,7 @@ export default function SellerItemsTable({
                 const stockIsOut = item.stock_quantity === 0;
                 const showStockAlert = stockIsLow || stockIsOut;
                 const itemUrl = frontendOrigin && item.slug.trim()
-                  ? `${frontendOrigin}/items/${encodeURIComponent(item.slug)}`
+                  ? `${frontendOrigin}/item/${encodeURIComponent(item.slug)}`
                   : undefined;
 
                 return (

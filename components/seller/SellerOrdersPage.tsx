@@ -2,20 +2,17 @@
 
 import axios from "axios";
 import {
-  ArrowLeft,
   ArrowRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   MapPin,
   Package,
-  PackageArrowBendUpLeft,
   ShoppingBasket,
   Truck,
   UserRound,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import SellerOrderStats from "@/components/seller/SellerOrderStats";
@@ -153,7 +150,7 @@ export default function SellerOrdersPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl space-y-6"> 
+    <div className="mx-auto w-full max-w-screen-2xl space-y-6">
 
       {selectedId === null && <SellerOrderStats mode="orders" />}
 
@@ -208,7 +205,7 @@ export default function SellerOrdersPage() {
                   <span className="flex flex-wrap items-start justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block text-xs font-medium text-muted">Order</span>
-                      <span className="mt-1 block break-words font-heading text-base font-bold text-foreground">{item.reference}</span>
+                      <span className="mt-1 block wrap-break-words font-heading text-base font-bold text-foreground">{item.reference}</span>
                     </span>
                     <OrderStatus order={item} />
                   </span>
@@ -217,7 +214,7 @@ export default function SellerOrdersPage() {
                       <Package size={20} aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block break-words text-sm font-medium leading-6 text-foreground">
+                      <span className="block wrap-break-words text-sm font-medium leading-6 text-foreground">
                         {item.items.map((line) => `${line.title} × ${line.quantity}`).join(", ")}
                       </span>
                       <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -257,7 +254,7 @@ export default function SellerOrdersPage() {
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-5">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted">Order reference</p>
-                <h2 className="mt-1 break-words font-heading text-lg font-bold text-foreground">{order.reference}</h2>
+                <h2 className="mt-1 wrap-break-words font-heading text-lg font-bold text-foreground">{order.reference}</h2>
                 <p className="mt-1 flex items-center gap-1 text-xs text-muted"><CalendarDays size={14} aria-hidden="true" /> {formatDate(order.created_at)}</p>
               </div>
               <OrderStatus order={order} />
@@ -275,10 +272,10 @@ export default function SellerOrdersPage() {
                     ) : <Package size={22} aria-hidden="true" />}
                   </span>
                   <div className="min-w-0 flex-1 text-sm">
-                    <p className="break-words font-semibold text-foreground">{item.title} × {item.quantity}</p>
+                    <p className="wrap-break-words font-semibold text-foreground">{item.title} × {item.quantity}</p>
                     {item.sku && <p className="mt-1 text-xs text-muted">SKU: {item.sku}</p>}
                     {item.selected_attributes && Object.entries(item.selected_attributes).map(([key, value]) => (
-                      <p className="mt-1 break-words text-xs text-muted" key={key}>{key}: {typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
+                      <p className="mt-1 wrap-break-words text-xs text-muted" key={key}>{key}: {typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
                     ))}
                     <p className="mt-2 text-xs text-muted">{money(item.unit_price, order.currency)} each · <span className="font-semibold text-foreground">{money(item.total_price, order.currency)} total</span></p>
                   </div>
@@ -306,8 +303,8 @@ export default function SellerOrdersPage() {
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface text-muted"><UserRound size={17} aria-hidden="true" /></span>
                 <div className="min-w-0 text-sm">
                   <p className="text-xs text-muted">Customer</p>
-                  <p className="mt-1 break-words font-medium text-foreground">{order.customer_name || "Name unavailable"}</p>
-                  <p className="mt-1 break-words text-muted">
+                  <p className="mt-1 wrap-break-words font-medium text-foreground">{order.customer_name || "Name unavailable"}</p>
+                  <p className="mt-1 wrap-break-words text-muted">
                     {order.customer_phone && /\d/.test(order.customer_phone) ? (
                       <a
                         href={`tel:${order.customer_phone.replace(/[^\d+]/g, "")}`}
@@ -325,7 +322,7 @@ export default function SellerOrdersPage() {
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface text-muted"><MapPin size={17} aria-hidden="true" /></span>
                 <div className="min-w-0 text-sm">
                   <p className="text-xs text-muted">Address</p>
-                  <p className="mt-1 break-words leading-6 text-foreground">
+                  <p className="mt-1 wrap-break-words leading-6 text-foreground">
                     {Object.values(order.shipping_address).filter(Boolean).join(", ") ||
                       (order.fulfillment_method === "pickup" ? "No delivery address required for pickup." : "Address unavailable")}
                   </p>

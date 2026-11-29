@@ -18,12 +18,14 @@ interface ProductImageGalleryProps {
   title: string;
   images: ListingImage[];
   videoUrl?: string | null;
+  kind?: "product" | "service";
 }
 
 export function ProductImageGallery({
   title,
   images,
   videoUrl,
+  kind = "product",
 }: ProductImageGalleryProps) {
   const orderedImages = [
     ...images.filter((image) => image.is_primary),
@@ -91,13 +93,16 @@ export function ProductImageGallery({
     return (
       <div className="flex aspect-square items-center justify-center rounded-3xl bg-surface text-muted">
         <ImageOff size={42} aria-hidden="true" />
-        <span className="sr-only">No product images available</span>
+        <span className="sr-only">No {kind} images available</span>
       </div>
     );
   }
 
   return (
-    <section aria-label="Product images" className="w-full min-w-0">
+    <section
+      aria-label={`${kind === "service" ? "Service" : "Product"} images`}
+      className="w-full min-w-0"
+    >
       <div
         className="group relative aspect-square overflow-hidden rounded-3xl border border-border bg-surface"
         onTouchStart={handleTouchStart}
@@ -132,7 +137,7 @@ export function ProductImageGallery({
           <div className="flex h-full w-full items-center justify-center bg-background">
             <YouTubeVideo
               videoId={youtubeId}
-              title={`${title} product video`}
+              title={`${title} ${kind} video`}
               className="aspect-video w-full max-w-xs bg-black"
             />
           </div>
@@ -144,7 +149,7 @@ export function ProductImageGallery({
               playsInline
               preload="metadata"
               className="max-h-48 w-full max-w-xs bg-black object-contain"
-              aria-label={`${title} product video`}
+              aria-label={`${title} ${kind} video`}
             />
           </div>
         )}
@@ -175,7 +180,7 @@ export function ProductImageGallery({
 
       {canNavigate && (
         <div
-          aria-label="Choose product media"
+          aria-label={`Choose ${kind} media`}
           className="mt-3 flex snap-x gap-2 overflow-x-auto pb-1"
         >
           {mediaItems.map((media, index) => (
@@ -190,7 +195,7 @@ export function ProductImageGallery({
               aria-label={
                 media.type === "image"
                   ? `Show image ${index + 1} of ${title}`
-                  : `Show product video for ${title}`
+                  : `Show ${kind} video for ${title}`
               }
               aria-current={index === activeIndex}
               className={`relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-xl border-2 bg-surface transition sm:h-20 sm:w-20 ${
@@ -212,7 +217,7 @@ export function ProductImageGallery({
               ) : youtubeId ? (
                 <YouTubeVideo
                   videoId={youtubeId}
-                  title={`${title} product video`}
+                  title={`${title} ${kind} video`}
                   className="h-full w-full bg-black"
                 />
               ) : (
@@ -325,7 +330,7 @@ export function ProductImageGallery({
                 autoPlay
                 playsInline
                 className="h-full w-full object-contain"
-                aria-label={`${title} product video`}
+                aria-label={`${title} ${kind} video`}
               />
             )}
           </div>

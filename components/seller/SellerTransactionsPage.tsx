@@ -119,7 +119,7 @@ function TransactionRows({
   if (section === "commissions" || section === "payouts") {
     return (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[620px] text-left text-sm">
+        <table className="w-full min-w-155 text-left text-sm">
           <thead className="border-b border-border text-xs uppercase text-muted">
             <tr>
               <th className="px-4 py-3 font-semibold">Date</th>
@@ -156,7 +156,7 @@ function TransactionRows({
   if (section === "delivery") {
     return (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+        <table className="w-full min-w-140 text-left text-sm">
           <thead className="border-b border-border text-xs uppercase text-muted">
             <tr>
               <th className="px-4 py-3 font-semibold">Date</th>
@@ -191,7 +191,7 @@ function TransactionRows({
   if (section === "discounts") {
     return (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-180 text-left text-sm">
           <thead className="border-b border-border text-xs uppercase text-muted">
             <tr>
               <th className="px-4 py-3 font-semibold">Date</th>
@@ -234,7 +234,7 @@ function TransactionRows({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
+      <table className="w-full min-w-190 text-left text-sm">
         <thead className="border-b border-border text-xs uppercase text-muted">
           <tr>
             <th className="px-4 py-3 font-semibold">Date</th>

@@ -8,8 +8,10 @@ import { cache } from "react";
 import { ProductImageGallery } from "@/components/item/ProductImageGallery";
 import { ListingDiscovery } from "@/components/item/ListingDiscovery";
 import { ListingPurchaseActions } from "@/components/item/ListingPurchaseActions";
+import { ServiceListingDetails } from "@/components/item/ServiceListingDetails";
 import {
   fetchPublicListingDetail,
+  getListingDescription,
   type PublicListingDetail,
 } from "@/services/listings";
 
@@ -76,7 +78,7 @@ export async function generateMetadata({
       listing.images.find((item) => item.is_primary)?.url ??
       listing.images[0]?.url;
     const description =
-      listing.description?.slice(0, 155) ||
+      getListingDescription(listing)?.slice(0, 155) ||
       `Explore ${listing.title} from trusted Àyòkáh sellers.`;
     const url = `${SITE_URL}/item/${encodeURIComponent(listing.slug)}`;
 
@@ -140,22 +142,28 @@ export default async function ListingDetailPage({
     "@context": "https://schema.org",
     "@type": listing.type === "service" ? "Service" : "Product",
     name: listing.title,
-    description: listing.description ?? undefined,
+    description: getListingDescription(listing) ?? undefined,
     image: listing.images.map((image) => image.url),
     category: listing.category?.name,
     ...(listing.shop
-      ? { brand: { "@type": "Brand", name: listing.shop.name } }
+      ? listing.type === "service"
+        ? { provider: { "@type": "Organization", name: listing.shop.name } }
+        : { brand: { "@type": "Brand", name: listing.shop.name } }
       : {}),
     offers: {
       "@type": "Offer",
       url: canonicalUrl,
       priceCurrency: listing.display_currency,
       price: currentPrice,
-      availability:
-        listing.type === "service" || listing.stock_quantity > 0
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-      itemCondition: "https://schema.org/NewCondition",
+      ...(listing.type !== "service"
+        ? {
+            availability:
+              listing.stock_quantity > 0
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
+            itemCondition: "https://schema.org/NewCondition",
+          }
+        : {}),
     },
   }).replace(/</g, "\\u003c");
 
@@ -219,28 +227,32 @@ export default async function ListingDetailPage({
             title={listing.title}
             images={listing.images}
             videoUrl={listing.video_url}
+            kind={listing.type}
           />
 
+          {listing.type === "service" ? (
+            <ServiceListingDetails
+              listing={listing}
+              price={formatCurrency(currentPrice, listing.display_currency)}
+              regularPrice={
+                discountPercent !== null
+                  ? formatCurrency(listing.display_regular_price, listing.display_currency)
+                  : null
+              }
+            />
+          ) : (
           <section className="min-w-0">
             <div className="rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={
-                    listing.type === "service"
-                      ? "stock-status-service"
-                      : stockStatusClass
-                  }
-                >
+                <span className={stockStatusClass}>
                   <PackageCheck
                     size={14}
                     aria-hidden="true"
                   />
                   <span className="whitespace-nowrap">
-                    {listing.type === "service"
-                      ? "Available now"
-                      : listing.stock_quantity > 0
-                        ? `${listing.stock_quantity} in stock`
-                        : "Out of stock"}
+                    {listing.stock_quantity > 0
+                      ? `${listing.stock_quantity} in stock`
+                      : "Out of stock"}
                   </span>
                 </span>
                 {discountPercent !== null && (
@@ -309,6 +321,7 @@ export default async function ListingDetailPage({
             </div>
 
           </section>
+          )}
         </div>
 
         <ListingDiscovery listing={listing} countryCode={countryCode} />
