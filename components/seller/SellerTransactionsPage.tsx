@@ -312,7 +312,6 @@ export default function SellerTransactionsPage({
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header>
-        <p className="text-sm font-semibold text-primary">Seller finances</p>
         <h1 className="mt-1 font-heading text-2xl font-bold text-foreground sm:text-3xl">
           {details.title}
         </h1>

@@ -346,7 +346,6 @@ export default function SellerPromotionsPage({
     <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-primary">Seller tools</p>
           <h1 className="mt-1 font-heading text-2xl font-bold text-foreground sm:text-3xl">
             {view === "new" ? "Add new campaign" : "Promotions"}
           </h1>
