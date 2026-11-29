@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import type { ListingImage } from "@/services/listings";
+import { YouTubeVideo } from "@/components/common/YouTubeVideo";
+import { youtubeVideoId } from "@/lib/youtube";
 
 interface ProductImageGalleryProps {
   title: string;
@@ -39,6 +41,7 @@ export function ProductImageGallery({
   const activeImage =
     activeMedia?.type === "image" ? activeMedia.image : undefined;
   const canNavigate = mediaItems.length > 1;
+  const youtubeId = activeMedia?.type === "video" ? youtubeVideoId(activeMedia.url) : null;
 
   const showImage = (index: number) => {
     setActiveIndex((index + mediaItems.length) % mediaItems.length);
@@ -125,15 +128,25 @@ export function ProductImageGallery({
               Tap to zoom
             </span>
           </>
+        ) : youtubeId ? (
+          <div className="flex h-full w-full items-center justify-center bg-background">
+            <YouTubeVideo
+              videoId={youtubeId}
+              title={`${title} product video`}
+              className="aspect-video w-full max-w-xs bg-black"
+            />
+          </div>
         ) : (
-          <video
-            src={activeMedia.type === "video" ? activeMedia.url : undefined}
-            controls
-            playsInline
-            preload="metadata"
-            className="h-full w-full bg-background object-contain"
-            aria-label={`${title} product video`}
-          />
+          <div className="flex h-full w-full items-center justify-center bg-background">
+            <video
+              src={activeMedia.type === "video" ? activeMedia.url : undefined}
+              controls
+              playsInline
+              preload="metadata"
+              className="max-h-48 w-full max-w-xs bg-black object-contain"
+              aria-label={`${title} product video`}
+            />
+          </div>
         )}
         {canNavigate && (
           <>
@@ -195,6 +208,12 @@ export function ProductImageGallery({
                   unoptimized
                   draggable={false}
                   className="object-cover"
+                />
+              ) : youtubeId ? (
+                <YouTubeVideo
+                  videoId={youtubeId}
+                  title={`${title} product video`}
+                  className="h-full w-full bg-black"
                 />
               ) : (
                 <>

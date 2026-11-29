@@ -8,18 +8,21 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ImagePlus, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Sparkles, Upload, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { AxiosError } from "axios";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
 import { InputGroup } from "@/components/common/InputGroup";
+import { ImagePicker } from "@/components/common/ImagePicker";
 import { RadioGroup } from "@/components/common/Radio";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
+import { EstimatedDeliveryTimeSelect } from "@/components/common/EstimatedDeliveryTimeSelect";
 import { TextInput } from "@/components/common/TextInput";
+import { YouTubeVideo } from "@/components/common/YouTubeVideo";
+import { youtubeVideoId } from "@/lib/youtube";
 import {
   formatPriceDraft,
   mergeKeywords,
@@ -33,11 +36,15 @@ import {
 import {
   createSellerListing,
   generateSellerListingCopy,
+  previewSellerPrices,
+  updateSellerListingMedia,
   uploadSellerListingImages,
+  uploadSellerListingVideo,
   type GlobalAttribute,
   type ListingPricingModel,
   type ListingSizeUnit,
   type ListingWeightUnit,
+  type SellerPricePreview,
 } from "@/services/listings";
 import type { SellerShopResponse } from "@/services/sellerOnboarding";
 
@@ -91,12 +98,18 @@ const listingStatusOptions = [
   },
 ];
 
-const pricingModelOptions = [
+const pricingModelOptions: { value: ListingPricingModel; label: string }[] = [
   { value: "FIXED", label: "Fixed" },
   { value: "HOURLY", label: "Hourly" },
   { value: "DAILY", label: "Daily" },
   { value: "PER_PROJECT", label: "Per project" },
   { value: "QUOTE_BASED", label: "Quote based" },
+];
+
+const deliveryMethodOptions = [
+  { value: "remote", label: "Remote" },
+  { value: "onsite", label: "On-site" },
+  { value: "hybrid", label: "Hybrid" },
 ];
 
 const weightUnitOptions = [
@@ -289,6 +302,15 @@ export default function SellerItemSingleForm({
   }));
   const [images, setImages] = useState<SelectedImage[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [pricePreview, setPricePreview] = useState<{
+    key: string;
+    data: SellerPricePreview | null;
+    error: string | null;
+  } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
@@ -304,6 +326,16 @@ export default function SellerItemSingleForm({
     useState(false);
   const objectUrls = useRef(new Set<string>());
   const isProduct = shop.shop_type === "product";
+  const youtubePreviewId = youtubeVideoId(videoUrl);
+  const previewRegularPrice =
+    values.regularPrice && Number(values.regularPrice) > 0
+      ? values.regularPrice
+      : null;
+  const previewSalesPrice =
+    values.salesPrice && Number(values.salesPrice) > 0
+      ? values.salesPrice
+      : null;
+  const pricePreviewKey = JSON.stringify([previewRegularPrice, previewSalesPrice]);
 
   useEffect(
     () => () => {
@@ -312,6 +344,49 @@ export default function SellerItemSingleForm({
     },
     [],
   );
+
+  useEffect(() => {
+    if (!previewRegularPrice && !previewSalesPrice) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      previewSellerPrices(
+        { regular_price: previewRegularPrice, sales_price: previewSalesPrice },
+        controller.signal,
+      )
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setPricePreview({ key: pricePreviewKey, data, error: null });
+          }
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setPricePreview({ key: pricePreviewKey, data: null, error: getErrorMessage(error) });
+          }
+        });
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [previewRegularPrice, previewSalesPrice, pricePreviewKey]);
+
+  function localPriceHelper(value: string | null, field: "regular_price" | "sales_price") {
+    if (!value) return null;
+    if (!pricePreview || pricePreview.key !== pricePreviewKey) {
+      return "Calculating local price...";
+    }
+    if (pricePreview.error || !pricePreview.data) {
+      return `Local price unavailable: ${pricePreview.error ?? "Please try again."}`;
+    }
+    const amount = pricePreview.data[field];
+    if (amount === null) return null;
+    return `Approx. ${new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: pricePreview.data.currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount)}`;
+  }
 
   useEffect(() => {
     if (!values.mainCategorySlug) return;
@@ -437,6 +512,41 @@ export default function SellerItemSingleForm({
     );
   }
 
+  function releaseVideoPreview() {
+    if (!videoPreviewUrl) return;
+    URL.revokeObjectURL(videoPreviewUrl);
+    objectUrls.current.delete(videoPreviewUrl);
+    setVideoPreviewUrl(null);
+  }
+
+  function chooseVideoFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("video/")) {
+      setVideoError("Choose a valid video file.");
+      return;
+    }
+    if (file.size === 0 || file.size > 50 * 1024 * 1024) {
+      setVideoError("Video files must be 50 MB or smaller. Use a link for larger videos.");
+      return;
+    }
+    releaseVideoPreview();
+    const previewUrl = URL.createObjectURL(file);
+    objectUrls.current.add(previewUrl);
+    setVideoFile(file);
+    setVideoPreviewUrl(previewUrl);
+    setVideoUrl("");
+    setVideoError(null);
+  }
+
+  function clearVideo() {
+    releaseVideoPreview();
+    setVideoFile(null);
+    setVideoUrl("");
+    setVideoError(null);
+  }
+
   function toggleAttributeValue(
     slug: string,
     option: string,
@@ -489,6 +599,17 @@ export default function SellerItemSingleForm({
     if (images.length < 2 || images.length > 7) {
       const message = "Add between 2 and 7 images before creating the item.";
       setImageError(message);
+      setSubmitError(message);
+      return;
+    }
+    if (videoError) {
+      setSubmitError(videoError);
+      return;
+    }
+    const trimmedVideoUrl = videoUrl.trim();
+    if (trimmedVideoUrl && !youtubeVideoId(trimmedVideoUrl)) {
+      const message = "Enter a valid YouTube video link.";
+      setVideoError(message);
       setSubmitError(message);
       return;
     }
@@ -575,7 +696,7 @@ export default function SellerItemSingleForm({
       );
       const keywords = mergeKeywords(values.keywords, [keywordDraft]);
 
-      await createSellerListing({
+      const listing = await createSellerListing({
         category_id: Number(values.categoryId),
         title: values.title.trim(),
         description: values.description.trim() || null,
@@ -617,6 +738,26 @@ export default function SellerItemSingleForm({
             ? selectedAttributes
             : null,
       });
+
+      if (videoFile || trimmedVideoUrl) {
+        try {
+          const uploadedVideo = videoFile
+            ? await uploadSellerListingVideo(listing.id, videoFile)
+            : null;
+          await updateSellerListingMedia(listing.id, {
+            images: listing.images,
+            video_url: uploadedVideo?.url ?? trimmedVideoUrl,
+            video_public_id: uploadedVideo?.public_id ?? null,
+          });
+        } catch (error) {
+          toast.error(
+            `Item created, but the video was not saved: ${getErrorMessage(error)}. Add it from the item's media editor.`,
+            { duration: 10000 },
+          );
+          router.replace("/seller/items");
+          return;
+        }
+      }
 
       toast.success("Item created.");
       router.replace("/seller/items");
@@ -966,7 +1107,14 @@ export default function SellerItemSingleForm({
             isProduct ? "sm:grid-cols-2 xl:grid-cols-3" : "sm:grid-cols-2"
           }`}
         >
-          <InputGroup label="Regular price">
+          <InputGroup
+            label="Regular price"
+            helperText={
+              <p className="text-xs text-muted" aria-live="polite">
+                {localPriceHelper(previewRegularPrice, "regular_price") ?? "Enter your price in GBP."}
+              </p>
+            }
+          >
             <span
               aria-hidden="true"
               className="flex w-11 flex-none items-center justify-center border-r border-border bg-surface text-sm font-medium text-muted"
@@ -992,14 +1140,18 @@ export default function SellerItemSingleForm({
               required
               disabled={isSubmitting}
               containerClassName="min-w-0 flex-1"
-              className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+              className="min-h-12! rounded-none! border-0! bg-transparent! px-3.5! focus:border-transparent! focus:ring-0!"
             />
           </InputGroup>
           <InputGroup
             label="Sale price"
             helperText={
               <p className="text-xs text-muted">
-                Optional. Must not exceed the regular price.
+                {localPriceHelper(previewSalesPrice, "sales_price") && (
+                  <span className="block" aria-live="polite">
+                    {localPriceHelper(previewSalesPrice, "sales_price")}
+                  </span>
+                )}
               </p>
             }
           >
@@ -1027,7 +1179,7 @@ export default function SellerItemSingleForm({
               }
               disabled={isSubmitting}
               containerClassName="min-w-0 flex-1"
-              className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+              className="min-h-12! rounded-none! border-0! bg-transparent! px-3.5! focus:border-transparent! focus:ring-0!"
             />
           </InputGroup>
           {isProduct ? (
@@ -1045,15 +1197,18 @@ export default function SellerItemSingleForm({
             />
           ) : (
             <div className="sm:col-span-2">
-              <RadioGroup
+              <SelectDropdown
                 name="service-pricing-model"
                 label="Service pricing model"
                 value={values.pricingModel}
-                onChange={(value) =>
-                  updateField("pricingModel", value as ListingPricingModel)
-                }
+                onChange={(event) => {
+                  const option = pricingModelOptions.find(
+                    (item) => item.value === event.target.value,
+                  );
+                  if (option) updateField("pricingModel", option.value);
+                }}
                 options={pricingModelOptions}
-                className="grid gap-x-6 sm:grid-cols-2"
+                disabled={isSubmitting}
               />
             </div>
           )}
@@ -1061,24 +1216,21 @@ export default function SellerItemSingleForm({
 
         {!isProduct && (
           <div className="grid gap-4 md:grid-cols-2">
-            <TextInput
+            <SelectDropdown
               label="Delivery method"
               value={values.deliveryMethod}
               onChange={(event) =>
                 updateField("deliveryMethod", event.target.value)
               }
-              maxLength={100}
-              placeholder="Remote, on-site, in-store…"
+              options={deliveryMethodOptions}
+              placeholder="Choose delivery method"
               disabled={isSubmitting}
             />
-            <TextInput
-              label="Estimated delivery time"
+            <EstimatedDeliveryTimeSelect
               value={values.estimatedDeliveryTime}
-              onChange={(event) =>
-                updateField("estimatedDeliveryTime", event.target.value)
+              onChange={(value) =>
+                updateField("estimatedDeliveryTime", value)
               }
-              maxLength={100}
-              placeholder="e.g. 1 hour, 2–3 business days"
               disabled={isSubmitting}
             />
           </div>
@@ -1322,7 +1474,7 @@ export default function SellerItemSingleForm({
       ) : (
         <section className="space-y-4 border-t border-border pt-6">
           <div>
-            <h2 className="font-semibold text-foreground">Availability</h2>
+            <h2 className="font-semibold text-foreground">Availability (If applicable)</h2>
             <p className="mt-1 text-sm text-muted">
               Select the days and optional hours when this service is available.
             </p>
@@ -1372,61 +1524,91 @@ export default function SellerItemSingleForm({
         <div>
           <h2 className="font-semibold text-foreground">Listing images</h2>
           <p className="mt-1 text-sm text-muted">
-            Add 2–7 images. The first image will be the main image.
+            Add 2-7 images. The first image will be the main image.
           </p>
         </div>
-        <TextInput
+        <ImagePicker
           label="Choose images"
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif"
-          multiple
           onChange={handleImageSelection}
-          disabled={isSubmitting || images.length >= 7}
-          helperText={`${images.length} of 7 images selected`}
+          disabled={isSubmitting}
+          addDisabled={images.length >= 7}
+          error={imageError ?? undefined}
+          minFiles={2}
+          maxFiles={7}
+          items={images.map((image, index) => ({
+            id: image.previewUrl,
+            url: image.previewUrl,
+            alt: `Item image ${index + 1}`,
+          }))}
+          onRemove={removeImage}
+          badge={(index) =>
+            index === 0 ? (
+              <span className="absolute bottom-2 left-2 rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground">
+                Main image
+              </span>
+            ) : null
+          }
         />
-        {imageError && (
-          <p role="alert" className="text-sm text-tertiary">
-            {imageError}
+      </section>
+
+      <section className="space-y-4 border-t border-border pt-6">
+        <div>
+          <h2 className="font-semibold text-foreground">Item video (optional)</h2>
+          <p className="mt-1 text-sm text-muted">
+            Upload a video up to 50 MB, or add a public YouTube video link.
           </p>
+        </div>
+        {videoPreviewUrl && (
+          <video
+            src={videoPreviewUrl}
+            controls
+            playsInline
+            className="max-h-48 w-full max-w-xs rounded-xl bg-black"
+          />
         )}
-        {images.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {images.map((image, index) => (
-              <div
-                key={image.previewUrl}
-                className="relative aspect-square overflow-hidden rounded-xl border border-border bg-surface"
-              >
-                <Image
-                  src={image.previewUrl}
-                  alt={`Item image ${index + 1}`}
-                  fill
-                  unoptimized
-                  sizes="(max-width: 640px) 50vw, 25vw"
-                  className="object-cover"
-                />
-                {index === 0 && (
-                  <span className="absolute bottom-2 left-2 rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground">
-                    Main image
-                  </span>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Remove image ${index + 1}`}
-                  disabled={isSubmitting}
-                  onClick={() => removeImage(image.previewUrl)}
-                  className="absolute right-2 top-2 rounded-full bg-background/90 p-1.5 text-foreground shadow-sm disabled:opacity-50"
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
+        {youtubePreviewId && (
+          <YouTubeVideo
+            videoId={youtubePreviewId}
+            title="YouTube video preview"
+            className="aspect-video w-full max-w-xs rounded-xl bg-black"
+          />
         )}
-        {images.length < 2 && (
-          <p className="flex items-center gap-2 text-xs text-muted">
-            <ImagePlus size={15} aria-hidden="true" />
-            At least 2 images are required to go live
-          </p>
+        <div className={`grid gap-4 ${!videoFile && !videoUrl ? "sm:grid-cols-2" : ""}`}>
+          {!videoUrl && (
+            <label className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground ${isSubmitting ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-surface"}`}>
+              <Upload size={17} aria-hidden="true" />
+              {videoFile ? "Choose another video" : "Upload video"}
+              <input
+                type="file"
+                accept="video/*"
+                onChange={chooseVideoFile}
+                disabled={isSubmitting}
+                className="sr-only"
+              />
+            </label>
+          )}
+          {!videoFile && (
+            <TextInput
+              label="YouTube video link"
+              type="url"
+              value={videoUrl}
+              onChange={(event) => {
+                setVideoUrl(event.target.value);
+                setVideoError(null);
+              }}
+              disabled={isSubmitting}
+              placeholder="https://www.youtube.com/watch?v=…"
+              helperText="Use a public YouTube video link."
+            />
+          )}
+        </div>
+        {videoError && (
+          <p role="alert" className="text-sm text-tertiary">{videoError}</p>
+        )}
+        {(videoFile || videoUrl || videoError) && (
+          <Button type="button" variant="outline" onClick={clearVideo} disabled={isSubmitting}>
+            Remove video
+          </Button>
         )}
       </section>
 

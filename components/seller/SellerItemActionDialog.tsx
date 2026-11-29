@@ -9,19 +9,15 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import Image from "next/image";
-import {
-  Check,
-  ImagePlus,
-  Link2,
-  Star,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, ImagePlus, Link2, Star, Trash2, X } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { InputGroup } from "@/components/common/InputGroup";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
+import { EstimatedDeliveryTimeSelect } from "@/components/common/EstimatedDeliveryTimeSelect";
 import { TextInput } from "@/components/common/TextInput";
+import { YouTubeVideo } from "@/components/common/YouTubeVideo";
+import { youtubeVideoId } from "@/lib/youtube";
 import {
   formatPriceDraft,
   mergeKeywords,
@@ -160,14 +156,18 @@ function getDraftImages(images: ListingImage[]): DraftImage[] {
 }
 
 function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
 }
 
 function getInitialSelections(
   attributes: Record<string, unknown> | null,
 ): Record<string, string[]> {
   return Object.fromEntries(
-    Object.entries(attributes ?? {}).filter(([, values]) => isStringArray(values)),
+    Object.entries(attributes ?? {}).filter(([, values]) =>
+      isStringArray(values),
+    ),
   ) as Record<string, string[]>;
 }
 
@@ -206,7 +206,9 @@ function getVariantCombinations(
       values.map((value) => ({ ...combination, [attribute.slug]: value })),
     );
   }
-  return combinations.filter((combination) => Object.keys(combination).length > 0);
+  return combinations.filter(
+    (combination) => Object.keys(combination).length > 0,
+  );
 }
 
 function getInitialVariantPriceDrafts(
@@ -239,7 +241,9 @@ export default function SellerItemActionDialog({
       : formatPriceDraft(String(action.listing.sales_price)),
   );
   const [editError, setEditError] = useState<string | null>(null);
-  const [status, setStatus] = useState<SellerListingStatus>(action.listing.status);
+  const [status, setStatus] = useState<SellerListingStatus>(
+    action.listing.status,
+  );
   const [stockAdjustment, setStockAdjustment] = useState("");
   const [stockNote, setStockNote] = useState("");
   const [stockError, setStockError] = useState<string | null>(null);
@@ -247,17 +251,23 @@ export default function SellerItemActionDialog({
   const [stockHistoryLoading, setStockHistoryLoading] = useState(
     action.type === "stock",
   );
-  const [stockHistoryError, setStockHistoryError] = useState<string | null>(null);
-  const [selectedValues, setSelectedValues] = useState<Record<string, string[]>>(
-    () => getInitialSelections(action.listing.attributes),
+  const [stockHistoryError, setStockHistoryError] = useState<string | null>(
+    null,
   );
+  const [selectedValues, setSelectedValues] = useState<
+    Record<string, string[]>
+  >(() => getInitialSelections(action.listing.attributes));
   const [variantPriceDrafts, setVariantPriceDrafts] = useState<
     Record<string, string>
   >(() => getInitialVariantPriceDrafts(action.listing.variant_prices));
   const [variantError, setVariantError] = useState<string | null>(null);
-  const [description, setDescription] = useState(action.listing.description ?? "");
+  const [description, setDescription] = useState(
+    action.listing.description ?? "",
+  );
   const [categoryId, setCategoryId] = useState(
-    action.listing.category_id === null ? "" : String(action.listing.category_id),
+    action.listing.category_id === null
+      ? ""
+      : String(action.listing.category_id),
   );
   const [mainCategories, setMainCategories] = useState<ApiCategory[]>([]);
   const [mainCategorySlug, setMainCategorySlug] = useState("");
@@ -309,6 +319,7 @@ export default function SellerItemActionDialog({
   );
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState(action.listing.video_url ?? "");
+  const youtubePreviewId = youtubeVideoId(videoUrl);
   const [videoPublicId, setVideoPublicId] = useState(
     action.listing.video_public_id ?? null,
   );
@@ -335,8 +346,7 @@ export default function SellerItemActionDialog({
         setMainCategories(
           categories.filter(
             (category) =>
-              category.parent_id === null ||
-              category.parent_id === undefined,
+              category.parent_id === null || category.parent_id === undefined,
           ),
         );
         setMainCategorySlug(
@@ -349,7 +359,9 @@ export default function SellerItemActionDialog({
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setCategoriesError(
-            error instanceof Error ? error.message : "Could not load categories.",
+            error instanceof Error
+              ? error.message
+              : "Could not load categories.",
           );
         }
       })
@@ -363,10 +375,7 @@ export default function SellerItemActionDialog({
   useEffect(() => {
     if (action.type !== "stock") return;
     const controller = new AbortController();
-    void fetchSellerListingStockMovements(
-      action.listing.id,
-      controller.signal,
-    )
+    void fetchSellerListingStockMovements(action.listing.id, controller.signal)
       .then(setStockMovements)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -415,7 +424,11 @@ export default function SellerItemActionDialog({
       event.preventDefault();
       addKeywordTokens([keywordDraft]);
       setKeywordDraft("");
-    } else if (event.key === "Backspace" && !keywordDraft && keywords.length > 0) {
+    } else if (
+      event.key === "Backspace" &&
+      !keywordDraft &&
+      keywords.length > 0
+    ) {
       setKeywords((current) => current.slice(0, -1));
     }
   }
@@ -456,8 +469,7 @@ export default function SellerItemActionDialog({
       status,
       keywords: mergeKeywords(keywords, [keywordDraft]),
       notify_user: notifyUser,
-      pricing_model:
-        listing.type === "service" ? pricingModel || null : null,
+      pricing_model: listing.type === "service" ? pricingModel || null : null,
       delivery_method:
         listing.type === "service" ? deliveryMethod.trim() || null : null,
       estimated_delivery_time:
@@ -503,7 +515,10 @@ export default function SellerItemActionDialog({
     const filesToAdd = selectedFiles
       .filter((file) => file.type.startsWith("image/"))
       .slice(0, Math.max(0, availableSlots));
-    if (filesToAdd.length !== selectedFiles.length && availableSlots >= selectedFiles.length) {
+    if (
+      filesToAdd.length !== selectedFiles.length &&
+      availableSlots >= selectedFiles.length
+    ) {
       setMediaError("Choose image files only.");
     }
 
@@ -529,7 +544,8 @@ export default function SellerItemActionDialog({
     }
     setImages((current) => {
       const remaining = current.filter((image) => image.key !== imageKey);
-      return remaining.some((image) => image.is_primary) || remaining.length === 0
+      return remaining.some((image) => image.is_primary) ||
+        remaining.length === 0
         ? remaining
         : remaining.map((image, index) => ({
             ...image,
@@ -563,7 +579,9 @@ export default function SellerItemActionDialog({
       return;
     }
     if (file.size === 0 || file.size > maxListingVideoSize) {
-      setMediaError("Video files must be 50 MB or smaller. Use a link for larger videos.");
+      setMediaError(
+        "Video files must be 50 MB or smaller. Use a link for larger videos.",
+      );
       return;
     }
 
@@ -596,8 +614,13 @@ export default function SellerItemActionDialog({
       setMediaError("Choose exactly one primary image.");
       return;
     }
-    if (videoUrl && !videoUrl.startsWith("https://")) {
-      setMediaError("Video links must use HTTPS.");
+    if (
+      videoUrl &&
+      !videoPublicId &&
+      videoUrl.trim() !== listing.video_url &&
+      !youtubeVideoId(videoUrl)
+    ) {
+      setMediaError("Enter a valid YouTube video link.");
       return;
     }
     setMediaError(null);
@@ -612,7 +635,7 @@ export default function SellerItemActionDialog({
         ...(draft.file ? { file: draft.file } : {}),
       })),
       videoFile,
-      videoUrl: videoUrl || null,
+      videoUrl: videoUrl.trim() || null,
       videoPublicId,
     });
   }
@@ -679,8 +702,14 @@ export default function SellerItemActionDialog({
       const draft = variantPriceDrafts[getVariantKey(combination)]?.trim();
       if (!draft) continue;
       const price = Number(draft);
-      if (!Number.isFinite(price) || price <= 0 || !/^\d+(\.\d{1,2})?$/.test(draft)) {
-        setVariantError("Variant prices must be greater than zero with up to 2 decimals.");
+      if (
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        !/^\d+(\.\d{1,2})?$/.test(draft)
+      ) {
+        setVariantError(
+          "Variant prices must be greater than zero with up to 2 decimals.",
+        );
         return;
       }
       variantPrices.push({ attributes: combination, price });
@@ -746,7 +775,7 @@ export default function SellerItemActionDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/50 p-4">
       <section
         role="dialog"
         aria-modal="true"
@@ -806,7 +835,9 @@ export default function SellerItemActionDialog({
                     setCategoryId("");
                   }}
                   placeholder="Choose a main category"
-                  disabled={categoriesLoading || mainCategoryOptions.length === 0}
+                  disabled={
+                    categoriesLoading || mainCategoryOptions.length === 0
+                  }
                 />
                 <SelectDropdown
                   label="Subcategory"
@@ -859,9 +890,7 @@ export default function SellerItemActionDialog({
                     maxLength={14}
                     value={regularPrice}
                     onChange={(event) => {
-                      setRegularPrice(
-                        normalizePriceDraft(event.target.value),
-                      );
+                      setRegularPrice(normalizePriceDraft(event.target.value));
                       setEditError(null);
                     }}
                     onBlur={(event) =>
@@ -870,7 +899,7 @@ export default function SellerItemActionDialog({
                     required
                     disabled={isSaving}
                     containerClassName="min-w-0 flex-1"
-                    className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+                    className="min-h-12! rounded-none! border-0! bg-transparent! px-3.5! focus:border-transparent! focus:ring-0!"
                   />
                 </InputGroup>
                 <InputGroup
@@ -903,7 +932,7 @@ export default function SellerItemActionDialog({
                     }
                     disabled={isSaving}
                     containerClassName="min-w-0 flex-1"
-                    className="!min-h-12 !rounded-none !border-0 !bg-transparent !px-3.5 focus:!border-transparent focus:!ring-0"
+                    className="min-h-12! rounded-none! border-0! bg-transparent! px-3.5! focus:border-transparent! focus:ring-0!"
                   />
                 </InputGroup>
                 <SelectDropdown
@@ -930,19 +959,22 @@ export default function SellerItemActionDialog({
               {listing.type === "service" ? (
                 <div className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <TextInput
+                    <SelectDropdown
                       label="Delivery method"
+                      options={[
+                        { value: "remote", label: "Remote" },
+                        { value: "onsite", label: "On-site" },
+                        { value: "hybrid", label: "Hybrid" },
+                      ]}
                       value={deliveryMethod}
-                      onChange={(event) => setDeliveryMethod(event.target.value)}
-                      placeholder="Remote, on-site, in-store…"
-                    />
-                    <TextInput
-                      label="Estimated delivery time"
-                      value={estimatedDeliveryTime}
                       onChange={(event) =>
-                        setEstimatedDeliveryTime(event.target.value)
+                        setDeliveryMethod(event.target.value)
                       }
-                      placeholder="e.g. 2–3 business days"
+                      placeholder="Choose delivery method"
+                    />
+                    <EstimatedDeliveryTimeSelect
+                      value={estimatedDeliveryTime}
+                      onChange={setEstimatedDeliveryTime}
                     />
                     <TextInput
                       label="Available from"
@@ -1199,7 +1231,7 @@ export default function SellerItemActionDialog({
               <div>
                 <h3 className="font-semibold text-foreground">Item video</h3>
                 <p className="mt-1 text-sm text-muted">
-                  Upload a video up to 50 MB, or add a public HTTPS link for a larger video.
+                  Upload a video up to 50 MB, or add a public YouTube video link.
                 </p>
               </div>
               {videoPreviewUrl ? (
@@ -1207,16 +1239,22 @@ export default function SellerItemActionDialog({
                   src={videoPreviewUrl}
                   controls
                   playsInline
-                  className="max-h-64 w-full rounded-xl bg-black"
+                  className="max-h-48 w-full max-w-xs rounded-xl bg-black"
                 />
               ) : videoUrl && videoPublicId ? (
                 <video
                   src={videoUrl}
                   controls
                   playsInline
-                  className="max-h-64 w-full rounded-xl bg-black"
+                  className="max-h-48 w-full max-w-xs rounded-xl bg-black"
                 />
-              ) : videoUrl ? (
+              ) : youtubePreviewId ? (
+                <YouTubeVideo
+                  videoId={youtubePreviewId}
+                  title="YouTube video preview"
+                  className="aspect-video w-full max-w-xs rounded-xl bg-black"
+                />
+              ) : videoUrl && videoUrl === listing.video_url ? (
                 <a
                   href={videoUrl}
                   target="_blank"
@@ -1229,7 +1267,8 @@ export default function SellerItemActionDialog({
               ) : (
                 <p className="text-sm text-muted">No video added.</p>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className={`grid gap-4 ${!videoFile && !videoUrl ? "sm:grid-cols-2" : ""}`}>
+                {(!videoUrl || !!videoPublicId || !!videoFile) && (
                 <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground hover:bg-surface">
                   <ImagePlus size={17} aria-hidden="true" />
                   {videoFile ? "Choose another video" : "Upload video"}
@@ -1237,11 +1276,14 @@ export default function SellerItemActionDialog({
                     type="file"
                     accept="video/*"
                     onChange={chooseVideoFile}
+                    disabled={isSaving}
                     className="sr-only"
                   />
                 </label>
+                )}
+                {!videoFile && !videoPublicId && (
                 <TextInput
-                  label="Video link"
+                  label="YouTube video link"
                   type="url"
                   value={videoFile ? "" : videoUrl}
                   onChange={(event) => {
@@ -1256,9 +1298,11 @@ export default function SellerItemActionDialog({
                     setVideoUrl(nextUrl);
                     setMediaError(null);
                   }}
-                  placeholder="https://…"
-                  helperText="Use an HTTPS share link for videos over 50 MB."
+                  placeholder="https://www.youtube.com/watch?v=…"
+                  helperText="Use a public YouTube video link."
+                  disabled={isSaving}
                 />
+                )}
               </div>
               {(videoUrl || videoFile) && (
                 <Button
@@ -1321,7 +1365,8 @@ export default function SellerItemActionDialog({
             />
             <p className="text-sm font-medium text-foreground">
               New stock:{" "}
-              {stockAdjustment.trim() && Number.isInteger(Number(stockAdjustment))
+              {stockAdjustment.trim() &&
+              Number.isInteger(Number(stockAdjustment))
                 ? action.listing.stock_quantity + Number(stockAdjustment)
                 : action.listing.stock_quantity}{" "}
               units
@@ -1354,7 +1399,8 @@ export default function SellerItemActionDialog({
                     >
                       <div>
                         <p className="font-medium text-foreground">
-                          {movement.quantity_before} → {movement.quantity_after} units
+                          {movement.quantity_before} → {movement.quantity_after}{" "}
+                          units
                         </p>
                         <p className="text-xs text-muted">
                           {movement.note || movement.reason}
@@ -1402,7 +1448,10 @@ export default function SellerItemActionDialog({
                 Loading variation options…
               </p>
             ) : attributesError ? (
-              <p role="alert" className="rounded-xl bg-surface p-4 text-sm text-tertiary">
+              <p
+                role="alert"
+                className="rounded-xl bg-surface p-4 text-sm text-tertiary"
+              >
                 {attributesError}
               </p>
             ) : availableVariationAttributes.length === 0 ? (
@@ -1419,7 +1468,8 @@ export default function SellerItemActionDialog({
                   <div className="flex flex-wrap gap-2">
                     {attribute.values.map((value) => {
                       const checked =
-                        selectedValues[attribute.slug]?.includes(value) ?? false;
+                        selectedValues[attribute.slug]?.includes(value) ??
+                        false;
                       return (
                         <label
                           key={value}
@@ -1530,8 +1580,11 @@ export default function SellerItemActionDialog({
         {action.type === "delete" && (
           <div className="space-y-5 p-5">
             <p className="text-sm leading-6 text-muted">
-              Delete <span className="font-medium text-foreground">{listing.title}</span>?
-              This action cannot be undone.
+              Delete{" "}
+              <span className="font-medium text-foreground">
+                {listing.title}
+              </span>
+              ? This action cannot be undone.
             </p>
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={onClose}>

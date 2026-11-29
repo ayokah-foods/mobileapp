@@ -210,7 +210,7 @@ export default function SellerItemCreatePage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-screen-xl space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6">
       <Link
         href="/seller/items"
         className="inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-foreground"
@@ -245,7 +245,7 @@ export default function SellerItemCreatePage() {
           </p>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[21rem]">
+        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-84">
           <Button
             type="button"
             variant="outline"

@@ -227,6 +227,24 @@ export interface SellerListingCreatePayload {
   attributes: Record<string, string[]> | null;
 }
 
+export interface SellerPricePreview {
+  currency: string;
+  regular_price: number | null;
+  sales_price: number | null;
+}
+
+export async function previewSellerPrices(
+  payload: { regular_price: string | null; sales_price: string | null },
+  signal?: AbortSignal,
+): Promise<SellerPricePreview> {
+  const { data } = await apiClient.post<SellerPricePreview>(
+    "/listings/seller/price-preview",
+    payload,
+    { signal },
+  );
+  return data;
+}
+
 export interface BulkListingUploadResponse {
   message: string;
   total_rows_detected: number;
