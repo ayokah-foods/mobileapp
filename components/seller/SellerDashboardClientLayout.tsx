@@ -84,7 +84,7 @@ const sellerNavigation: SellerNavItem[] = [
       { label: "All Orders", href: "/seller/orders", icon: ShoppingBasket },
       {
         label: "Returns",
-        href: "/seller/returns",
+        href: "/seller/orders/returns",
         icon: PackageArrowBendUpLeft,
       },
     ],

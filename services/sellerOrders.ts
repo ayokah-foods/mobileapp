@@ -34,9 +34,37 @@ export interface SellerOrderPage {
   offset: number;
 }
 
+export interface SellerOrderSummary {
+  order_count: number;
+  sold_orders: number;
+  pending_orders: number;
+  processing_orders: number;
+  shipped_orders: number;
+  delivered_orders: number;
+  cancelled_orders: number;
+  refunded_orders: number;
+  refunded_units: number;
+  currencies: {
+    currency: string;
+    order_item_value: number;
+    sold_item_value: number;
+    pending_item_value: number;
+    processing_item_value: number;
+    shipped_item_value: number;
+    delivered_item_value: number;
+    cancelled_item_value: number;
+    refunded_item_value: number;
+  }[];
+}
+
+export async function fetchSellerOrderSummary(signal?: AbortSignal) {
+  const { data } = await apiClient.get<SellerOrderSummary>("/shops/me/orders/summary", { signal });
+  return data;
+}
+
 export async function fetchSellerOrders(offset: number, signal?: AbortSignal) {
   const { data } = await apiClient.get<SellerOrderPage>("/shops/me/orders", {
-    params: { limit: 20, offset },
+    params: { limit: 10, offset },
     signal,
   });
   return data;
