@@ -301,7 +301,6 @@ export default function SellerItemSingleForm({
     availableTo: "",
   }));
   const [images, setImages] = useState<SelectedImage[]>([]);
-  const [imageError, setImageError] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
@@ -311,7 +310,6 @@ export default function SellerItemSingleForm({
     data: SellerPricePreview | null;
     error: string | null;
   } | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
   const [isVariationOptionsOpen, setIsVariationOptionsOpen] = useState(false);
@@ -485,11 +483,11 @@ export default function SellerItemSingleForm({
     if (selectedFiles.length === 0) return;
 
     if (selectedFiles.some((file) => !file.type.startsWith("image/"))) {
-      setImageError("Choose image files only.");
+      toast.error("Choose image files only.");
       return;
     }
     if (images.length + selectedFiles.length > 7) {
-      setImageError("A listing can have no more than 7 images.");
+      toast.error("A listing can have no more than 7 images.");
       return;
     }
 
@@ -499,14 +497,11 @@ export default function SellerItemSingleForm({
       return { file, previewUrl };
     });
     setImages((current) => [...current, ...selectedImages]);
-    setImageError(null);
-    setSubmitError(null);
   }
 
   function removeImage(previewUrl: string) {
     URL.revokeObjectURL(previewUrl);
     objectUrls.current.delete(previewUrl);
-    setImageError(null);
     setImages((current) =>
       current.filter((image) => image.previewUrl !== previewUrl),
     );
@@ -524,11 +519,15 @@ export default function SellerItemSingleForm({
     event.target.value = "";
     if (!file) return;
     if (!file.type.startsWith("video/")) {
-      setVideoError("Choose a valid video file.");
+      const message = "Choose a valid video file.";
+      setVideoError(message);
+      toast.error(message);
       return;
     }
     if (file.size === 0 || file.size > 50 * 1024 * 1024) {
-      setVideoError("Video files must be 50 MB or smaller. Use a link for larger videos.");
+      const message = "Video files must be 50 MB or smaller. Use a link for larger videos.";
+      setVideoError(message);
+      toast.error(message);
       return;
     }
     releaseVideoPreview();
@@ -594,31 +593,23 @@ export default function SellerItemSingleForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitError(null);
-
-    if (images.length < 2 || images.length > 7) {
-      const message = "Add between 2 and 7 images before creating the item.";
-      setImageError(message);
-      setSubmitError(message);
-      return;
-    }
-    if (videoError) {
-      setSubmitError(videoError);
-      return;
-    }
+    const form = event.currentTarget;
+    const showValidationError = (message: string, selector: string) => {
+      toast.error(message, { id: "seller-item-validation" });
+      const target = form.querySelector<HTMLElement>(selector);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
     const trimmedVideoUrl = videoUrl.trim();
-    if (trimmedVideoUrl && !youtubeVideoId(trimmedVideoUrl)) {
-      const message = "Enter a valid YouTube video link.";
-      setVideoError(message);
-      setSubmitError(message);
-      return;
-    }
     if (!values.title.trim() || values.title.trim().length > 255) {
-      setSubmitError("Enter an item name with 1 to 255 characters.");
+      showValidationError("Enter an item name with 1 to 255 characters.", "#item-name");
       return;
     }
     if (!values.mainCategorySlug || !values.categoryId) {
-      setSubmitError("Choose a main category and one of its subcategories.");
+      showValidationError(
+        "Choose a main category and one of its subcategories.",
+        values.mainCategorySlug ? "#item-subcategory" : "#item-main-category",
+      );
       return;
     }
 
@@ -627,18 +618,18 @@ export default function SellerItemSingleForm({
       ? Number(values.salesPrice)
       : null;
     if (!Number.isFinite(regularPrice) || regularPrice <= 0) {
-      setSubmitError("Enter a regular price greater than zero.");
+      showValidationError("Enter a regular price greater than zero.", "#item-regular-price");
       return;
     }
     if (
       salesPrice !== null &&
       (!Number.isFinite(salesPrice) || salesPrice <= 0)
     ) {
-      setSubmitError("Enter a sale price greater than zero or leave it blank.");
+      showValidationError("Enter a sale price greater than zero or leave it blank.", "#item-sale-price");
       return;
     }
     if (salesPrice !== null && salesPrice > regularPrice) {
-      setSubmitError("Sale price cannot be higher than the regular price.");
+      showValidationError("Sale price cannot be higher than the regular price.", "#item-sale-price");
       return;
     }
     if (
@@ -648,27 +639,28 @@ export default function SellerItemSingleForm({
           values.availableTo &&
           values.availableFrom >= values.availableTo))
     ) {
-      setSubmitError("Enter a valid availability time range.");
+      showValidationError(
+        "Enter a valid availability time range.",
+        values.availableFrom ? "#item-available-until" : "#item-available-from",
+      );
       return;
     }
 
     const stockQuantity = isProduct ? Number(values.stockQuantity) : 0;
     if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
-      setSubmitError("Stock quantity must be a whole number of zero or more.");
+      showValidationError("Stock quantity must be a whole number of zero or more.", "#item-stock");
       return;
     }
-    if (
-      isProduct &&
-      [values.weight, values.length, values.width, values.height].some(
-        (value) => {
-          if (!value.trim()) return false;
-          const number = Number(value);
-          return !Number.isFinite(number) || number < 0;
-        },
-      )
-    ) {
-      setSubmitError(
+    const invalidMeasurement = isProduct
+      ? (["weight", "length", "width", "height"] as const).find((field) => {
+          const value = values[field];
+          return value.trim() !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0);
+        })
+      : undefined;
+    if (invalidMeasurement) {
+      showValidationError(
         "Shipping measurements must be zero or a positive number.",
+        `#item-${invalidMeasurement}`,
       );
       return;
     }
@@ -680,7 +672,19 @@ export default function SellerItemSingleForm({
         )
       : null;
     if (shippingWeightLimitError) {
-      setSubmitError(shippingWeightLimitError);
+      showValidationError(shippingWeightLimitError, "#item-weight");
+      return;
+    }
+    if (images.length < 2 || images.length > 7) {
+      showValidationError("Add between 2 and 7 images before creating the item.", "#item-images");
+      return;
+    }
+    if (videoError) {
+      showValidationError(videoError, "#item-video");
+      return;
+    }
+    if (trimmedVideoUrl && !youtubeVideoId(trimmedVideoUrl)) {
+      showValidationError("Enter a valid YouTube video link.", "#item-video-link");
       return;
     }
 
@@ -763,7 +767,6 @@ export default function SellerItemSingleForm({
       router.replace("/seller/items");
     } catch (error) {
       const message = getErrorMessage(error);
-      setSubmitError(message);
       toast.error(message);
     } finally {
       setIsSubmitting(false);
@@ -874,22 +877,30 @@ export default function SellerItemSingleForm({
   return (
     <form
       onSubmit={handleSubmit}
+      onInvalid={(event) => {
+        event.preventDefault();
+        const target = event.target;
+        if (
+          target instanceof HTMLInputElement &&
+          event.currentTarget.querySelector("input:invalid, select:invalid, textarea:invalid") === target
+        ) {
+          const label = target.getAttribute("aria-label") ?? target.labels?.[0]?.textContent;
+          toast.error(
+            label ? `${label}: ${target.validationMessage}` : target.validationMessage,
+            { id: "seller-item-validation" },
+          );
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }}
       className="space-y-6 rounded-2xl border border-border bg-background p-5 sm:p-7"
     >
-      {submitError && (
-        <p
-          role="alert"
-          className="rounded-xl border border-tertiary/30 bg-background p-4 text-sm text-tertiary"
-        >
-          {submitError}
-        </p>
-      )}
-
       <section className="space-y-4">
         <div>
           <h2 className="font-semibold text-foreground">Item details</h2>
         </div>
         <TextInput
+          id="item-name"
           label="Item name"
           value={values.title}
           onChange={(event) => {
@@ -902,6 +913,7 @@ export default function SellerItemSingleForm({
         />
         <div className="grid gap-4 md:grid-cols-2">
           <SelectDropdown
+            id="item-main-category"
             label="Main category"
             options={categories.map((category) => ({
               label: category.name,
@@ -917,9 +929,10 @@ export default function SellerItemSingleForm({
             disabled={
               isSubmitting || isGeneratingDescription || categories.length === 0
             }
-            required
+            aria-required="true"
           />
           <SelectDropdown
+            id="item-subcategory"
             label="Subcategory"
             options={childCategoryOptions}
             value={values.categoryId}
@@ -947,7 +960,7 @@ export default function SellerItemSingleForm({
               childrenLoading ||
               childCategoryOptions.length === 0
             }
-            required
+            aria-required="true"
           />
         </div>
         {childrenError && (
@@ -1122,6 +1135,7 @@ export default function SellerItemSingleForm({
               £
             </span>
             <TextInput
+              id="item-regular-price"
               aria-label="Regular price in GBP"
               type="text"
               inputMode="decimal"
@@ -1162,6 +1176,7 @@ export default function SellerItemSingleForm({
               £
             </span>
             <TextInput
+              id="item-sale-price"
               aria-label="Sale price in GBP"
               type="text"
               inputMode="decimal"
@@ -1184,6 +1199,7 @@ export default function SellerItemSingleForm({
           </InputGroup>
           {isProduct ? (
             <TextInput
+              id="item-stock"
               label="Stock quantity"
               type="number"
               min="0"
@@ -1278,6 +1294,7 @@ export default function SellerItemSingleForm({
             />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <TextInput
+                id="item-weight"
                 label="Weight"
                 type="number"
                 min={selectedShippingPreset ? "0.01" : "0"}
@@ -1309,6 +1326,7 @@ export default function SellerItemSingleForm({
                 disabled={isSubmitting}
               />
               <TextInput
+                id="item-length"
                 label="Length"
                 type="number"
                 min="0"
@@ -1320,6 +1338,7 @@ export default function SellerItemSingleForm({
                 disabled={isSubmitting}
               />
               <TextInput
+                id="item-width"
                 label="Width"
                 type="number"
                 min="0"
@@ -1331,6 +1350,7 @@ export default function SellerItemSingleForm({
                 disabled={isSubmitting}
               />
               <TextInput
+                id="item-height"
                 label="Height"
                 type="number"
                 min="0"
@@ -1499,6 +1519,7 @@ export default function SellerItemSingleForm({
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextInput
+              id="item-available-from"
               label="Available from"
               type="time"
               value={values.availableFrom}
@@ -1508,6 +1529,7 @@ export default function SellerItemSingleForm({
               disabled={isSubmitting}
             />
             <TextInput
+              id="item-available-until"
               label="Available until"
               type="time"
               value={values.availableTo}
@@ -1520,7 +1542,7 @@ export default function SellerItemSingleForm({
         </section>
       )}
 
-      <section className="space-y-4 border-t border-border pt-6">
+      <section id="item-images" tabIndex={-1} className="space-y-4 border-t border-border pt-6">
         <div>
           <h2 className="font-semibold text-foreground">Listing images</h2>
           <p className="mt-1 text-sm text-muted">
@@ -1532,7 +1554,6 @@ export default function SellerItemSingleForm({
           onChange={handleImageSelection}
           disabled={isSubmitting}
           addDisabled={images.length >= 7}
-          error={imageError ?? undefined}
           minFiles={2}
           maxFiles={7}
           items={images.map((image, index) => ({
@@ -1551,7 +1572,7 @@ export default function SellerItemSingleForm({
         />
       </section>
 
-      <section className="space-y-4 border-t border-border pt-6">
+      <section id="item-video" tabIndex={-1} className="space-y-4 border-t border-border pt-6">
         <div>
           <h2 className="font-semibold text-foreground">Item video (optional)</h2>
           <p className="mt-1 text-sm text-muted">
@@ -1589,6 +1610,7 @@ export default function SellerItemSingleForm({
           )}
           {!videoFile && (
             <TextInput
+              id="item-video-link"
               label="YouTube video link"
               type="url"
               value={videoUrl}
@@ -1602,9 +1624,6 @@ export default function SellerItemSingleForm({
             />
           )}
         </div>
-        {videoError && (
-          <p role="alert" className="text-sm text-tertiary">{videoError}</p>
-        )}
         {(videoFile || videoUrl || videoError) && (
           <Button type="button" variant="outline" onClick={clearVideo} disabled={isSubmitting}>
             Remove video

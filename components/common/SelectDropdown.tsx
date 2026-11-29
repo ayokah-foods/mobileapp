@@ -326,7 +326,7 @@ export const SelectDropdown = forwardRef<
               : `${labelId} ${valueId}`
           }
           aria-describedby={describedBy}
-          aria-required={required || undefined}
+          aria-required={required || buttonProps["aria-required"] || undefined}
           aria-invalid={Boolean(error || requiredError) || undefined}
           onClick={(event) => {
             onClick?.(event);
