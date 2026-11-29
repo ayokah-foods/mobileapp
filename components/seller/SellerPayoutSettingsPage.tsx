@@ -389,7 +389,7 @@ export default function SellerPayoutSettingsPage({
 
   if (loadError) {
     return (
-      <section className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10 sm:px-6">
+      <section className="mx-auto w-full max-w-screen-2xl space-y-4">
         <h2 className="font-heading text-2xl font-bold text-foreground">
           We couldn&apos;t load your payout settings
         </h2>
@@ -408,7 +408,7 @@ export default function SellerPayoutSettingsPage({
   }
 
   return (
-    <div className={embedded ? "space-y-5" : "mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"}>
+    <div className={embedded ? "space-y-5" : "mx-auto w-full max-w-screen-2xl space-y-6"}>
       {!embedded && <header className="flex gap-3 rounded-2xl border border-border bg-background p-5 sm:p-6">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Wallet className="size-5" aria-hidden="true" />

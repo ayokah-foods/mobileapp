@@ -581,7 +581,7 @@ export default function SellerShopSetupPage() {
 
   if (loadError) {
     return (
-      <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-8">
+      <main className="mx-auto w-full max-w-screen-2xl space-y-4">
         <h1 className="text-xl font-semibold text-foreground">
           Couldn&apos;t load your shop
         </h1>
@@ -600,7 +600,7 @@ export default function SellerShopSetupPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <main className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="flex flex-col gap-5 rounded-2xl border border-border bg-background p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="flex gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">

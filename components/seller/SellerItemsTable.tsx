@@ -11,6 +11,7 @@ import {
   Layers3,
   Package,
   Pencil,
+  Plus,
   Search,
   Trash2,
 } from "lucide-react";
@@ -142,8 +143,19 @@ export default function SellerItemsTable({
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-background">
       <header className="flex flex-col gap-4 border-b border-border p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">{heading}</h2>
+        <div className={isOverview ? "w-full" : undefined}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-foreground">{heading}</h2>
+            {(isOverview || mode === "items") && (
+              <Link
+                href="/seller/items/new"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                <Plus size={16} aria-hidden="true" />
+                Add more
+              </Link>
+            )}
+          </div>
           <p className="mt-1 text-sm text-muted">{description}</p>
         </div>
         {!isOverview && (

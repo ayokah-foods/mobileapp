@@ -356,7 +356,7 @@ export default function SellerReviewsPage({
   const totalPages = Math.max(1, Math.ceil((report?.total ?? 0) / PAGE_SIZE));
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header>
         <p className="text-sm font-semibold text-primary">Seller feedback</p>
         <h1 className="mt-1 font-heading text-2xl font-bold text-foreground sm:text-3xl">

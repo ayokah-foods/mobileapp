@@ -40,7 +40,7 @@ const pageCopy: Record<
   },
   items: {
     heading: "All items",
-    description: "Search, update, and manage the items in your shop.",
+    description: "",
   },
   stock: {
     heading: "Stock management",

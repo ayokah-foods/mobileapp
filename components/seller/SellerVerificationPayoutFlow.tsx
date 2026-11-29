@@ -19,7 +19,7 @@ export function SellerVerificationPayoutFlow() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-7 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-7">
       <header className="space-y-3">
         <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
           <ShieldCheck size={14} aria-hidden="true" />
