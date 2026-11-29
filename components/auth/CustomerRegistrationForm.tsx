@@ -222,7 +222,6 @@ export function CustomerRegistrationForm() {
             Read our{" "}
             <a
               href="https://ayokah.co.uk/terms-condition"
-              target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-primary underline underline-offset-2"
             >
@@ -231,7 +230,6 @@ export function CustomerRegistrationForm() {
             and{" "}
             <a
               href="https://ayokah.co.uk/privacy-policy"
-              target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-primary underline underline-offset-2"
             >

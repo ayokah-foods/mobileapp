@@ -1,5 +1,7 @@
 "use client";
 
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -16,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import toast from "react-hot-toast";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
 import type {
@@ -64,6 +67,25 @@ const typeOptions = [
 ];
 
 const LOW_STOCK_THRESHOLD = 5;
+
+function getFrontendOrigin(): string | null {
+  const domain = process.env.NEXT_PUBLIC_FRONTEND_DOMAIN?.trim();
+  if (!domain) return null;
+  try {
+    const url = new URL(domain);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash
+    ) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
 
 function formatPrice(amount: number, currency: string): string {
   return new Intl.NumberFormat(undefined, {
@@ -139,6 +161,7 @@ export default function SellerItemsTable({
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const firstItem = total === 0 ? 0 : (page - 1) * limit + 1;
   const lastItem = Math.min(page * limit, total);
+  const frontendOrigin = getFrontendOrigin();
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-background">
@@ -188,6 +211,11 @@ export default function SellerItemsTable({
         )}
       </header>
 
+      {!frontendOrigin && (
+        <p role="alert" className="border-b border-border bg-tertiary/5 px-4 py-3 text-sm text-foreground sm:px-5">
+          Item links are unavailable. Configure NEXT_PUBLIC_FRONTEND_DOMAIN as a valid HTTP(S) origin.
+        </p>
+      )}
       <div className="overflow-x-auto" aria-busy={isLoading}>
         <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="bg-surface text-xs font-semibold uppercase tracking-wide text-muted">
@@ -254,6 +282,9 @@ export default function SellerItemsTable({
                   item.stock_quantity < LOW_STOCK_THRESHOLD;
                 const stockIsOut = item.stock_quantity === 0;
                 const showStockAlert = stockIsLow || stockIsOut;
+                const itemUrl = frontendOrigin && item.slug.trim()
+                  ? `${frontendOrigin}/items/${encodeURIComponent(item.slug)}`
+                  : undefined;
 
                 return (
                   <tr
@@ -261,7 +292,21 @@ export default function SellerItemsTable({
                     className="transition-colors hover:bg-surface/60"
                   >
                     <td className="px-4 py-3 sm:px-5">
-                      <div className="flex min-w-56 items-center gap-3">
+                      <a
+                        href={itemUrl}
+                        rel={itemUrl ? "noopener noreferrer" : undefined}
+                        onClick={(event) => {
+                          if (!itemUrl || !Capacitor.isNativePlatform()) return;
+                          event.preventDefault();
+                          void Browser.open({ url: itemUrl }).catch(() => {
+                            toast.error("Could not open the item page. Please try again.");
+                          });
+                        }}
+                        className={[
+                          "flex min-w-56 items-center gap-3 rounded-xl",
+                          itemUrl ? "group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" : "",
+                        ].join(" ")}
+                      >
                         <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface text-muted">
                           {image?.url ? (
                             <Image
@@ -280,12 +325,13 @@ export default function SellerItemsTable({
                             <p
                               className={[
                                 "max-w-56 truncate text-foreground",
+                                itemUrl ? "group-hover:text-primary group-hover:underline" : "",
                                 mode === "stock" && showStockAlert
                                   ? "font-bold"
                                   : "font-medium",
                               ].join(" ")}
                             >
-                            {item.title}
+                              {item.title}
                             </p>
                             {mode === "stock" && showStockAlert && (
                               <span
@@ -303,8 +349,11 @@ export default function SellerItemsTable({
                           <p className="mt-0.5 text-xs text-muted">
                             {item.sku ? `SKU ${item.sku}` : item.slug}
                           </p>
+                          {!item.slug.trim() && (
+                            <p className="mt-0.5 text-xs text-tertiary">Item link unavailable: missing slug.</p>
+                          )}
                         </div>
-                      </div>
+                      </a>
                     </td>
                     <td className="px-4 py-3 capitalize text-muted">{item.type}</td>
                     <td className="px-4 py-3">

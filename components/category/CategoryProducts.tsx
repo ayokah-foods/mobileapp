@@ -305,7 +305,6 @@ export function CategoryProducts({
                   {listing.video_url && (
                     <a
                       href={listing.video_url}
-                      target="_blank"
                       rel="noreferrer"
                       aria-label={`Watch video for ${listing.title}`}
                       title="Watch listing video"

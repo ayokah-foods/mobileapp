@@ -600,7 +600,6 @@ export default function SellerDashboardClientLayout({
             </h1>
             {seller?.slug && (
               <a
-                target="_blank"
                 rel="noopener noreferrer"
                 href={`https://ayokah.co.uk/shop/${encodeURIComponent(seller.slug)}`}
                 className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

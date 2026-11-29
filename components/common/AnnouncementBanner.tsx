@@ -46,7 +46,6 @@ export function AnnouncementBanner() {
       <a
         href={banner.cta_url}
         className={className}
-        target="_blank"
         rel="noopener noreferrer"
       >
         {image}
@@ -75,7 +74,6 @@ export function AnnouncementBanner() {
         <a
           href={banner.cta_url}
           className="ayokah-announcement-banner__cta"
-          target="_blank"
           rel="noopener noreferrer"
         >
           {banner.cta_label}

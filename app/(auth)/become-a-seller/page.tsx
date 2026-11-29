@@ -111,7 +111,6 @@ export default function BecomeASellerPage() {
           . You can also ask our team about payouts or delivery on{" "}
           <a
             href={WHATSAPP_SUPPORT}
-            target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
           >
@@ -225,7 +224,6 @@ export default function BecomeASellerPage() {
               For payout or delivery questions,{" "}
               <a
                 href={WHATSAPP_SUPPORT}
-                target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
               >

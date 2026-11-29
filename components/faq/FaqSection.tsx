@@ -466,7 +466,6 @@ export function FaqSection() {
           <div className="flex flex-wrap items-center gap-3">
             <a
               href={whatsappUrl}
-              target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 touch-manipulation"
             >

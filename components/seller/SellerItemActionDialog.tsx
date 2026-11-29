@@ -1257,7 +1257,6 @@ export default function SellerItemActionDialog({
               ) : videoUrl && videoUrl === listing.video_url ? (
                 <a
                   href={videoUrl}
-                  target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-medium text-primary underline"
                 >

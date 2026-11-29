@@ -108,7 +108,6 @@ export function MobileFooterNav({
       {/* Floating WhatsApp Chat Action on Right Above Footer */}
       <a
         href={whatsappHref}
-        target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with Àyòkáh customer care on WhatsApp"
         className="ayokah-wa-fab md:hidden fixed right-4 z-40 w-14 h-14 rounded-full border border-border shadow-lg flex items-center justify-center active:scale-95 transition-transform touch-manipulation"

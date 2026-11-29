@@ -217,7 +217,6 @@ export function DesktopFooter({
               </a>
               <a
                 href={whatsappHref}
-                target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 hover:text-primary transition-colors w-fit"
               >
@@ -241,7 +240,6 @@ export function DesktopFooter({
                       aria-label={label}
                       title={label}
                       className="ayokah-social-link inline-flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-                      target={platform === "phone" ? undefined : "_blank"}
                       rel={
                         platform === "phone" ? undefined : "noopener noreferrer"
                       }

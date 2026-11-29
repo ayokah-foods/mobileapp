@@ -216,7 +216,6 @@ function ReviewCard({
             <a
               key={`${image}-${index}`}
               href={image}
-              target="_blank"
               rel="noreferrer"
               className="relative aspect-square overflow-hidden rounded-xl border border-border bg-surface"
               aria-label={`Open customer review photo ${index + 1}`}
