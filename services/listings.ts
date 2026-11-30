@@ -622,6 +622,7 @@ export async function fetchRecentlyViewedListings(
     "/listings/recently-viewed",
     {
       params: { listing_ids: listingIds.slice(0, 20) },
+      paramsSerializer: { indexes: null },
       headers: getRequestHeaders(requestContext),
       signal,
     },
