@@ -13,6 +13,7 @@ export interface ServiceConversation {
   created_at: string;
   updated_at: string;
   last_message_position: number;
+  closed_at?: string | null;
 }
 
 export interface ServiceMessage {
@@ -124,6 +125,7 @@ export async function startServiceChat(contact: {
   }
   return data;
 }
+
 
 export async function verifyServiceChat(
   listingId: number,

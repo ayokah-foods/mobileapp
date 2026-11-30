@@ -529,21 +529,7 @@ export default function SellerPayoutSettingsPage({
                 placeholder="Your bank or wallet provider"
               />
             )}
-            <TextInput
-              label="Account holder name"
-              value={
-                countryCode === "NG"
-                  ? resolvedAccountName
-                  : form.accountName
-              }
-              readOnly={countryCode === "NG"}
-              onChange={(event) => updateForm("accountName", event.target.value)}
-              minLength={2}
-              maxLength={150}
-              autoComplete="name"
-              error={errors.accountName}
-              required
-            />
+
             <TextInput
               label="Account number or wallet ID"
               type="text"
@@ -567,6 +553,21 @@ export default function SellerPayoutSettingsPage({
               helperText="Re-enter the full identifier to save or update the account."
               required
             />
+              <TextInput
+              label="Account holder name"
+              value={
+                countryCode === "NG"
+                  ? resolvedAccountName
+                  : form.accountName
+              }
+              readOnly={countryCode === "NG"}
+              onChange={(event) => updateForm("accountName", event.target.value)}
+              minLength={2}
+              maxLength={150}
+              autoComplete="name"
+              error={errors.accountName}
+              required
+            />
             {countryCode === "NG" && (
               <Button
                 type="button"
@@ -585,16 +586,7 @@ export default function SellerPayoutSettingsPage({
                   : "Verify bank account"}
               </Button>
             )}
-            <div className="rounded-xl border border-border bg-background px-3.5 py-3 sm:col-span-2">
-              <p className="text-xs font-medium text-muted">
-                Payout country and currency
-              </p>
-              <p className="mt-1 text-sm font-semibold text-foreground">
-                {selectedCountry?.flag ? `${selectedCountry.flag} ` : ""}
-                {selectedCountry?.name ?? countryCode} · {payoutCurrency}
-                {payoutCurrencyName ? ` — ${payoutCurrencyName}` : ""}
-              </p>
-            </div>
+
           </div>
           {countryCode !== "NG" && <div className="grid gap-4 sm:grid-cols-3">
             <TextInput

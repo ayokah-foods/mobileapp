@@ -39,6 +39,7 @@ export function ServiceConversationView({ id, seller = false, onConversation, on
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const closed = Boolean(conversation?.closed_at) || messages.some((message) => message.kind === "booking_completed" || message.kind === "booking_refunded");
   const fileInput = useRef<HTMLInputElement>(null);
   const position = useRef(0);
   const pending = useRef<{ body: string; file: File | null; id: string } | null>(null);
@@ -203,6 +204,10 @@ export function ServiceConversationView({ id, seller = false, onConversation, on
         })}
       </div>
       {error && <p role="alert" className="text-sm text-tertiary">{error}</p>}
+      {closed ? (
+        <p className="rounded-xl bg-surface px-3 py-3 text-center text-sm text-muted">This booking is finished, so the chat is closed.</p>
+      ) : (
+        <>
       {file && <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm"><Paperclip size={16} aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }} aria-label="Remove attachment"><X size={18} aria-hidden="true" /></button></div>}
       <form onSubmit={send} className="flex items-end gap-2">
         <input ref={fileInput} type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" className="hidden" onChange={(event) => {
@@ -230,6 +235,8 @@ export function ServiceConversationView({ id, seller = false, onConversation, on
           {sending ? "Sending..." : "Send"}
         </button>
       </form>
+        </>
+      )}
     </section>
   );
 }

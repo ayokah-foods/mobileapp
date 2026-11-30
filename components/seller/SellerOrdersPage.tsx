@@ -250,6 +250,16 @@ export default function SellerOrdersPage() {
           )}
         </section>
       )}
+      {selectedId !== null && (
+        <button
+          type="button"
+          onClick={() => navigate(null)}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground hover:bg-surface"
+        >
+          <ChevronLeft size={18} aria-hidden="true" /> All orders
+        </button>
+      )}
+
       {!loading && !error && selectedId !== null && order && (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
           <section className="min-w-0 rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-6">
@@ -318,6 +328,11 @@ export default function SellerOrdersPage() {
                       order.customer_phone || "Phone unavailable"
                     )}
                   </p>
+                  {order.customer_email && (
+                    <p className="mt-1 wrap-break-words">
+                      <a href={`mailto:${order.customer_email}`} className="text-primary underline underline-offset-2">{order.customer_email}</a>
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="mt-4 flex gap-3">

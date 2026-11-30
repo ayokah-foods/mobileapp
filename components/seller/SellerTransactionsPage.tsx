@@ -18,6 +18,7 @@ import {
   type SellerTransactionSection,
   type SellerTransactionSummary,
 } from "@/services/sellerTransactions";
+import SellerWithdrawalPanel from "./SellerWithdrawalPanel";
 
 const SECTION_DETAILS: Record<
   SellerTransactionSection,
@@ -359,6 +360,10 @@ export default function SellerTransactionsPage({
             Try again
           </button>
         </div>
+      )}
+
+      {(section === "overview" || section === "payouts") && (
+        <SellerWithdrawalPanel />
       )}
 
       <section aria-label="Financial summary" className="space-y-4">

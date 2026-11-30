@@ -150,6 +150,38 @@ const sellerNavigation: SellerNavItem[] = [
   }, 
 ];
 
+// Hrefs that only make sense for shops that ship physical products.
+const productOnlyHrefs = new Set([
+  "/seller/items/stocks",
+  "/seller/items/variants",
+  "/seller/orders/returns",
+  "/seller/transactions/delivery",
+  "/seller/fulfilment",
+]);
+
+function navigationForServiceShop(items: SellerNavItem[]): SellerNavItem[] {
+  const serviceLabels: Record<string, string> = {
+    "All Items": "All Services",
+    "Add New Item": "Add New Service",
+  };
+  const filtered = items.map((item) => {
+    const children = item.children
+      ?.filter((c) => !productOnlyHrefs.has(c.href))
+      .map((c) => ({ ...c, label: serviceLabels[c.label] ?? c.label }));
+    const labelled =
+      item.key === "items" ? { ...item, label: "Services" } : item;
+    if (!children) return labelled;
+    // A submenu with a single entry is just a link.
+    return { ...labelled, children: children.length > 1 ? children : undefined };
+  });
+  if (!serviceChatEnabled) return filtered;
+  return [
+    ...filtered.slice(0, 3),
+    { key: "chat", label: "Chats", href: "/seller/chat", icon: MessageSquareText },
+    ...filtered.slice(3),
+  ];
+}
+
 const supportEmail = "support@ayokah.co.uk";
 
 function getInitials(name: string): string {
@@ -231,8 +263,9 @@ export default function SellerDashboardClientLayout({
     seller?.email && seller.email !== sellerName
       ? seller.email
       : "Signed in seller";
-  const navigation = seller?.shopType?.toLowerCase() === "service" && serviceChatEnabled
-    ? [...sellerNavigation.slice(0, 3), { key: "chat", label: "Chats", href: "/seller/chat", icon: MessageSquareText }, ...sellerNavigation.slice(3)]
+  const isServiceShop = seller?.shopType?.toLowerCase() === "service";
+  const navigation = isServiceShop
+    ? navigationForServiceShop(sellerNavigation)
     : sellerNavigation;
   const activeParentKey = navigation.find(
     (item) => item.children?.length && isNavItemActive(pathname, item),

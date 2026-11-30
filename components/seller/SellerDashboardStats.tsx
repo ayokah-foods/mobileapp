@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  Clock,
   MessageSquareText,
   Package,
   PoundSterling,
@@ -36,18 +37,20 @@ function SellerStatsCarousel({ stats, loading }: SellerDashboardStatsProps) {
     stats === null || stats.pending_reviews_count === null;
   const pendingReviewsCount = stats?.pending_reviews_count ?? undefined;
 
+  const isService = stats?.shop_type === "service";
+
   const cards: StatCardData[] = [
     {
-      label: "Overall products",
+      label: isService ? "Overall services" : "Overall items",
       value: formatCount(stats?.products_count),
-      detail: "Products in your shop",
+      detail: isService ? "Services in your shop" : "Items in your shop",
       href: "/seller/items",
       icon: Package,
     },
     {
-      label: "Overall sales",
+      label: isService ? "Overall bookings" : "Overall sales",
       value: formatCount(stats?.sales_count),
-      detail: "Items sold in paid orders",
+      detail: isService ? "Services booked and paid" : "Items sold in paid orders",
       href: "/seller/orders",
       icon: TrendingUp,
     },
@@ -55,15 +58,24 @@ function SellerStatsCarousel({ stats, loading }: SellerDashboardStatsProps) {
       label: "Overall revenue",
       value: formatRevenue(stats?.revenue_gbp),
       detail: "Recorded in GBP",
-      href: "/seller/payouts",
+      href: "/seller/transactions",
       icon: PoundSterling,
     },
     {
-      label: "Overall orders",
+      label: isService ? "Overall service orders" : "Overall orders",
       value: formatCount(stats?.orders_count),
-      detail: "Orders containing your items",
+      detail: isService ? "Orders for your services" : "Orders containing your items",
       href: "/seller/orders",
       icon: ShoppingBasket,
+    },
+    {
+      label: isService ? "To complete" : "To fulfil",
+      value: formatCount(stats?.pending_orders_count),
+      detail: isService
+        ? "Paid bookings not yet completed"
+        : "Paid orders not yet delivered",
+      href: "/seller/orders",
+      icon: Clock,
     },
     {
       label: "Pending reviews",

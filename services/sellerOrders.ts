@@ -24,6 +24,7 @@ export interface SellerOrder {
   shipping_fee: number | null;
   customer_name: string | null;
   customer_phone: string | null;
+  customer_email?: string | null;
   shipping_address: Record<string, string | null>;
   items: SellerOrderItem[];
 }
