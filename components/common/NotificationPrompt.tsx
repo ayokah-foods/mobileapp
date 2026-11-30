@@ -3,18 +3,35 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
-import { apiClient } from "@/lib/api";
+import { AUTH_SESSION_UPDATED_EVENT } from "@/services/authSession";
+import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
+import {
+  bindChatAccount,
+  disableNotificationDelivery,
+  newNotificationIntent,
+  PUSH_CHANGE_EVENT,
+  PUSH_PREFERENCE_KEY,
+  PUSH_TOKEN_KEY,
+  saveDeviceToken,
+} from "@/services/serviceChatNotifications";
 
 type Preference = "enabled" | "dismissed" | null;
 type PromptStatus = "idle" | "working" | "error";
 
-const PREFERENCE_KEY = "ayokah_push_preference";
-const TOKEN_KEY = "ayokah_fcm_token";
-const CHANGE_EVENT = "ayokah:push-preference-change";
+const PREFERENCE_KEY = PUSH_PREFERENCE_KEY;
+const TOKEN_KEY = PUSH_TOKEN_KEY;
+const CHANGE_EVENT = PUSH_CHANGE_EVENT;
 
 function subscribeToPreference(callback: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === PREFERENCE_KEY) callback();
+  };
   window.addEventListener(CHANGE_EVENT, callback);
-  return () => window.removeEventListener(CHANGE_EVENT, callback);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, callback);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 function readPreference(): Preference {
@@ -88,7 +105,7 @@ function getWebFirebaseConfig() {
   };
 }
 
-async function getWebMessaging() {
+export async function getWebMessaging() {
   const { config } = getWebFirebaseConfig();
   const { getApps, initializeApp } = await import("firebase/app");
   const firebaseApp = getApps()[0] ?? initializeApp(config);
@@ -96,24 +113,12 @@ async function getWebMessaging() {
   return getMessaging(firebaseApp);
 }
 
-async function saveDeviceToken(token: string, deviceType: string) {
-  await apiClient.post("/notifications/subscriptions", {
-    fcm_token: token,
-    device_type: deviceType,
-    device_meta: {
-      platform: deviceType,
-      language: navigator.language.slice(0, 100),
-    },
-  });
-  window.localStorage.setItem(TOKEN_KEY, token);
-}
-
-async function registerNativeDevice(requestPermission: boolean) {
-  const { PushNotifications } = await import("@capacitor/push-notifications");
-  let permission = await PushNotifications.checkPermissions();
+async function registerNativeDevice(requestPermission: boolean, userId?: number, intent?: string) {
+  const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+  let permission = await FirebaseMessaging.checkPermissions();
 
   if (permission.receive !== "granted" && requestPermission) {
-    permission = await PushNotifications.requestPermissions();
+    permission = await FirebaseMessaging.requestPermissions();
   }
 
   if (permission.receive !== "granted") {
@@ -122,65 +127,12 @@ async function registerNativeDevice(requestPermission: boolean) {
     );
   }
 
-  await new Promise<void>((resolve, reject) => {
-    let completed = false;
-    let registrationListener:
-      | Awaited<ReturnType<typeof PushNotifications.addListener>>
-      | undefined;
-    let errorListener:
-      | Awaited<ReturnType<typeof PushNotifications.addListener>>
-      | undefined;
-    let registrationTimeout: ReturnType<typeof setTimeout> | undefined;
-
-    const finish = async (error?: Error) => {
-      if (completed) return;
-      completed = true;
-      if (registrationTimeout) clearTimeout(registrationTimeout);
-      await registrationListener?.remove();
-      await errorListener?.remove();
-      if (error) reject(error);
-      else resolve();
-    };
-
-    void (async () => {
-      registrationListener = await PushNotifications.addListener(
-        "registration",
-        async ({ value }) => {
-          try {
-            await saveDeviceToken(value, Capacitor.getPlatform());
-            await finish();
-          } catch (error) {
-            await finish(
-              error instanceof Error
-                ? error
-                : new Error("Could not save this device."),
-            );
-          }
-        },
-      );
-      errorListener = await PushNotifications.addListener(
-        "registrationError",
-        ({ error }) => {
-          void finish(new Error(error));
-        },
-      );
-      registrationTimeout = setTimeout(() => {
-        void finish(
-          new Error("Device registration timed out. Please try again."),
-        );
-      }, 30_000);
-      await PushNotifications.register();
-    })().catch((error: unknown) => {
-      void finish(
-        error instanceof Error
-          ? error
-          : new Error("Could not register this device."),
-      );
-    });
-  });
+  const { token } = await FirebaseMessaging.getToken();
+  if (!token) throw new Error("Firebase did not return a device token.");
+  await saveDeviceToken(token, Capacitor.getPlatform(), userId, intent);
 }
 
-async function registerWebDevice(requestPermission: boolean) {
+async function registerWebDevice(requestPermission: boolean, userId?: number, intent?: string) {
   if (!("Notification" in window) || !("serviceWorker" in navigator)) {
     throw new Error("Push notifications are not supported by this browser.");
   }
@@ -219,40 +171,32 @@ async function registerWebDevice(requestPermission: boolean) {
   });
   if (!token) throw new Error("Firebase did not return a browser token.");
 
-  await saveDeviceToken(token, "web");
+  await saveDeviceToken(token, "web", userId, intent);
 }
 
-async function subscribeToNotifications(requestPermission: boolean) {
+async function subscribeToNotifications(requestPermission: boolean, userId?: number, intent?: string) {
   if (Capacitor.isNativePlatform()) {
-    await registerNativeDevice(requestPermission);
+    await registerNativeDevice(requestPermission, userId, intent);
     return;
   }
-  await registerWebDevice(requestPermission);
+  await registerWebDevice(requestPermission, userId, intent);
 }
 
-async function unsubscribeFromNotifications() {
-  const token = window.localStorage.getItem(TOKEN_KEY);
-  if (token) {
-    await apiClient.delete("/notifications/subscriptions", {
-      data: { fcm_token: token },
-    });
-  }
-
-  if (Capacitor.isNativePlatform()) {
-    const { PushNotifications } = await import("@capacitor/push-notifications");
-    await PushNotifications.unregister();
-  } else if (
-    "Notification" in window &&
-    Notification.permission === "granted"
-  ) {
-    const { deleteToken, isSupported } = await import("firebase/messaging");
-    if (await isSupported()) {
-      await deleteToken(await getWebMessaging());
+async function unsubscribeFromNotifications(userId?: number) {
+  await disableNotificationDelivery(async () => {
+    if (Capacitor.isNativePlatform()) {
+      const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+      await FirebaseMessaging.deleteToken();
+    } else if (
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      const { deleteToken, isSupported } = await import("firebase/messaging");
+      if (await isSupported()) {
+        await deleteToken(await getWebMessaging());
+      }
     }
-  }
-
-  window.localStorage.removeItem(TOKEN_KEY);
-  savePreference("dismissed");
+  }, userId);
 }
 
 function getNotificationErrorMessage(error: unknown, fallback: string) {
@@ -269,6 +213,7 @@ function getNotificationErrorMessage(error: unknown, fallback: string) {
 }
 
 export function NotificationPrompt() {
+  const { currentUser } = useMarketplaceCommerce();
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
     getHydrationSnapshot,
@@ -284,6 +229,7 @@ export function NotificationPrompt() {
   const [errorMessage, setErrorMessage] = useState("");
   const automaticRegistrationStarted = useRef(false);
   const isOpen = preference === null || settingsOpen;
+  const hasSavedToken = hydrated && Boolean(window.localStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
     if (preference !== "enabled" || automaticRegistrationStarted.current) {
@@ -291,17 +237,46 @@ export function NotificationPrompt() {
     }
 
     automaticRegistrationStarted.current = true;
-    void subscribeToNotifications(false).catch((error: unknown) => {
+    void subscribeToNotifications(false, currentUser?.id).catch((error: unknown) => {
       console.error("Could not refresh the push notification token.", error);
+      setErrorMessage("Could not refresh notifications. Open notification settings to retry.");
+      setStatus("error");
+      setSettingsOpen(true);
     });
-  }, [preference]);
+  }, [preference, currentUser?.id]);
+
+  useEffect(() => {
+    const onSessionUpdated = () => {
+      const token = window.localStorage.getItem(TOKEN_KEY);
+      if (readPreference() !== "enabled" || !token) return;
+      void bindChatAccount(token).catch((error: unknown) => {
+        console.error("Could not enable chat notifications.", error);
+        setErrorMessage("Could not enable chat notifications for this account.");
+        setStatus("error");
+        setSettingsOpen(true);
+      });
+    };
+    window.addEventListener(AUTH_SESSION_UPDATED_EVENT, onSessionUpdated);
+    return () => window.removeEventListener(AUTH_SESSION_UPDATED_EVENT, onSessionUpdated);
+  }, []);
+
+  useEffect(() => {
+    const token = window.localStorage.getItem(TOKEN_KEY);
+    if (preference !== "enabled" || !token || !currentUser?.id) return;
+    void bindChatAccount(token, currentUser.id).catch((error: unknown) => {
+      console.error("Could not enable chat notifications.", error);
+      setErrorMessage("Could not enable chat notifications for this account.");
+      setStatus("error");
+      setSettingsOpen(true);
+    });
+  }, [currentUser?.id, preference]);
 
   const enableNotifications = async () => {
     setStatus("working");
     setErrorMessage("");
     try {
-      await subscribeToNotifications(true);
-      savePreference("enabled");
+      const intent = newNotificationIntent();
+      await subscribeToNotifications(true, currentUser?.id, intent);
       setSettingsOpen(false);
       setStatus("idle");
     } catch (error) {
@@ -319,7 +294,7 @@ export function NotificationPrompt() {
     setStatus("working");
     setErrorMessage("");
     try {
-      await unsubscribeFromNotifications();
+      await unsubscribeFromNotifications(currentUser?.id);
       setSettingsOpen(false);
       setStatus("idle");
     } catch (error) {
@@ -385,13 +360,17 @@ export function NotificationPrompt() {
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
-              onClick={dismiss}
+              onClick={preference === "enabled" || hasSavedToken ? () => setSettingsOpen(false) : dismiss}
               disabled={status === "working"}
               className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium hover:bg-surface disabled:opacity-60"
             >
-              Not now
+              {preference === "enabled" || hasSavedToken ? "Close" : "Not now"}
             </button>
-            {preference === "enabled" ? (
+            {preference === "enabled" || hasSavedToken ? (
+              <>
+              {status === "error" && (
+                <button type="button" onClick={enableNotifications} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Retry notifications</button>
+              )}
               <button
                 type="button"
                 onClick={disableNotifications}
@@ -402,6 +381,7 @@ export function NotificationPrompt() {
                   ? "Updating..."
                   : "Turn off notifications"}
               </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -416,7 +396,6 @@ export function NotificationPrompt() {
         </section>
       ) : (
         <button
-          hidden={preference === "enabled"}
           type="button"
           onClick={() => setSettingsOpen(true)}
           aria-label="Notification settings"

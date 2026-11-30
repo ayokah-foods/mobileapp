@@ -14,6 +14,7 @@ import { Button } from "@/components/common/Button";
 import { OtpCodeInput } from "@/components/auth/OtpCodeInput";
 import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import { TextInput } from "@/components/common/TextInput";
+import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 import {
   changeAccountPassword,
   getUserAccountProfile,
@@ -47,7 +48,13 @@ function getErrorMessage(error: unknown): string {
 
 type FieldErrors = Record<string, string>;
 
-export default function SellerProfileSettingsPage() {
+export default function AccountSettingsPage({
+  accountType = "seller",
+  allowAccountDeletion = false,
+}: Readonly<{
+  accountType?: "seller" | "customer";
+  allowAccountDeletion?: boolean;
+}>) {
   const [account, setAccount] = useState<UserAccountProfile | null>(null);
   const [accountForm, setAccountForm] = useState({
     firstName: "",
@@ -292,7 +299,7 @@ export default function SellerProfileSettingsPage() {
       >
         <LoaderCircle
           className="size-7 animate-spin text-primary"
-          aria-label="Loading seller profile"
+          aria-label="Loading profile"
         />
       </div>
     );
@@ -321,22 +328,6 @@ export default function SellerProfileSettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-6">
-      <header className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
-        <div className="flex gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <ShieldCheck className="size-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="text-xl font-semibold text-foreground">
-              Profile setup
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-              Update your personal details and protect your account.
-            </p>
-          </div>
-        </div>
-      </header>
-
       {accountError && (
         <p
           role="alert"
@@ -356,7 +347,7 @@ export default function SellerProfileSettingsPage() {
               Personal details
             </h2>
             <p className="mt-1 text-sm leading-6 text-muted">
-              Update the name and phone number associated with your seller
+              Update the name and phone number associated with your {accountType}
               account. Your email address cannot be changed here.
             </p>
           </div>
@@ -574,6 +565,7 @@ export default function SellerProfileSettingsPage() {
         </div>
       )}
 
+      {allowAccountDeletion && <DeleteAccountSection email={account.email} />}
     </div>
   );
 }

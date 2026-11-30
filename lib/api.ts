@@ -57,7 +57,8 @@ apiClient.interceptors.request.use(async (config) => {
 
   if (
     config.url?.startsWith("/auth/") &&
-    config.url !== "/auth/session"
+    config.url !== "/auth/session" &&
+    config.url !== "/auth/refresh-token/chat-device"
   ) {
     return config;
   }
@@ -93,7 +94,8 @@ apiClient.interceptors.response.use(
       !error.config ||
       error.config._authRetried ||
       (error.config.url?.startsWith("/auth/") &&
-        error.config.url !== "/auth/session")
+        error.config.url !== "/auth/session" &&
+        error.config.url !== "/auth/refresh-token/chat-device")
     ) {
       return Promise.reject(error);
     }

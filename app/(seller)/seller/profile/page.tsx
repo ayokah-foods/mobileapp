@@ -1,7 +1,7 @@
-import SellerProfileSettingsPage from "@/components/seller/SellerProfileSettingsPage";
+import AccountSettingsPage from "@/components/account/AccountSettingsPage";
 
 export const instant = false;
 
 export default function SellerProfilePage() {
-  return <SellerProfileSettingsPage />;
+  return <AccountSettingsPage accountType="seller" />;
 }

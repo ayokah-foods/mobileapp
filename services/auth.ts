@@ -304,3 +304,35 @@ export async function loginWithGoogleCode(
   });
   return data;
 }
+
+export async function requestAccountDeleteOtp(): Promise<{ detail: string }> {
+  const { data } = await apiClient.post<{ detail: string }>(
+    "/auth/request-account-delete-otp",
+  );
+  return data;
+}
+
+export async function verifyAccountDeleteOtp(
+  email: string,
+  otp: string,
+): Promise<{ message: string; verification_token: string }> {
+  const { data } = await apiClient.post<{
+    message: string;
+    verification_token: string;
+  }>("/auth/verify-otp", {
+    email,
+    otp,
+    purpose: "account_delete",
+  });
+  return data;
+}
+
+export async function deleteAccount(
+  verificationToken: string,
+): Promise<{ detail: string }> {
+  const { data } = await apiClient.post<{ detail: string }>(
+    "/auth/delete-account",
+    { verification_token: verificationToken },
+  );
+  return data;
+}

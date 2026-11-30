@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Script from "next/script";
 import { AxiosError } from "axios";
 import { Capacitor } from "@capacitor/core";
-import { Button } from "@/components/common/Button";
 import { getGoogleOAuthConfig } from "@/services/auth";
 import { GoogleLogo } from "@/components/auth/ProviderLogos";
+import { SocialButtonFace } from "@/components/auth/SocialButtonFace";
 
 interface GoogleCredentialResponse {
   credential?: string;
@@ -127,84 +127,71 @@ export function GoogleSignInButton({
       text: "continue_with",
       shape: "rectangular",
       logo_alignment: "left",
-      width: Math.min(container.clientWidth || 320, 400),
+      width: Math.max(200, Math.min(container.clientWidth || 320, 400)),
       use_fedcm_for_button: true,
     });
   }, [clientId, enabled, isNative, loading, scriptReady]);
 
   if (loading) {
     return (
-      <Button
+      <button
         type="button"
-        variant="outline"
-        fullWidth
-        loading
-        className="min-h-14 rounded-2xl text-base"
+        disabled
+        aria-label="Signing in with Google"
+        className="block min-w-0 flex-1 rounded-2xl"
       >
-        Signing in with Google…
-      </Button>
+        <SocialButtonFace
+          logo={<GoogleLogo />}
+          label="Signing in with Google…"
+          loading
+        />
+      </button>
     );
   }
 
-  if (!enabled) {
+  if (!enabled || isNative) {
     return (
-      <Button
+      <button
         type="button"
-        variant="outline"
-        fullWidth
-        onClick={onConsentRequired}
-        className="min-h-14 rounded-2xl text-base"
+        onClick={enabled ? onNativeStart : onConsentRequired}
+        aria-label="Continue with Google"
+        className="block min-w-0 flex-1 rounded-2xl"
       >
-        <GoogleLogo />
-        Continue with Google
-      </Button>
-    );
-  }
-
-  if (isNative) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        fullWidth
-        loading={loading}
-        onClick={onNativeStart}
-        className="min-h-14 rounded-2xl text-base"
-      >
-        {!loading && <GoogleLogo />}
-        {loading ? "Opening Google…" : "Continue with Google"}
-      </Button>
+        <SocialButtonFace logo={<GoogleLogo />} label="Continue with Google" />
+      </button>
     );
   }
 
   const isReady = Boolean(clientId && scriptReady && !error);
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 flex-1 space-y-2">
       <Script
         src="https://accounts.google.com/gsi/client"
         strategy="afterInteractive"
         onReady={() => setScriptReady(true)}
         onError={() => setError("Google sign-in could not be loaded.")}
       />
-      {isReady ? (
-        <div
-          ref={buttonContainer}
-          className="flex min-h-14 w-full items-center justify-center overflow-hidden"
-          aria-label="Continue with Google"
+      <div className="relative">
+        <SocialButtonFace
+          logo={<GoogleLogo />}
+          label={
+            error
+              ? "Google sign-in unavailable"
+              : isReady
+                ? "Continue with Google"
+                : "Loading Google sign-in…"
+          }
+          disabled={!isReady}
         />
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          fullWidth
-          disabled
-          className="min-h-14 rounded-2xl text-base"
-        >
-          <GoogleLogo />
-          {error ? "Google sign-in unavailable" : "Loading Google sign-in…"}
-        </Button>
-      )}
+        {isReady && (
+          <div
+            ref={buttonContainer}
+            className="absolute inset-0 flex scale-y-125 items-center justify-center overflow-hidden rounded-2xl opacity-[0.01]"
+            aria-label="Continue with Google"
+          />
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-center text-xs leading-5 text-tertiary">
           {error}

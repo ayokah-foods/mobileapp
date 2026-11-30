@@ -9,6 +9,8 @@ import {
   Timer,
 } from "lucide-react";
 import { ListingWishlistButton } from "@/components/item/ListingPurchaseActions";
+import { StartServiceChat } from "@/components/item/StartServiceChat";
+import { serviceChatEnabled } from "@/services/serviceChat";
 import type {
   ListingPricingModel,
   PublicListingDetail,
@@ -175,7 +177,7 @@ export function ServiceListingDetails({
           </dl>
         )}
 
-        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-4">
+        {serviceChatEnabled ? <StartServiceChat listingId={listing.id} /> : <div className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-4">
           <MessageCircle
             size={20}
             className="mt-0.5 shrink-0 text-primary"
@@ -189,7 +191,7 @@ export function ServiceListingDetails({
               Messaging and booking are not available yet.
             </p>
           </div>
-        </div>
+        </div>}
       </div>
     </section>
   );

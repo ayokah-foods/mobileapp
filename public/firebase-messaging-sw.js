@@ -26,7 +26,9 @@ self.firebase.messaging().onBackgroundMessage((payload) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = new URL(
-    event.notification.data?.url || "/",
+    event.notification.data?.type === "service_chat"
+      ? "/chat"
+      : event.notification.data?.url || "/",
     self.location.origin,
   );
   const safeUrl =

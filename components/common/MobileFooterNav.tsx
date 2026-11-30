@@ -81,7 +81,7 @@ export function MobileFooterNav({
       key: "account",
       label: "Account",
       href: "/account",
-      matchPrefixes: ["/account", "/login", "/track-order"],
+      matchPrefixes: ["/account", "/login", "/track-order", "/chat"],
       Icon: User,
     },
   ];

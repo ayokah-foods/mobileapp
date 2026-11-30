@@ -30,9 +30,12 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
+import { NotificationPrompt } from "@/components/common/NotificationPrompt";
 import { logout } from "@/services/auth";
 import { clearAuthSession, getAuthSession } from "@/services/authSession";
 import { getMySellerShop } from "@/services/sellerOnboarding";
+import { serviceChatEnabled } from "@/services/serviceChat";
+import { PUSH_TOKEN_KEY, resumeChatAccountBindings, suspendChatAccountBindings, withChatDeviceLock } from "@/services/serviceChatNotifications";
 
 export interface SellerSubMenuItem {
   label: string;
@@ -184,6 +187,7 @@ export default function SellerDashboardClientLayout({
     name: string;
     email: string;
     slug: string | null;
+    shopType: string | null;
   } | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -197,12 +201,13 @@ export default function SellerDashboardClientLayout({
           name: session.user.name,
           email: session.user.email,
           slug: null,
+          shopType: null,
         });
         try {
           const shop = await getMySellerShop();
           if (active) {
             setSeller((current) =>
-              current ? { ...current, slug: shop.slug } : current,
+              current ? { ...current, slug: shop.slug, shopType: shop.shop_type } : current,
             );
           }
         } catch (error) {
@@ -226,7 +231,10 @@ export default function SellerDashboardClientLayout({
     seller?.email && seller.email !== sellerName
       ? seller.email
       : "Signed in seller";
-  const activeParentKey = sellerNavigation.find(
+  const navigation = seller?.shopType?.toLowerCase() === "service" && serviceChatEnabled
+    ? [...sellerNavigation.slice(0, 3), { key: "chat", label: "Chats", href: "/seller/chat", icon: MessageSquareText }, ...sellerNavigation.slice(3)]
+    : sellerNavigation;
+  const activeParentKey = navigation.find(
     (item) => item.children?.length && isNavItemActive(pathname, item),
   )?.key;
 
@@ -236,28 +244,34 @@ export default function SellerDashboardClientLayout({
 
   const handleLogout = async () => {
     setLoggingOut(true);
+    suspendChatAccountBindings();
     let serverLogoutFailed = false;
     let deviceClearFailed = false;
     try {
-      await logout();
+      await withChatDeviceLock(async ({ unbindAccount }) => {
+        const token = window.localStorage.getItem(PUSH_TOKEN_KEY);
+        if (token) await unbindAccount(token);
+        try {
+          await logout();
+        } catch (error) {
+          if (serviceChatEnabled) throw error;
+          serverLogoutFailed = true;
+          console.error("Could not clear the server authentication cookies.", error);
+        }
+        try {
+          await clearAuthSession();
+        } catch (error) {
+          console.error("Could not clear the seller session from this device.", error);
+          deviceClearFailed = true;
+        }
+      });
     } catch (error) {
-      serverLogoutFailed = true;
-      console.error(
-        "Could not clear the server authentication cookies.",
-        error,
-      );
+      resumeChatAccountBindings();
+      console.error("Could not complete sign-out.", error);
+      toast.error("Could not complete sign-out. Check your connection and try again.");
+      setLoggingOut(false);
+      return;
     }
-
-    try {
-      await clearAuthSession();
-    } catch (error) {
-      console.error(
-        "Could not clear the seller session from this device.",
-        error,
-      );
-      deviceClearFailed = true;
-    }
-
     if (deviceClearFailed) {
       toast.error("Could not fully clear sign-in data from this device.");
     } else if (serverLogoutFailed) {
@@ -272,7 +286,7 @@ export default function SellerDashboardClientLayout({
 
   // Resolve header title from child match first, then parent match
   const activePageTitle = (() => {
-    for (const item of sellerNavigation) {
+    for (const item of navigation) {
       if (item.children?.length) {
         const matchedChild = [...item.children]
           .sort((a, b) => b.href.length - a.href.length)
@@ -341,7 +355,7 @@ export default function SellerDashboardClientLayout({
 
         {/* Navigation Links & Submenus */}
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {sellerNavigation.map((item) => {
+          {navigation.map((item) => {
             const { key, label, href, icon: Icon, children: subItems } = item;
             const hasChildren = Boolean(subItems && subItems.length > 0);
             const isActive = isNavItemActive(pathname, item);
@@ -564,6 +578,7 @@ export default function SellerDashboardClientLayout({
       </aside>
 
       {/* Main Content Area */}
+      {serviceChatEnabled && <NotificationPrompt />}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="ayokah-header sticky top-0 z-30 w-full">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">

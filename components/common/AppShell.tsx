@@ -12,12 +12,15 @@ import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
+import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import {
   MarketplaceCommerceProvider,
   useMarketplaceCommerce,
 } from "@/hooks/useMarketplaceCommerce";
 import { logout } from "@/services/auth";
 import { clearAuthSession } from "@/services/authSession";
+import { serviceChatEnabled } from "@/services/serviceChat";
+import { PUSH_TOKEN_KEY, resumeChatAccountBindings, suspendChatAccountBindings, withChatDeviceLock } from "@/services/serviceChatNotifications";
 
 const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/become-a-seller",
@@ -37,7 +40,6 @@ const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/confirm-email",
   "/dashboard",
   "/seller",
-  "/account",
   "/admin",
 ];
 
@@ -54,14 +56,26 @@ function MarketplaceHeader({
     useMarketplaceCommerce();
 
   const handleLogout = async () => {
+    suspendChatAccountBindings();
     let serverLogoutFailed = false;
     try {
-      await logout();
-    } catch {
-      serverLogoutFailed = true;
+      await withChatDeviceLock(async ({ unbindAccount }) => {
+        const token = window.localStorage.getItem(PUSH_TOKEN_KEY);
+        if (token) await unbindAccount(token, currentUser?.id);
+        try {
+          await logout();
+        } catch (error) {
+          if (serviceChatEnabled) throw error;
+          serverLogoutFailed = true;
+        }
+        await clearAuthSession();
+      });
+    } catch (error) {
+      resumeChatAccountBindings();
+      console.error("Could not complete sign-out.", error);
+      toast.error("Could not complete sign-out. Check your connection and try again.");
+      return;
     }
-
-    await clearAuthSession();
     router.replace("/");
     router.refresh();
 
@@ -115,6 +129,7 @@ function MarketplaceLayout({
   return (
     <>
       <NativeOAuthRedirectHandler />
+      <NativeChatNotifications />
       {!isStandalonePage && (
         <>
           <AnnouncementBanner />

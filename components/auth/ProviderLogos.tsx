@@ -31,6 +31,10 @@ export function GoogleLogo({ size = 20 }: ProviderLogoProps) {
   );
 }
 
+interface ProviderLogoProps {
+  size?: number;
+}
+
 export function LinkedInLogo({ size = 22 }: ProviderLogoProps) {
   return (
     <svg

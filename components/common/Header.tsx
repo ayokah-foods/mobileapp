@@ -16,10 +16,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  MessageCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo } from "./Logo";
 import { SearchInput } from "./SearchInput";
+import { serviceChatEnabled } from "@/services/serviceChat";
 
 export interface HeaderCategory {
   id: string | number;
@@ -364,7 +366,29 @@ export function Header({
                     )}
 
                     <Link
-                      href="/track-order"
+                      href="/account"
+                      role="menuitem"
+                      onClick={() => setAccountOpen(false)}
+                      className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                    >
+                      <User size={18} className="text-primary shrink-0" />
+                      <span className="flex-1 truncate">Your account</span>
+                    </Link>
+
+                    {serviceChatEnabled && (
+                      <Link
+                        href={isAuthenticated ? "/account/chat" : "/chat"}
+                        role="menuitem"
+                        onClick={() => setAccountOpen(false)}
+                        className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                      >
+                        <MessageCircle size={18} className="text-primary shrink-0" />
+                        <span className="flex-1 truncate">Chats</span>
+                      </Link>
+                    )}
+
+                    <Link
+                      href="/account/track"
                       role="menuitem"
                       onClick={() => setAccountOpen(false)}
                       className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"

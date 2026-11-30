@@ -33,6 +33,7 @@ function errorMessage(error: unknown): string {
 }
 
 function statusLabel(order: SellerOrder): string {
+  if (order.fulfillment_method === "service" && order.status === "delivered") return "Completed";
   if (order.fulfillment_method === "pickup") {
     if (order.status === "shipped") return "Ready for pickup";
     if (order.status === "delivered") return "Collected";
@@ -41,6 +42,7 @@ function statusLabel(order: SellerOrder): string {
 }
 
 function methodLabel(order: SellerOrder): string {
+  if (order.fulfillment_method === "service") return "Service booking";
   if (order.fulfillment_method === "pickup") return "Pickup";
   if (order.fulfillment_method === "seller_self_fulfillment") return "Seller delivery";
   return "Platform delivery or fulfilment unavailable";
@@ -141,7 +143,7 @@ export default function SellerOrdersPage() {
     try {
       setOrder(await updateOrderShippingStatus(order.id, "delivered", code));
       setCode("");
-      toast.success(order.fulfillment_method === "pickup" ? "Pickup confirmed." : "Delivery confirmed.");
+      toast.success(order.fulfillment_method === "service" ? "Service marked as completed." : order.fulfillment_method === "pickup" ? "Pickup confirmed." : "Delivery confirmed.");
     } catch (requestError) {
       toast.error(errorMessage(requestError));
     } finally {
@@ -331,8 +333,8 @@ export default function SellerOrdersPage() {
             </section>
             {order.can_update && (
               <section className="space-y-3 rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-5">
-                <h2 className="font-heading font-bold text-foreground">Update fulfilment</h2>
-                {order.status === "processing" && (
+                <h2 className="font-heading font-bold text-foreground">{order.fulfillment_method === "service" ? "Complete service" : "Update fulfilment"}</h2>
+                {order.status === "processing" && order.fulfillment_method !== "service" && (
                   <>
                     <p className="text-sm leading-6 text-muted">
                       {order.fulfillment_method === "pickup" ? "Mark the order as ready for customer collection." : "Update the order when it is on its way to the customer."}
@@ -342,9 +344,13 @@ export default function SellerOrdersPage() {
                     </button>
                   </>
                 )}
-                {order.status === "shipped" && (
+                {(order.status === "shipped" || order.fulfillment_method === "service") && (
                   <>
-                    <p className="text-sm leading-6 text-muted">Send a code to the customer’s checkout email. Enter it only after they receive the order.</p>
+                    <p className="text-sm leading-6 text-muted">
+                      {order.fulfillment_method === "service"
+                        ? "Send a code to the customer’s email. Enter it once the service is done; you can complete the job before the expected delivery date."
+                        : "Send a code to the customer’s checkout email. Enter it only after they receive the order."}
+                    </p>
                     <button type="button" disabled={busy} className={`${secondaryClass} w-full`} onClick={() => void requestCode()}>
                       {codeRequested ? "Send another code" : "Send confirmation code"}
                     </button>
@@ -352,7 +358,7 @@ export default function SellerOrdersPage() {
                       <label className="block text-sm font-medium text-foreground" htmlFor="delivery-code">Customer confirmation code</label>
                       <input id="delivery-code" value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required className="min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />
                       <button type="submit" disabled={busy} className={`${buttonClass} w-full`}>
-                        {order.fulfillment_method === "pickup" ? "Confirm collected" : "Confirm delivered"}
+                        {order.fulfillment_method === "service" ? "Mark service completed" : order.fulfillment_method === "pickup" ? "Confirm collected" : "Confirm delivered"}
                       </button>
                     </form>
                   </>

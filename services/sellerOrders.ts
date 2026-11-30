@@ -18,7 +18,8 @@ export interface SellerOrder {
   created_at: string;
   currency: string;
   status: string;
-  fulfillment_method: "seller_self_fulfillment" | "pickup" | "unavailable";
+  fulfillment_method: "seller_self_fulfillment" | "pickup" | "service" | "unavailable";
+  order_type?: "product" | "service";
   can_update: boolean;
   shipping_fee: number | null;
   customer_name: string | null;

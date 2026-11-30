@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AxiosError } from "axios";
 import { ArrowRight, Eye, EyeOff, LogIn } from "lucide-react";
 import toast from "react-hot-toast";
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { Button } from "@/components/common/Button";
 import { TextInput } from "@/components/common/TextInput";
 import { loginSeller } from "@/services/auth";
@@ -49,7 +50,7 @@ export function LoginForm() {
 
   return (
     <section className="space-y-6" aria-labelledby="login-heading">
-      <header> 
+      <header>
         <h1
           id="login-heading"
           className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl"
@@ -110,6 +111,14 @@ export function LoginForm() {
           <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </form>
+
+      <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted">
+        <span className="h-px flex-1 bg-border" />
+        or
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <SocialAuthButtons />
 
       <div className="space-y-2 text-center text-sm text-muted">
         <p>

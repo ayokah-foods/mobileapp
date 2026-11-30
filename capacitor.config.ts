@@ -15,6 +15,15 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: "automatic",
   },
+  experimental: {
+    ios: {
+      spm: {
+        packageOptions: {
+          "@capacitor-firebase/messaging": { symlink: true },
+        },
+      },
+    },
+  },
 };
 
 export default config;
