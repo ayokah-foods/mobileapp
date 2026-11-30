@@ -51,6 +51,7 @@ const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Refund & Return Policy", href: "/returns" },
   { label: "Become a Seller", href: "/become-a-seller" },
+  { label: "Service Provider", href: "/service-provider" },
 ];
 
 const subscribeToYear = () => () => {};
