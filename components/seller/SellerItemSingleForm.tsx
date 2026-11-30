@@ -1594,11 +1594,11 @@ export default function SellerItemSingleForm({
             className="aspect-video w-full max-w-xs rounded-xl bg-black"
           />
         )}
-        <div className={`grid gap-4 ${!videoFile && !videoUrl ? "sm:grid-cols-2" : ""}`}>
+        <div className={`grid gap-4 ${!videoFile && !videoUrl ? "sm:grid-cols-1" : ""}`}>
           {!videoUrl && (
             <label className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground ${isSubmitting ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-surface"}`}>
               <Upload size={17} aria-hidden="true" />
-              {videoFile ? "Choose another video" : "Upload video"}
+              {videoFile ? "Replace this video" : "Upload video"}
               <input
                 type="file"
                 accept="video/*"
