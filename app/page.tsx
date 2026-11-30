@@ -1,5 +1,26 @@
-export default function Home() {
+import { headers } from "next/headers";
+import { HomeCategoryRows } from "@/components/home/HomeCategoryRows";
+
+export const instant = false;
+
+export default async function Home() {
+  const requestHeaders = await headers();
+  const countryCode =
+    requestHeaders.get("cf-ipcountry") ??
+    requestHeaders.get("x-vercel-ip-country") ??
+    requestHeaders.get("cloudfront-viewer-country") ??
+    requestHeaders.get("x-country-code");
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black"></div>
+    <div className="flex-1 bg-background">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
+        <HomeCategoryRows
+          context={{
+            forwardedFor: requestHeaders.get("x-forwarded-for"),
+            countryCode,
+          }}
+        />
+      </div>
+    </div>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, PackageSearch, Play, Star } from "lucide-react";
+import { ArrowDown, PackageSearch } from "lucide-react";
+import { ListingCard } from "./ListingCard";
 import { Button } from "@/components/common/Button";
 import { SearchInput } from "@/components/common/SearchInput";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
@@ -30,20 +30,7 @@ interface CategoryProductsProps {
   categorySlug?: string;
   countryCode?: string | null;
   initialPage: CategoryListingsPage;
-}
-
-function formatCurrency(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-    }).format(amount);
-  } catch (error) {
-    if (error instanceof RangeError) {
-      return `${currency} ${amount.toFixed(2)}`;
-    }
-    throw error;
-  }
+  initialListingType?: ListingTypeFilter;
 }
 
 export function CategoryProducts({
@@ -51,10 +38,11 @@ export function CategoryProducts({
   categorySlug,
   countryCode,
   initialPage,
+  initialListingType = "all",
 }: CategoryProductsProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [listingType, setListingType] = useState<ListingTypeFilter>("all");
+  const [listingType, setListingType] = useState<ListingTypeFilter>(initialListingType);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const timeoutId = window.setTimeout(
@@ -99,7 +87,7 @@ export function CategoryProducts({
     },
     initialPageParam: 0,
     initialData:
-      !debouncedSearch && listingType === "all"
+      !debouncedSearch && listingType === initialListingType
         ? { pages: [initialPage], pageParams: [0] }
         : undefined,
     getNextPageParam: (lastPage) => {
@@ -243,101 +231,9 @@ export function CategoryProducts({
 
       {!isPending && !error && listings.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {listings.map((listing) => {
-            const image =
-              listing.images.find((item) => item.is_primary)?.url ??
-              listing.images[0]?.url;
-            const price =
-              listing.display_sales_price ?? listing.display_regular_price;
-            const discountPercent =
-              listing.display_sales_price !== null &&
-              listing.display_regular_price > 0
-                ? Math.round(
-                    ((listing.display_regular_price -
-                      listing.display_sales_price) /
-                      listing.display_regular_price) *
-                      100,
-                  )
-                : 0;
-
-            return (
-              <article
-                key={listing.id}
-                className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
-              >
-                <div className="relative aspect-4/5 overflow-hidden bg-surface">
-                  <Link
-                    href={`/item/${encodeURIComponent(listing.slug)}`}
-                    aria-label={`View ${listing.title}`}
-                    className="group absolute inset-0"
-                  >
-                    {image ? (
-                      <Image
-                        src={image}
-                        alt={listing.title}
-                        fill
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                        unoptimized
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center text-muted">
-                        <PackageSearch size={34} aria-hidden="true" />
-                      </div>
-                    )}
-                    {listing.type === "service" && (
-                      <span className="absolute left-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-foreground">
-                        Service
-                      </span>
-                    )}
-                    <div className="absolute right-2 top-2 flex flex-col items-end gap-1.5">
-                     
-                      {discountPercent > 0 && (
-                        <span className="rounded-full bg-tertiary px-2 py-1 text-[11px] font-bold text-tertiary-foreground shadow-sm sm:px-2.5 sm:py-1.5 sm:text-xs">
-                          {discountPercent}% off
-                        </span>
-                      )}
-                    </div>
-                    <span className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 translate-y-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground opacity-0 shadow-lg transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 group-active:translate-y-0 group-active:opacity-100">
-                      View now
-                    </span>
-                  </Link>
-                  {listing.video_url && (
-                    <a
-                      href={listing.video_url}
-                      rel="noreferrer"
-                      aria-label={`Watch video for ${listing.title}`}
-                      title="Watch listing video"
-                      className="absolute bottom-2 right-2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/90 text-primary shadow-sm transition-colors hover:bg-background"
-                    >
-                      <Play size={17} fill="currentColor" aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-                <div className="px-3 py-2.5 sm:px-4 sm:py-3">
-                  <Link
-                    href={`/item/${encodeURIComponent(listing.slug)}`}
-                    className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    <h3 className="line-clamp-1 min-h-5 text-sm font-semibold text-foreground sm:line-clamp-2 sm:min-h-10">
-                      {listing.title}
-                    </h3>
-                    <p className="mt-1.5 font-bold text-primary">
-                      {formatCurrency(price, listing.display_currency)}
-                    </p>
-                    {listing.display_sales_price !== null && (
-                      <p className="text-xs text-muted line-through">
-                        {formatCurrency(
-                          listing.display_regular_price,
-                          listing.display_currency,
-                        )}
-                      </p>
-                    )}
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
+          {listings.map((listing) => (
+            <ListingCard key={listing.id} listing={listing} />
+          ))}
         </div>
       )}
 
