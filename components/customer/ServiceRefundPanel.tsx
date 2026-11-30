@@ -36,7 +36,7 @@ export function ServiceRefundPanel({ order }: Readonly<{ order: CustomerOrder }>
     return (
       <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
         The 12-hour refund window has passed. For help with this booking,{" "}
-        <Link href="/contact" className="font-semibold text-primary underline">
+        <Link href="/contact-us" className="font-semibold text-primary underline">
           contact support
         </Link>
         .

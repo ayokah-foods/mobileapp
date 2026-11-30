@@ -32,15 +32,15 @@ const DEFAULT_COMPANY_LINKS: FooterLinkItem[] = [
   { label: "Services", href: "/items?type=service" },
   { label: "Products", href: "/items?type=product" },
   { label: "Categories", href: "/categories" },
-  { label: "Contact Us", href: "/contact" },
-  { label: "About Us", href: "/about" },
+  { label: "Contact Us", href: "/contact-us" },
+  { label: "About Us", href: "/about-us" },
 ];
 
 const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
   { label: "FAQ", href: "/faq" },
   { label: "Cart", href: "/cart" },
   { label: "Report item", href: "/report-item" },
-  { label: "Track Order", href: "/track-order" },
+  { label: "Track Order", href: "/account/track" },
   { label: "How to order item", href: "/how-to-order" },
   { label: "Shipping & Delivery", href: "/shipping" },
 ];
@@ -49,7 +49,7 @@ const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
   { label: "Cookie Policy", href: "/cookies" },
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms & Conditions", href: "/terms" },
-  { label: "Refund & Return Policy", href: "/refunds" },
+  { label: "Refund & Return Policy", href: "/returns" },
   { label: "Become a Seller", href: "/become-a-seller" },
 ];
 

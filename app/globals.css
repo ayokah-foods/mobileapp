@@ -186,6 +186,36 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .ayokah-about-hero {
+    background:
+      radial-gradient(
+        circle at top right,
+        color-mix(in srgb, var(--primary) 12%, transparent),
+        transparent 55%
+      ),
+      radial-gradient(
+        circle at bottom left,
+        color-mix(in srgb, var(--secondary) 10%, transparent),
+        transparent 55%
+      ),
+      var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .auth-promo-panel {
+    position: relative;
+    overflow: hidden;
+  }
+
+  @media (min-width: 768px) {
+    .auth-promo-panel {
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      max-height: 100dvh;
+    }
+  }
+
   .ayokah-announcement-banner {
     position: relative;
     isolation: isolate;

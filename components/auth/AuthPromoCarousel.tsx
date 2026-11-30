@@ -44,14 +44,12 @@ export function AuthPromoCarousel() {
   const activeSlide = slides[currentIndex];
   const showControls = slides.length > 1;
   const moveSlide = (direction: -1 | 1) => {
-    setActiveIndex(
-      (currentIndex + direction + slides.length) % slides.length,
-    );
+    setActiveIndex((currentIndex + direction + slides.length) % slides.length);
   };
 
   return (
     <aside
-      className="auth-promo-panel"
+      className="auth-promo-panel relative overflow-hidden md:sticky md:top-0 md:h-dvh"
       aria-label="Àyòkáh seller stories"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -168,9 +166,7 @@ export function AuthPromoCarousel() {
               </button>
             </div>
           ) : isPending ? (
-            <p className="text-xs text-primary-foreground/70">
-              Loading…
-            </p>
+            <p className="text-xs text-primary-foreground/70">Loading…</p>
           ) : null}
         </div>
       )}

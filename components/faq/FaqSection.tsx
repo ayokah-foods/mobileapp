@@ -474,7 +474,7 @@ export function FaqSection() {
             </a>
 
             <Link
-              href="/contact"
+              href="/contact-us"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-foreground hover:bg-surface touch-manipulation"
             >
               <Mail size={18} aria-hidden="true" />

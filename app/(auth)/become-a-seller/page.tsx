@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BadgeCheck,
   Boxes,
-  BriefcaseBusiness,
   CircleHelp,
   Store,
 } from "lucide-react";
@@ -70,10 +69,7 @@ export default function BecomeASellerPage() {
   return (
     <div className="space-y-10">
       <section aria-labelledby="seller-hero-heading">
-        <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          <BriefcaseBusiness size={14} aria-hidden="true" />
-          Sell on Àyòkáh
-        </p>
+
         <h1
           id="seller-hero-heading"
           className="mt-5 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl"
