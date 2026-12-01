@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,6 +42,7 @@ import {
 } from "@/services/listings";
 import { fetchPublicShopBySlug, type PublicShop } from "@/services/shops";
 import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
+import { TextInput } from "@/components/common/TextInput";
 import { Radio } from "@/components/common/Radio";
 import { Button } from "@/components/common/Button";
 import {
@@ -73,6 +74,11 @@ interface ShippingForm {
   placeId: string;
 }
 
+type AutomaticDeliveryMethod = Extract<
+  FulfillmentMethod,
+  "platform_fulfillment" | "seller_self_fulfillment"
+>;
+
 interface PaymentDetails {
   clientSecret: string;
   publishableKey: string;
@@ -101,6 +107,19 @@ function getApiErrorMessage(error: unknown): string {
   }
   if (error instanceof Error) return error.message;
   return "Checkout could not be started. Please try again.";
+}
+
+function isSellerDeliveryUnavailable(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) {
+    return false;
+  }
+
+  const detail: unknown = error.response.data?.detail;
+  return (
+    detail ===
+      "Seller delivery is unavailable for this address or order. Choose platform delivery or pickup." ||
+    detail === "Seller delivery is not available for this checkout."
+  );
 }
 
 function parseAttributes(value: string | undefined): Record<string, string> | null {
@@ -327,6 +346,9 @@ export function CheckoutClient({
   const [fulfillmentMethod, setFulfillmentMethod] = useState<
     FulfillmentMethod | ""
   >("");
+  const [deliveryMethod, setDeliveryMethod] =
+    useState<AutomaticDeliveryMethod>("platform_fulfillment");
+  const [pickupSelected, setPickupSelected] = useState(false);
   const [form, setForm] = useState<ShippingForm>({
     email: "",
     phone: "",
@@ -340,6 +362,8 @@ export function CheckoutClient({
     postalCode: "",
     placeId: "",
   });
+  const lastAutoQuoteKey = useRef<string | null>(null);
+  const sellerFallbackPlaceId = useRef<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [payment, setPayment] = useState<PaymentDetails | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -347,6 +371,7 @@ export function CheckoutClient({
     useState<CheckoutInitResponse | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [promoCode, setPromoCode] = useState("");
+  const promoCodeRef = useRef("");
   const stripePromise = useMemo(
     () =>
       payment?.publishableKey ? loadStripe(payment.publishableKey) : null,
@@ -550,15 +575,37 @@ export function CheckoutClient({
     : (displayedCheckout?.discount_amount ?? 0);
   const normalizeLocation = (value: string | null | undefined) =>
     (value ?? "").trim().toLocaleLowerCase();
-  const deliveryLocationMatchesSeller =
-    Boolean(form.city && form.state && checkoutShop?.city && checkoutShop.state) &&
-    normalizeLocation(form.city) === normalizeLocation(checkoutShop?.city) &&
-    normalizeLocation(form.state) === normalizeLocation(checkoutShop?.state);
+  const sellerStateMatchesBuyer = Boolean(
+    form.state.trim() &&
+      checkoutShop?.state?.trim() &&
+      normalizeLocation(form.state) === normalizeLocation(checkoutShop.state),
+  );
+  const preferredDeliveryMethod: AutomaticDeliveryMethod =
+    checkoutShop?.self_fulfillment_enabled && sellerStateMatchesBuyer
+      ? "seller_self_fulfillment"
+      : "platform_fulfillment";
+  useEffect(() => {
+    if (!form.placeId || !checkoutShop || pickupSelected) return;
+
+    const placeKey = `${checkoutShop.id}:${form.placeId}`;
+    const resolvedMethod =
+      sellerFallbackPlaceId.current === placeKey
+        ? "platform_fulfillment"
+        : preferredDeliveryMethod;
+    setDeliveryMethod(resolvedMethod);
+    setFulfillmentMethod(resolvedMethod);
+  }, [
+    checkoutShop,
+    form.placeId,
+    form.state,
+    pickupSelected,
+    preferredDeliveryMethod,
+  ]);
+
   const pickupAvailable = Boolean(
-    deliveryLocationMatchesSeller &&
-      checkoutShop?.address_line &&
-      checkoutShop.city &&
-      checkoutShop.country,
+    checkoutShop?.address_line?.trim() &&
+      checkoutShop.city?.trim() &&
+      checkoutShop.country?.trim(),
   );
   const fulfillmentOptions: {
     method: FulfillmentMethod;
@@ -567,36 +614,23 @@ export function CheckoutClient({
     icon: typeof Truck;
   }[] = [
     {
-      method: "platform_fulfillment",
-      title: "Platform delivery",
-      description: "Deliver to your address using an available courier.",
-      icon: Truck,
+      method: deliveryMethod,
+      title:
+        deliveryMethod === "seller_self_fulfillment"
+          ? "Seller delivery"
+          : "Platform delivery",
+      description:
+        deliveryMethod === "seller_self_fulfillment"
+          ? "The seller delivers to your address using their configured rates."
+          : "Deliver to your address using an available courier.",
+      icon: deliveryMethod === "seller_self_fulfillment" ? Store : Truck,
     },
-    ...(deliveryLocationMatchesSeller &&
-    checkoutShop?.self_fulfillment_enabled
-      ? [
-          {
-            method: "seller_self_fulfillment" as const,
-            title: "Seller delivery",
-            description:
-              "The seller delivers to your address using their configured rates.",
-            icon: Store,
-          },
-        ]
-      : []),
     ...(pickupAvailable && checkoutShop
       ? [
           {
             method: "pickup" as const,
             title: "Pickup",
-            description: `Collect from ${checkoutShop.name}: ${[
-              checkoutShop.address_line,
-              checkoutShop.city,
-              checkoutShop.state,
-              checkoutShop.country,
-            ]
-              .filter(Boolean)
-              .join(", ")}`,
+            description: "Collect from this seller. Pickup details show when selected.",
             icon: Store,
           },
         ]
@@ -607,9 +641,19 @@ export function CheckoutClient({
     setForm((current) => ({ ...current, [name]: value }));
     setCheckoutQuote(null);
     setPromotionPreview(null);
+    setIsQuoting(false);
   };
 
   const updateDeliveryAddress = (address: GooglePlaceAddress | null) => {
+    sellerFallbackPlaceId.current = null;
+    lastAutoQuoteKey.current = null;
+    const nextDeliveryMethod: AutomaticDeliveryMethod =
+      checkoutShop?.self_fulfillment_enabled &&
+      address?.state?.trim() &&
+      checkoutShop.state?.trim() &&
+      normalizeLocation(address.state) === normalizeLocation(checkoutShop.state)
+        ? "seller_self_fulfillment"
+        : "platform_fulfillment";
     setForm((current) => ({
       ...current,
       addressLine: address?.address_line ?? "",
@@ -620,12 +664,17 @@ export function CheckoutClient({
       postalCode: address?.postal_code ?? "",
       placeId: address?.place_id ?? "",
     }));
-    setFulfillmentMethod("");
+    setPickupSelected(false);
+    setDeliveryMethod(nextDeliveryMethod);
+    setFulfillmentMethod(address?.place_id ? nextDeliveryMethod : "");
     setCheckoutQuote(null);
     setCheckoutError(null);
+    setIsQuoting(false);
   };
 
   const updateDeliveryQuery = (value: string) => {
+    sellerFallbackPlaceId.current = null;
+    lastAutoQuoteKey.current = null;
     setForm((current) => ({
       ...current,
       addressLine: value,
@@ -636,60 +685,152 @@ export function CheckoutClient({
       postalCode: "",
       placeId: "",
     }));
+    setPickupSelected(false);
+    setDeliveryMethod("platform_fulfillment");
     setFulfillmentMethod("");
     setCheckoutQuote(null);
     setCheckoutError(null);
+    setIsQuoting(false);
   };
 
-  const checkoutPayload = (
-    method: FulfillmentMethod,
-    code = promoCode,
-  ): Parameters<typeof initializeCheckout>[0] => ({
-    email: form.email,
-    phone: form.phone,
-    first_name: form.firstName,
-    last_name: form.lastName || undefined,
-    fulfillment_method: method,
-    shipping_address:
-      method === "pickup"
-        ? {}
-        : {
-            address_line: form.addressLine,
-            city: form.city,
-            state: form.state || undefined,
-            country: form.country,
-            country_code: form.countryCode,
-            postal_code: form.postalCode || undefined,
-            place_id: form.placeId,
-          },
-    items: checkoutLines,
-    promo_code: code.trim() || undefined,
-  });
+  const checkoutPayload = useCallback(
+    (
+      method: FulfillmentMethod,
+      code = promoCodeRef.current,
+    ): Parameters<typeof initializeCheckout>[0] => ({
+      email: form.email,
+      phone: form.phone,
+      first_name: form.firstName,
+      last_name: form.lastName || undefined,
+      fulfillment_method: method,
+      shipping_address:
+        method === "pickup"
+          ? {}
+          : {
+              address_line: form.addressLine,
+              city: form.city,
+              state: form.state || undefined,
+              country: form.country,
+              country_code: form.countryCode,
+              postal_code: form.postalCode || undefined,
+              place_id: form.placeId,
+            },
+      items: checkoutLines,
+      promo_code: code?.trim() || undefined,
+    }),
+    [checkoutLines, form],
+  );
 
-  const quoteFulfillment = async (method: FulfillmentMethod) => {
-    setFulfillmentMethod(method);
-    setCheckoutQuote(null);
-    setCheckoutError(null);
+  useEffect(() => {
     if (
+      !checkoutShop ||
+      checkoutLines.length === 0 ||
       !form.email.trim() ||
       !form.firstName.trim() ||
       !form.phone.trim() ||
-      !form.placeId
+      !form.placeId ||
+      !form.addressLine.trim() ||
+      !form.city.trim() ||
+      !form.country.trim() ||
+      !form.countryCode
     ) {
       return;
     }
 
-    setIsQuoting(true);
-    try {
-      setCheckoutQuote(await initializeCheckout(checkoutPayload(method)));
-    } catch (error) {
-      setCheckoutError(getApiErrorMessage(error));
-    } finally {
-      setIsQuoting(false);
-    }
-  };
+    const method: FulfillmentMethod =
+      pickupSelected
+        ? "pickup"
+        : sellerFallbackPlaceId.current ===
+            `${checkoutShop.id}:${form.placeId}`
+          ? "platform_fulfillment"
+          : preferredDeliveryMethod;
+    const quoteKey = (quoteMethod: FulfillmentMethod) =>
+      JSON.stringify([
+        checkoutShop.id,
+        quoteMethod,
+        form.email.trim(),
+        form.phone.trim(),
+        form.firstName.trim(),
+        form.lastName.trim(),
+        form.addressLine.trim(),
+        form.city.trim(),
+        form.state.trim(),
+        form.country.trim(),
+        form.countryCode,
+        form.postalCode,
+        form.placeId,
+        checkoutLines,
+      ]);
+    const requestKey = quoteKey(method);
+    if (lastAutoQuoteKey.current === requestKey) return;
+
+    let active = true;
+    const timeoutId = window.setTimeout(() => {
+        lastAutoQuoteKey.current = requestKey;
+      setCheckoutQuote(null);
+      setCheckoutError(null);
+      setIsQuoting(true);
+      setFulfillmentMethod(method);
+      if (method !== "pickup") setDeliveryMethod(method);
+
+      const requestQuote = async () => {
+        let resolvedMethod = method;
+        try {
+          let quote: CheckoutInitResponse;
+          try {
+            quote = await initializeCheckout(checkoutPayload(resolvedMethod));
+          } catch (error) {
+            if (
+              resolvedMethod !== "seller_self_fulfillment" ||
+              !isSellerDeliveryUnavailable(error)
+            ) {
+              throw error;
+            }
+            if (!active) return;
+
+            sellerFallbackPlaceId.current = `${checkoutShop.id}:${form.placeId}`;
+            resolvedMethod = "platform_fulfillment";
+            lastAutoQuoteKey.current = quoteKey(resolvedMethod);
+            setDeliveryMethod(resolvedMethod);
+            setFulfillmentMethod(resolvedMethod);
+            quote = await initializeCheckout(checkoutPayload(resolvedMethod));
+          }
+          if (active) setCheckoutQuote(quote);
+        } catch (error) {
+          if (active) setCheckoutError(getApiErrorMessage(error));
+        } finally {
+          if (active) setIsQuoting(false);
+        }
+      };
+
+      void requestQuote();
+    }, 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    checkoutLines,
+    checkoutPayload,
+    checkoutShop,
+    form.addressLine,
+    form.city,
+    form.country,
+    form.countryCode,
+    form.email,
+    form.firstName,
+    form.lastName,
+    form.placeId,
+    form.phone,
+    form.postalCode,
+    form.state,
+    pickupSelected,
+    preferredDeliveryMethod,
+  ]);
 
   const applyPromotion = async (promotion: EligiblePromotion) => {
+    promoCodeRef.current = promotion.promo_code;
     setPromoCode(promotion.promo_code);
     setCheckoutQuote(null);
     setPromotionPreview(null);
@@ -709,6 +850,7 @@ export function CheckoutClient({
         );
       }
     } catch (error) {
+      promoCodeRef.current = "";
       setPromoCode("");
       setCheckoutError(getApiErrorMessage(error));
     } finally {
@@ -766,7 +908,7 @@ export function CheckoutClient({
       const initialized =
         checkoutQuote?.shipping.method === fulfillmentMethod
           ? checkoutQuote
-          : await initializeCheckout(checkoutPayload(fulfillmentMethod));
+          : await initializeCheckout(checkoutPayload(fulfillmentMethod, promoCode));
       const intent = await createPaymentIntent(
         initialized.checkout_session_id,
       );
@@ -946,12 +1088,53 @@ export function CheckoutClient({
                     onQueryChange={updateDeliveryQuery}
                   />
                   {form.placeId && (
-                    <p className="text-xs text-muted" aria-live="polite">
-                      Delivery area:{" "}
-                      {[form.city, form.state, form.country]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
+                    <div className="space-y-3">
+                      <p className="text-xs text-muted" aria-live="polite">
+                        Review the address details selected from Google Maps.
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <TextInput
+                          label="Street address"
+                          name="addressLine"
+                          value={form.addressLine}
+                          onChange={(event) =>
+                            updateForm("addressLine", event.target.value)
+                          }
+                          autoComplete="address-line1"
+                          maxLength={255}
+                          required
+                          containerClassName="sm:col-span-2"
+                        />
+                        <TextInput
+                          label="City"
+                          name="city"
+                          value={form.city}
+                          readOnly
+                          className="read-only:cursor-default read-only:bg-surface"
+                        />
+                        <TextInput
+                          label="State or region"
+                          name="state"
+                          value={form.state}
+                          readOnly
+                          className="read-only:cursor-default read-only:bg-surface"
+                        />
+                        <TextInput
+                          label="Country"
+                          name="country"
+                          value={form.country}
+                          readOnly
+                          className="read-only:cursor-default read-only:bg-surface"
+                        />
+                        <TextInput
+                          label="Postal code"
+                          name="postalCode"
+                          value={form.postalCode}
+                          readOnly
+                          className="read-only:cursor-default read-only:bg-surface"
+                        />
+                      </div>
+                    </div>
                   )}
                 </section>
 
@@ -973,7 +1156,13 @@ export function CheckoutClient({
                           value={option.method}
                           checked={fulfillmentMethod === option.method}
                           disabled={isQuoting}
-                          onChange={() => void quoteFulfillment(option.method)}
+                          onChange={() => {
+                            setFulfillmentMethod(option.method);
+                            setPickupSelected(option.method === "pickup");
+                            if (option.method !== "pickup") {
+                              setDeliveryMethod(option.method);
+                            }
+                          }}
                           containerClassName={`w-full rounded-xl border p-4 transition-colors ${
                             fulfillmentMethod === option.method
                               ? "border-primary bg-primary/5"
@@ -1010,18 +1199,34 @@ export function CheckoutClient({
                 {fulfillmentMethod === "pickup" && checkoutShop && (
                   <div className="rounded-xl border border-border bg-surface p-4 text-sm">
                     <p className="font-semibold text-foreground">
-                      Pickup location
+                      Pickup location for {checkoutShop.name}
                     </p>
-                    <p className="mt-1 leading-6 text-muted">
-                      {[
-                        checkoutShop.address_line,
-                        checkoutShop.city,
-                        checkoutShop.state,
-                        checkoutShop.country,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
+                    <dl className="mt-2 grid gap-2 leading-6 text-muted sm:grid-cols-2">
+                      <div>
+                        <dt className="font-medium text-foreground">
+                          Street address
+                        </dt>
+                        <dd>{checkoutShop.address_line}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-medium text-foreground">City</dt>
+                        <dd>{checkoutShop.city}</dd>
+                      </div>
+                      {checkoutShop.state && (
+                        <div>
+                          <dt className="font-medium text-foreground">
+                            State or region
+                          </dt>
+                          <dd>{checkoutShop.state}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt className="font-medium text-foreground">
+                          Country
+                        </dt>
+                        <dd>{checkoutShop.country}</dd>
+                      </div>
+                    </dl>
                   </div>
                 )}
 

@@ -118,7 +118,7 @@ export default async function ShopPage({ params }: ShopPageProps) {
         </nav>
 
         <header className="mb-6 overflow-hidden rounded-3xl border border-border bg-surface shadow-sm">
-          <div className="relative h-40 overflow-hidden bg-gradient-to-br from-secondary via-secondary to-primary/40 sm:h-56 lg:h-64">
+          <div className="relative h-40 overflow-hidden bg-linear-to-br from-secondary via-secondary to-primary/40 sm:h-56 lg:h-64">
             {shop.banner_url && (
               <Image
                 src={shop.banner_url}
@@ -131,7 +131,7 @@ export default async function ShopPage({ params }: ShopPageProps) {
             )}
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-secondary/40 via-transparent to-transparent"
+              className="absolute inset-0 bg-linear-to-t from-secondary/40 via-transparent to-transparent"
             />
           </div>
           <div className="px-4 pb-5 sm:px-7 sm:pb-7">
@@ -152,7 +152,7 @@ export default async function ShopPage({ params }: ShopPageProps) {
               </div>
               <div className="min-w-0 flex-1 sm:pb-2">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <h1 className="break-words font-heading text-2xl font-bold leading-tight text-foreground sm:text-3xl">
+                  <h1 className="wrap-break-word font-heading text-2xl font-bold leading-tight text-foreground sm:text-3xl">
                     {shop.name}
                   </h1>
                   {shop.is_verified && (
