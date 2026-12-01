@@ -292,7 +292,7 @@ export function GooglePlaceAutocomplete({
   const helpText =
     error ??
     widgetError ??
-    "Type an address or place and pick a Google Maps suggestion to confirm.";
+    "Type a location and choose a match from the list";
   return (
     <fieldset className="w-full space-y-1.5">
       <legend className="text-sm font-medium text-foreground">{label}</legend>
