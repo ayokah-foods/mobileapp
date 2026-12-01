@@ -59,6 +59,9 @@ export default function CategoriesPage() {
     () => filteredCategories.slice(0, visibleCount),
     [filteredCategories, visibleCount],
   );
+  const firstBannerCategoryId = visibleCategories.find(
+    (category) => category.banner_url,
+  )?.id;
   const hasMore = visibleCategories.length < filteredCategories.length;
 
   useEffect(() => {
@@ -234,6 +237,11 @@ export default function CategoriesPage() {
                           alt=""
                           fill
                           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                          loading={
+                            category.id === firstBannerCategoryId
+                              ? "eager"
+                              : "lazy"
+                          }
                           unoptimized
                           className="object-cover transition-transform duration-300 group-hover:scale-105"
                         />
