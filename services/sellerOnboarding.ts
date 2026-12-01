@@ -63,6 +63,34 @@ export interface SellerShopResponse {
   social_links: Record<string, string> | null;
 }
 
+export function hasSellerShopDescription(
+  description: string | null | undefined,
+): boolean {
+  return Boolean(
+    description
+      ?.replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
+      .trim(),
+  );
+}
+
+export function hasRequiredSellerShopDetails(
+  shop:
+    | Pick<SellerShopResponse, "name" | "primary_category_id" | "description">
+    | null
+    | undefined,
+): boolean {
+  return Boolean(
+    shop &&
+      shop.name.trim().length >= 2 &&
+      shop.name.trim().length <= 150 &&
+      typeof shop.primary_category_id === "number" &&
+      Number.isInteger(shop.primary_category_id) &&
+      shop.primary_category_id > 0 &&
+      hasSellerShopDescription(shop.description),
+  );
+}
+
 export interface SellerProfileResponse {
   id: number;
   user_id: number;

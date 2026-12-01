@@ -33,6 +33,7 @@ import { TextInput } from "@/components/common/TextInput";
 import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
   getMySellerShop,
+  hasSellerShopDescription,
   saveSellerShop,
   uploadSellerShopImage,
   type SellerShopPayload,
@@ -160,6 +161,9 @@ function validateShopForm(
   ) {
     errors.primary_category_id =
       "Choose an active category for this shop type.";
+  }
+  if (!hasSellerShopDescription(form.description)) {
+    errors.description = "Add a description for your shop.";
   }
   if (form.headline.trim().length > 255) {
     errors.headline = "Headline must be 255 characters or fewer.";
@@ -763,6 +767,7 @@ export default function SellerShopSetupPage() {
             value={form.description}
             placeholder="Describe what you sell, who you serve, and what makes your shop special."
             helperText="Formatting is supported; unsafe markup is removed automatically."
+            error={fieldErrors.description}
             onChange={(value) => updateForm("description", value)}
           />
         </section>

@@ -14,14 +14,16 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
+import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
-import { TextArea } from "@/components/common/TextArea";
 import { TextInput } from "@/components/common/TextInput";
 import { getAuthSession } from "@/services/authSession";
 import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
   getMySellerProfile,
   getMySellerShop,
+  hasRequiredSellerShopDetails,
+  hasSellerShopDescription,
   saveSellerShop,
   type SellerShopResponse,
   type SellerShopType,
@@ -65,6 +67,7 @@ export function SellerOnboardingForm() {
   const [shopType, setShopType] = useState<SellerShopType>("product");
   const [categories, setCategories] = useState<RootCategory[]>([]);
   const [categoryId, setCategoryId] = useState("");
+  const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -94,20 +97,16 @@ export function SellerOnboardingForm() {
         if (!active) return;
 
         setShop(loadedShop);
-        if (loadedShop) {
-          setShopType(loadedShop.shop_type);
-          setCategoryId(
-            loadedShop.primary_category_id
-              ? String(loadedShop.primary_category_id)
-              : "",
-          );
-        }
-
-        if (loadedShop) {
-          setStep("complete");
-        } else {
-          setStep("storefront");
-        }
+        setShopType(loadedShop?.shop_type ?? "product");
+        setCategoryId(
+          loadedShop?.primary_category_id
+            ? String(loadedShop.primary_category_id)
+            : "",
+        );
+        setDescription(loadedShop?.description ?? "");
+        setStep(
+          hasRequiredSellerShopDetails(loadedShop) ? "complete" : "storefront",
+        );
       } catch (error) {
         if (active) {
           setLoadError(getErrorMessage(error));
@@ -150,38 +149,60 @@ export function SellerOnboardingForm() {
   const handleShopSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const shopName = String(data.get("shop_name") ?? "").trim();
+    const shopDescription = description.trim();
     const selectedCategory = Number(categoryId);
-    if (!categoryId || !Number.isInteger(selectedCategory)) {
+    if (shopName.length < 2 || shopName.length > 150) {
+      toast.error("Enter a shop name between 2 and 150 characters.");
+      return;
+    }
+    if (
+      !categoryId ||
+      !Number.isInteger(selectedCategory) ||
+      selectedCategory <= 0
+    ) {
       toast.error("Choose the main category that best fits your shop.");
+      return;
+    }
+    if (!hasSellerShopDescription(shopDescription)) {
+      toast.error("Add a description for your shop before continuing.");
       return;
     }
 
     setSubmitting(true);
     try {
       const savedShop = await saveSellerShop({
-        name: String(data.get("shop_name") ?? "").trim(),
+        name: shopName,
         headline: String(data.get("headline") ?? "").trim() || null,
-        description: String(data.get("description") ?? "").trim() || null,
-        address_line: null,
-        city: null,
-        state: null,
-        country: null,
-        country_code: null,
-        postal_code: null,
-        place_id: null,
+        description: shopDescription,
+        address_line: shop?.address_line ?? null,
+        city: shop?.city ?? null,
+        state: shop?.state ?? null,
+        country: shop?.country ?? null,
+        country_code: shop?.country_code ?? null,
+        postal_code: shop?.postal_code ?? null,
+        place_id: shop?.place_id ?? null,
         primary_category_id: selectedCategory,
         logo: null,
         banner: null,
-        vacation_mode: false,
-        vacation_message: null,
-        shop_type: shopType,
-        support_email: null,
-        support_phone: null,
-        social_links: null,
+        vacation_mode: shop?.vacation_mode ?? false,
+        vacation_message: shop?.vacation_message ?? null,
+        shop_type: shop?.shop_type ?? shopType,
+        support_email: shop?.support_email ?? null,
+        support_phone: shop?.support_phone ?? null,
+        social_links: shop?.social_links ?? null,
       });
       setShop(savedShop);
+      setDescription(savedShop.description ?? "");
+      if (!hasRequiredSellerShopDetails(savedShop)) {
+        setStep("storefront");
+        toast.error("Complete your shop name, category, and description.");
+        return;
+      }
       setStep("complete");
-      toast.success("Shop created. Add your first item next.");
+      toast.success(
+        shop ? "Shop details saved." : "Shop created. Add your first item next.",
+      );
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -266,7 +287,7 @@ export function SellerOnboardingForm() {
       {step !== "complete" && (
         <ol
           aria-label="Seller setup progress"
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-1 gap-2"
         >
           {steps.map((item, index) => {
             const Icon = item.icon;
@@ -319,7 +340,8 @@ export function SellerOnboardingForm() {
                 Set up your storefront
               </h2>
               <p className="mt-1 text-sm leading-6 text-muted">
-                Start with the name and category customers will see.
+                Add your shop name, category, and description before
+                continuing.
               </p>
             </div>
             <TextInput
@@ -336,6 +358,7 @@ export function SellerOnboardingForm() {
               <SelectDropdown
                 label="What do you sell?"
                 value={shopType}
+                disabled={Boolean(shop)}
                 onChange={(event) => {
                   const value = event.target.value;
                   if (value === "product" || value === "service") {
@@ -382,16 +405,18 @@ export function SellerOnboardingForm() {
               maxLength={255}
               placeholder="A short introduction to your shop"
             />
-            <TextArea
-              label="Shop description (optional)"
-              name="description"
-              defaultValue={shop?.description ?? ""}
-              rows={4}
+            <RichTextEditor
+              label="Shop description"
+              value={description}
+              onChange={setDescription}
+              helperText="Required before you can access the seller portal."
               placeholder="Tell customers what makes your products or services special"
             />
           </section>
           <Button type="submit" fullWidth loading={submitting}>
-            Create shop and add first item
+            {shop
+              ? "Save shop details and continue"
+              : "Create shop and add first item"}
             <ArrowRight size={17} aria-hidden="true" />
           </Button>
         </form>
