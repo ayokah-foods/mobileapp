@@ -59,12 +59,7 @@ const sellerNavigation: SellerNavItem[] = [
     href: "/seller",
     icon: LayoutDashboard,
   },
-  {
-    key: "report-card",
-    label: "Seller Report Card",
-    href: "/seller/report-card",
-    icon: ChartNoAxesCombined,
-  },
+
   {
     key: "items",
     label: "Items",
@@ -138,7 +133,12 @@ const sellerNavigation: SellerNavItem[] = [
       { label: "Payout activity", href: "/seller/transactions/payouts", icon: BanknoteArrowUp },
     ],
   },
-
+  {
+    key: "report-card",
+    label: "Report Card",
+    href: "/seller/report-card",
+    icon: ChartNoAxesCombined,
+  },
   {
     key: "settings",
     label: "Shop & Profile",
@@ -154,7 +154,7 @@ const sellerNavigation: SellerNavItem[] = [
         icon: BanknoteArrowUp,
       },
     ],
-  }, 
+  },
 ];
 
 // Hrefs that only make sense for shops that ship physical products.

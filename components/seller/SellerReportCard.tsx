@@ -14,7 +14,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Button } from "@/components/common/Button";
+import { Button, SelectDropdown } from "@/components/common";
 import {
   downloadSellerReport,
   emailSellerReport,
@@ -483,29 +483,24 @@ export default function SellerReportCard() {
                 id="seller-weekly-report"
                 className="font-heading text-xl font-bold text-foreground sm:text-2xl"
               >
-                Seller report card
+                Report Card
               </h2>
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
-                Weekly or monthly
-              </span>
             </div>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-              Choose a weekly or monthly view of orders, units, and revenue,
-              then get evidence-backed actions to improve sales.
+              View of orders, units, and revenue, then get evidence-backed actions to improve sales.
             </p>
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-          <label
-            htmlFor="seller-report-period"
-            className="text-xs font-medium text-muted"
-          >
-            Report period
-          </label>
           <div className="flex flex-wrap gap-2">
-            <select
+            <SelectDropdown
               id="seller-report-period"
+              label=""
               value={reportPeriod}
+              options={[
+                { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+              ]}
               onChange={(event) => {
                 if (
                   event.target.value === "weekly" ||
@@ -515,11 +510,9 @@ export default function SellerReportCard() {
                 }
               }}
               disabled={loading || generating}
-              className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
-            >
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-            </select>
+              containerClassName="w-full sm:w-40"
+              className="min-h-10"
+            />
             <Button
               type="button"
               onClick={handleGenerate}
@@ -650,10 +643,6 @@ export default function SellerReportCard() {
                   <h3 className="font-semibold text-foreground">
                     How would you like to keep a copy?
                   </h3>
-                  <p className="mt-1 text-sm text-muted">
-                    Email it to your registered account address or download a
-                    self-contained HTML report you can save or print.
-                  </p>
                   <div className="mt-4 flex flex-wrap gap-3">
                     <Button
                       type="button"
