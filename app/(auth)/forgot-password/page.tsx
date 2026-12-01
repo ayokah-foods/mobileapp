@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 
 export const metadata: Metadata = {
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function ForgotPasswordPage({
+async function ForgotPasswordContent({
   searchParams,
 }: {
   searchParams: Promise<{ email?: string | string[] }>;
@@ -14,4 +15,18 @@ export default async function ForgotPasswordPage({
   const params = await searchParams;
   const email = Array.isArray(params.email) ? params.email[0] : params.email;
   return <ForgotPasswordForm initialEmail={email ?? ""} />;
+}
+
+export default function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string | string[] }>;
+}) {
+  return (
+    <Suspense
+      fallback={<p className="text-sm text-muted">Loading password reset…</p>}
+    >
+      <ForgotPasswordContent searchParams={searchParams} />
+    </Suspense>
+  );
 }
