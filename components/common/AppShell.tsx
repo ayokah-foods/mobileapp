@@ -15,6 +15,8 @@ import { AnnouncementBanner } from "./AnnouncementBanner";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
+import { fetchPublicListings } from "@/services/listings";
+import { recordSearchDemand } from "@/services/searchDemands";
 import {
   MarketplaceCommerceProvider,
   useMarketplaceCommerce,
@@ -90,10 +92,33 @@ function MarketplaceHeader({
     }
   };
 
-  const handleSearch = (query: string) => {
+  const handleSearch = async (query: string) => {
     const trimmed = query.trim();
     if (!trimmed) return;
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+
+    let listing;
+    try {
+      const { items } = await fetchPublicListings({ search: trimmed, limit: 1 });
+      listing = items[0];
+    } catch (error) {
+      console.error("Could not search public listings.", error);
+      toast.error("Search failed. Please try again.");
+      return;
+    }
+
+    try {
+      await recordSearchDemand(trimmed, listing?.id ?? null);
+    } catch (error) {
+      console.error("Could not save search demand for admin review.", error);
+      toast.error("We couldn't save this search for admin review.");
+    }
+
+    if (!listing) {
+      toast.error(`No items found for "${trimmed}". Try another search.`);
+      return;
+    }
+
+    router.push(`/item/${encodeURIComponent(listing.slug)}`);
   };
 
   const handleNavigateCategory = (category: HeaderCategory) => {

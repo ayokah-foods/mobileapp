@@ -602,11 +602,7 @@ export function CheckoutClient({
     preferredDeliveryMethod,
   ]);
 
-  const pickupAvailable = Boolean(
-    checkoutShop?.address_line?.trim() &&
-      checkoutShop.city?.trim() &&
-      checkoutShop.country?.trim(),
-  );
+  const pickupAvailable = checkoutShop?.pickup_available ?? false;
   const fulfillmentOptions: {
     method: FulfillmentMethod;
     title: string;
@@ -630,7 +626,8 @@ export function CheckoutClient({
           {
             method: "pickup" as const,
             title: "Pickup",
-            description: "Collect from this seller. Pickup details show when selected.",
+            description:
+              "Collect from this seller. Exact location details are shared when the order is ready.",
             icon: Store,
           },
         ]
@@ -1199,34 +1196,10 @@ export function CheckoutClient({
                 {fulfillmentMethod === "pickup" && checkoutShop && (
                   <div className="rounded-xl border border-border bg-surface p-4 text-sm">
                     <p className="font-semibold text-foreground">
-                      Pickup location for {checkoutShop.name}
+                      Pickup from {[checkoutShop.state, checkoutShop.country]
+                        .filter(Boolean)
+                        .join(", ")}
                     </p>
-                    <dl className="mt-2 grid gap-2 leading-6 text-muted sm:grid-cols-2">
-                      <div>
-                        <dt className="font-medium text-foreground">
-                          Street address
-                        </dt>
-                        <dd>{checkoutShop.address_line}</dd>
-                      </div>
-                      <div>
-                        <dt className="font-medium text-foreground">City</dt>
-                        <dd>{checkoutShop.city}</dd>
-                      </div>
-                      {checkoutShop.state && (
-                        <div>
-                          <dt className="font-medium text-foreground">
-                            State or region
-                          </dt>
-                          <dd>{checkoutShop.state}</dd>
-                        </div>
-                      )}
-                      <div>
-                        <dt className="font-medium text-foreground">
-                          Country
-                        </dt>
-                        <dd>{checkoutShop.country}</dd>
-                      </div>
-                    </dl>
                   </div>
                 )}
 

@@ -22,6 +22,11 @@ import toast from "react-hot-toast";
 import { Logo } from "./Logo";
 import { SearchInput } from "./SearchInput";
 import { serviceChatEnabled } from "@/services/serviceChat";
+import {
+  addSearchHistoryEntry,
+  loadSearchHistory,
+  saveSearchHistory,
+} from "@/services/searchHistory";
 
 export interface HeaderCategory {
   id: string | number;
@@ -58,6 +63,7 @@ export function Header({
   const [accountOpen, setAccountOpen] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [categoryScrollState, setCategoryScrollState] = useState({
     canScrollLeft: false,
     canScrollRight: false,
@@ -67,6 +73,7 @@ export function Header({
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const categoryRailRef = useRef<HTMLDivElement>(null);
+  const searchHistoryRevision = useRef(0);
 
   // Touch gesture coordinates
   const headerTouchStartY = useRef<number | null>(null);
@@ -109,6 +116,25 @@ export function Header({
       return () => clearTimeout(timer);
     }
   }, [searchOpen]);
+
+  useEffect(() => {
+    let active = true;
+    const revision = searchHistoryRevision.current;
+
+    void loadSearchHistory()
+      .then((history) => {
+        if (active && searchHistoryRevision.current === revision) {
+          setRecentSearches(history);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load recent searches from this device.", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Close account dropdown & search on outside tap/click
   useEffect(() => {
@@ -173,7 +199,18 @@ export function Header({
   };
 
   const handleSearchSubmit = (val: string) => {
-    onSearch?.(val.trim());
+    const query = val.trim();
+    if (!query) return;
+
+    searchHistoryRevision.current += 1;
+    const nextHistory = addSearchHistoryEntry(recentSearches, query);
+    setRecentSearches(nextHistory);
+    setSearchQuery(query);
+    void saveSearchHistory(nextHistory).catch((error: unknown) => {
+      console.error("Could not save recent searches on this device.", error);
+      toast.error("Recent searches could not be saved on this device.");
+    });
+    onSearch?.(query);
   };
 
   const handleLogout = async () => {
@@ -266,6 +303,8 @@ export function Header({
                       value={searchQuery}
                       onChange={setSearchQuery}
                       onSubmitSearch={handleSearchSubmit}
+                      recentSearches={recentSearches}
+                      onSelectRecentSearch={handleSearchSubmit}
                       placeholder="Search African groceries, foods & fashion..."
                     />
                     <button
@@ -500,6 +539,8 @@ export function Header({
                 value={searchQuery}
                 onChange={setSearchQuery}
                 onSubmitSearch={handleSearchSubmit}
+                recentSearches={recentSearches}
+                onSelectRecentSearch={handleSearchSubmit}
                 placeholder="Search groceries, foods, fashion..."
               />
             </div>

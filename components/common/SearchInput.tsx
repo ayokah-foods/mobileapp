@@ -9,6 +9,8 @@ export interface SearchInputProps
   onChange: (value: string) => void;
   onClear?: () => void;
   onSubmitSearch?: (value: string) => void;
+  recentSearches?: string[];
+  onSelectRecentSearch?: (value: string) => void;
   rightSlot?: React.ReactNode;
   containerClassName?: string;
 }
@@ -20,6 +22,8 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       onChange,
       onClear,
       onSubmitSearch,
+      recentSearches = [],
+      onSelectRecentSearch,
       rightSlot,
       placeholder = "Search groceries, food, fashion...",
       className = "",
@@ -84,6 +88,29 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           )}
           {rightSlot}
         </div>
+
+        {value.trim() === "" &&
+          recentSearches.length > 0 &&
+          onSelectRecentSearch && (
+            <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-border bg-background p-2 shadow-xl">
+              <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                Recent searches
+              </p>
+              <ul aria-label="Recent searches">
+                {recentSearches.map((query) => (
+                  <li key={query}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectRecentSearch(query)}
+                      className="min-h-11 w-full rounded-xl px-3 text-left text-sm text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      {query}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
       </div>
     );
   }

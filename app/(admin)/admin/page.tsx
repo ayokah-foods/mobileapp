@@ -1,3 +1,5 @@
+import { AdminSearchDemands } from "@/components/admin/AdminSearchDemands";
+
 export default function AdminPage() {
   return (
     <section className="mx-auto w-full max-w-5xl space-y-4 px-4 py-10 sm:px-6">
@@ -10,6 +12,7 @@ export default function AdminPage() {
       <p className="max-w-2xl text-sm leading-6 text-muted sm:text-base">
         You’re signed in to the administration area.
       </p>
+      <AdminSearchDemands />
     </section>
   );
 }

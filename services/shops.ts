@@ -13,6 +13,7 @@ export interface PublicShop {
   vacation_mode: boolean;
   vacation_message: string | null;
   address_line: string | null;
+  pickup_available: boolean;
   city: string | null;
   state: string | null;
   country: string | null;
