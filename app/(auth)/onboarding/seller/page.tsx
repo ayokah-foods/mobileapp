@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function SellerOnboardingPage() {
   return (
-    <RequireRole role="seller">
+    <RequireRole role="seller" promoteCustomerToSeller>
       <SellerOnboardingForm />
     </RequireRole>
   );

@@ -8,6 +8,7 @@ import {
   HandCoins,
   Repeat2,
 } from "lucide-react";
+import { SellerActionLink } from "@/components/auth/SellerActionLink";
 
 export const metadata: Metadata = {
   title: "Seller fees",
@@ -38,13 +39,6 @@ const feeItems = [
     summary: "Applies to sales of products and services.",
     note: "Electronics: 7%",
   },
-  {
-    title: "Payout transaction fee",
-    icon: HandCoins,
-    value: "5%",
-    summary: "Applies only when a withdrawal is greater than £500.",
-    note: "No fee on withdrawals of £500 or less",
-  },
 ];
 
 export default function SellerFeesPage() {
@@ -58,10 +52,6 @@ export default function SellerFeesPage() {
           <ArrowLeft size={16} aria-hidden="true" />
           Back to selling on Àyòkáh
         </Link>
-        <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          <CircleHelp size={14} aria-hidden="true" />
-          Seller fees
-        </p>
         <h1 className="mt-4 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
           Clear fees, before you get started.
         </h1>
@@ -78,7 +68,7 @@ export default function SellerFeesPage() {
         >
           Fees at a glance
         </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
           {feeItems.map(({ title, icon: Icon, value, summary, note }) => (
             <article
               key={title}
@@ -129,13 +119,14 @@ export default function SellerFeesPage() {
             Àyòkáh.
           </p>
         </div>
-        <Link
-          href="/register?role=seller"
+        <SellerActionLink
           className="mt-4 inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-0"
+          guestLabel="Register to sell"
+          customerLabel="Start seller onboarding"
+          sellerLabel="Seller Portal"
         >
-          Register to sell
           <ArrowRight size={17} aria-hidden="true" />
-        </Link>
+        </SellerActionLink>
       </section>
     </div>
   );

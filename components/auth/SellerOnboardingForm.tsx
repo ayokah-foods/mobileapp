@@ -240,12 +240,6 @@ export function SellerOnboardingForm() {
               Sign in again
             </Link>
           )}
-          <Link
-            href="/register?role=seller"
-            className="inline-flex min-h-12 items-center rounded-xl px-4 text-sm font-semibold text-muted hover:bg-surface hover:text-foreground"
-          >
-            Register as a seller
-          </Link>
         </div>
       </section>
     );

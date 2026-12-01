@@ -490,6 +490,22 @@ export function Header({
                             </span>
                           </Link>
                         )}
+                        {userRole === "customer" && (
+                          <Link
+                            href="/onboarding/seller"
+                            role="menuitem"
+                            onClick={() => setAccountOpen(false)}
+                            className="min-h-11.5 px-4 flex items-center gap-3 text-sm font-medium text-foreground active:bg-surface hover:bg-surface transition-colors touch-manipulation"
+                          >
+                            <Store
+                              size={18}
+                              className="text-primary shrink-0"
+                            />
+                            <span className="flex-1 truncate">
+                              Become a Seller
+                            </span>
+                          </Link>
+                        )}
                         {onLogout && (
                           <button
                             type="button"
@@ -704,17 +720,30 @@ export function Header({
               ))}
             </nav>
 
-            {/* become a seller button here */}
-            <div className="px-4 pt-3  border-border">
-              <Link
-                href="/become-a-seller"
-                onClick={() => setDrawerOpen(false)}
-                className="min-h-11.5 w-full rounded-xl bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 active:opacity-90 touch-manipulation"
-              >
-                <span>Become a Seller</span>
-                <ChevronRight size={16} />
-              </Link>
-            </div>
+            {(!isAuthenticated ||
+              userRole === "customer" ||
+              userRole === "seller") && (
+              <div className="px-4 pt-3 border-border">
+                <Link
+                  href={
+                    !isAuthenticated
+                      ? "/become-a-seller"
+                      : userRole === "seller"
+                        ? "/seller"
+                        : "/onboarding/seller"
+                  }
+                  onClick={() => setDrawerOpen(false)}
+                  className="min-h-11.5 w-full rounded-xl bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 active:opacity-90 touch-manipulation"
+                >
+                  <span>
+                    {userRole === "seller"
+                      ? "Seller Portal"
+                      : "Become a Seller"}
+                  </span>
+                  <ChevronRight size={16} />
+                </Link>
+              </div>
+            )}
 
             {/* Drawer Footer Link */}
             <div className="px-4 pt-3  border-border">

@@ -7,6 +7,7 @@ import {
   CircleHelp,
   Store,
 } from "lucide-react";
+import { SellerActionLink } from "@/components/auth/SellerActionLink";
 
 const WHATSAPP_SUPPORT =
   "https://wa.me/2349018954943?text=Hi%20%C3%80y%C3%B2k%C3%A1h%20team!%20I%20would%20like%20to%20know%20about%20selling%20on%20%C3%80y%C3%B2k%C3%A1h.";
@@ -82,13 +83,14 @@ export default function BecomeASellerPage() {
           the right customers find it.
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Link
-            href="/register?role=seller"
+          <SellerActionLink
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            guestLabel="Register to sell"
+            customerLabel="Start seller onboarding"
+            sellerLabel="Seller Portal"
           >
-            Register to sell
             <ArrowRight size={17} aria-hidden="true" />
-          </Link>
+          </SellerActionLink>
           <Link
             href="/login"
             className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-background px-5 font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -240,13 +242,14 @@ export default function BecomeASellerPage() {
             Start your seller registration and take the next step for your shop.
           </p>
         </div>
-        <Link
-          href="/register?role=seller"
+        <SellerActionLink
           className="mt-4 inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-0"
+          guestLabel="Get started"
+          customerLabel="Start seller onboarding"
+          sellerLabel="Seller Portal"
         >
-          Get started
           <ArrowRight size={17} aria-hidden="true" />
-        </Link>
+        </SellerActionLink>
       </div>
     </div>
   );

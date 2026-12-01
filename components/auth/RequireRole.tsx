@@ -7,6 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import axios from "axios";
 import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import {
+  becomeSeller,
   getCurrentAuthSession,
   refreshLoginSession,
 } from "@/services/auth";
@@ -22,9 +23,11 @@ type CheckState = "checking" | "allowed" | "error";
 
 export function RequireRole({
   role,
+  promoteCustomerToSeller = false,
   children,
 }: Readonly<{
   role: AuthRole;
+  promoteCustomerToSeller?: boolean;
   children: ReactNode;
 }>) {
   const router = useRouter();
@@ -75,7 +78,25 @@ export function RequireRole({
         }
 
         if (!active) return;
-        const accountRole = session.user?.role;
+        let accountRole = session.user?.role;
+        if (!accountRole) {
+          setCheckError(
+            "We couldn’t verify your account role. Please retry or sign in again.",
+          );
+          setCheckState("error");
+          return;
+        }
+
+        if (
+          role === "seller" &&
+          promoteCustomerToSeller &&
+          accountRole === "customer"
+        ) {
+          session = await becomeSeller();
+          await saveAuthSession(session);
+          accountRole = session.user?.role;
+        }
+
         if (!accountRole) {
           setCheckError(
             "We couldn’t verify your account role. Please retry or sign in again.",
@@ -111,7 +132,7 @@ export function RequireRole({
     return () => {
       active = false;
     };
-  }, [retryCount, role, router]);
+  }, [retryCount, role, promoteCustomerToSeller, router]);
 
   if (checkState === "allowed") return children;
 

@@ -257,6 +257,11 @@ export async function getCurrentAuthSession(): Promise<LoginResponse> {
   return data;
 }
 
+export async function becomeSeller(): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>("/auth/become-seller");
+  return data;
+}
+
 export async function logout(): Promise<void> {
   await apiClient.post("/auth/logout");
 }
