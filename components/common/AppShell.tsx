@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, MessagesSquare } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
@@ -240,7 +240,7 @@ function WhatsAppSupportFab({
       title="Chat with support"
       className="ayokah-wa-fab"
     >
-      <MessageCircle size={24} strokeWidth={2.2} aria-hidden="true" />
+      <MessagesSquare size={24} strokeWidth={2.2} aria-hidden="true" />
     </a>
   );
 }
