@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { ListingCollection } from "@/components/item/ListingCollection";
+import { RichTextContent } from "@/components/common/RichTextContent";
 import {
   fetchBoughtTogetherListings,
   fetchCategoryListingsBySlug,
@@ -130,7 +131,7 @@ export function ListingDiscovery({
     queryKey: ["item-bought-together", listing.id, countryCode],
     queryFn: ({ signal }) =>
       fetchBoughtTogetherListings(listing.id, 6, signal, requestContext),
-    enabled: activeTab === "recommendations" && listing.type !== "service",
+    enabled: listing.type !== "service",
     staleTime: 60_000,
   });
 
@@ -153,6 +154,7 @@ export function ListingDiscovery({
   const recommendations = (recommendationsQuery.data?.items ?? [])
     .filter((item) => item.id !== listing.id)
     .slice(0, 10);
+  const recentlyViewed = recentListingsQuery.data?.items ?? [];
   const sellerListings = (sellerListingsQuery.data?.items ?? [])
     .filter((item) => item.id !== listing.id)
     .slice(0, 6);
@@ -217,11 +219,9 @@ export function ListingDiscovery({
           {activeTab === "description" && (
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(250px,0.8fr)]">
               <section aria-labelledby="listing-description-heading">
-                
-                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted">
-                  {getListingDescription(listing)?.trim() ||
-                    "The seller has not added a description yet."}
-                </p>
+                <RichTextContent
+                  content={getListingDescription(listing)?.trim()}
+                />
               </section>
 
               {attributeEntries.length > 0 && (
@@ -265,30 +265,11 @@ export function ListingDiscovery({
 
           {activeTab === "recommendations" && (
             <>
-              <ListingCollection
-                title="Recommended for you"
-                items={recommendations}
-                layout="horizontal"
-                isLoading={recommendationsQuery.isPending}
-                errorMessage={
-                  recommendationsQuery.isError
-                    ? "Recommendations could not be loaded."
-                    : undefined
-                }
-                emptyMessage="No recommendations are available yet."
-              />
-              {listing.type !== "service" && (
+              {recommendations.length > 0 && (
                 <ListingCollection
-                  title="Frequently bought together"
-                  items={boughtTogetherQuery.data?.items ?? []}
+                  title="Recommended for you"
+                  items={recommendations}
                   layout="horizontal"
-                  isLoading={boughtTogetherQuery.isPending}
-                  errorMessage={
-                    boughtTogetherQuery.isError
-                      ? "Frequently bought together listings could not be loaded."
-                      : undefined
-                  }
-                  emptyMessage="No related listings are available yet."
                 />
               )}
             </>
@@ -352,18 +333,28 @@ export function ListingDiscovery({
           ))}
       </section>
 
-       <ListingCollection
-        title="Recently viewed"
-        items={recentListingsQuery.data?.items ?? []}
-        layout="horizontal"
-        isLoading={recentHistoryQuery.isPending || recentListingsQuery.isPending}
-        errorMessage={
-          recentListingsQuery.isError
-            ? "Recently viewed listings could not be loaded."
-            : undefined
-        }
-        emptyMessage="Items you view on this device will appear here."
-      />
+      {listing.type !== "service" && (
+        <ListingCollection
+          title="Frequently bought together"
+          items={boughtTogetherQuery.data?.items ?? []}
+          layout="horizontal"
+          isLoading={boughtTogetherQuery.isPending}
+          errorMessage={
+            boughtTogetherQuery.isError
+              ? "Frequently bought together listings could not be loaded."
+              : undefined
+          }
+          emptyMessage="No related listings are available yet."
+        />
+      )}
+
+      {recentlyViewed.length > 0 && (
+        <ListingCollection
+          title="Recently viewed"
+          items={recentlyViewed}
+          layout="horizontal"
+        />
+      )}
 
       {categorySlug && (
         <ListingCollection

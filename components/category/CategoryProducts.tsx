@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, PackageSearch } from "lucide-react";
@@ -27,7 +28,9 @@ const listingTypeOptions = [
 
 interface CategoryProductsProps {
   categoryName: string;
+  categoryDescription?: string | null;
   categorySlug?: string;
+  parentImageUrl?: string | null;
   countryCode?: string | null;
   initialPage: CategoryListingsPage;
   initialListingType?: ListingTypeFilter;
@@ -35,7 +38,9 @@ interface CategoryProductsProps {
 
 export function CategoryProducts({
   categoryName,
+  categoryDescription,
   categorySlug,
+  parentImageUrl,
   countryCode,
   initialPage,
   initialListingType = "all",
@@ -138,16 +143,44 @@ export function CategoryProducts({
 
   return (
     <section aria-labelledby="category-products-heading">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
+      {parentImageUrl ? (
+        <div className="ayokah-category-hero mb-6">
+          <Image
+            src={parentImageUrl}
+            alt=""
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 1200px"
+            unoptimized
+            className="ayokah-category-hero__image"
+          />
+          <div className="ayokah-category-hero__overlay" />
+          <div className="ayokah-category-hero__content">
+            <p className="ayokah-category-hero__eyebrow">
+              Explore the collection
+            </p>
+            <h2
+              id="category-products-heading"
+              className="ayokah-category-hero__title"
+            >
+              {categoryName}
+            </h2>
+            {categoryDescription?.trim() && (
+              <p className="ayokah-category-hero__description">
+                {categoryDescription}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <h2
             id="category-products-heading"
-            className="font-heading text-2xl font-bold text-foreground"
+            className="font-heading text-xl font-bold text-foreground sm:text-2xl"
           >
             Available listings
           </h2>
         </div>
-      </div>
+      )}
 
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_16rem] md:items-end">
         <SearchInput

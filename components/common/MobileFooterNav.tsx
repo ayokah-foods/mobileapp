@@ -9,19 +9,11 @@ import {
   ShoppingCart,
   Heart,
   User,
-  MessageCircle,
 } from "lucide-react";
-import {
-  buildWhatsAppSupportUrl,
-  type ActiveProductContext,
-} from "@/lib/whatsappSupport";
 
 export interface MobileFooterNavProps {
   cartCount?: number;
   wishlistCount?: number;
-  activeProduct?: ActiveProductContext | null;
-  customerName?: string | null;
-  pageTitle?: string | null;
 }
 
 interface NavTabItem {
@@ -40,9 +32,6 @@ interface NavTabItem {
 export function MobileFooterNav({
   cartCount = 0,
   wishlistCount = 0,
-  activeProduct = null,
-  customerName = null,
-  pageTitle = null,
 }: MobileFooterNavProps) {
   const pathname = usePathname() || "/";
 
@@ -95,32 +84,8 @@ export function MobileFooterNav({
     );
   };
 
-  const whatsappHref = buildWhatsAppSupportUrl({
-    pathname,
-    pageTitle,
-    product: activeProduct,
-    customerName,
-    cartCount,
-  });
-
   return (
     <>
-      {/* Floating WhatsApp Chat Action on Right Above Footer */}
-      <a
-        href={whatsappHref}
-        rel="noopener noreferrer"
-        aria-label="Chat with Àyòkáh customer care on WhatsApp"
-        className="ayokah-wa-fab md:hidden fixed right-4 z-40 w-14 h-14 rounded-full border border-border shadow-lg flex items-center justify-center active:scale-95 transition-transform touch-manipulation"
-      >
-        <MessageCircle size={24} strokeWidth={2.2} aria-hidden="true" />
-        {activeProduct?.title && (
-          <span
-            aria-hidden="true"
-            className="ayokah-wa-fab-badge absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full ring-2 ring-background"
-          />
-        )}
-      </a>
-
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile primary navigation"

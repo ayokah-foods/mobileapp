@@ -21,6 +21,27 @@ export interface ApiCategory extends CategoryIconInput {
   children?: ApiCategory[] | null;
 }
 
+export function findCategoryParent(
+  categories: ApiCategory[],
+  categoryId: number | string,
+  parent: ApiCategory | null = null,
+): ApiCategory | null {
+  for (const category of categories) {
+    if (String(category.id) === String(categoryId)) {
+      return parent;
+    }
+
+    const foundParent = findCategoryParent(
+      category.children ?? [],
+      categoryId,
+      category,
+    );
+    if (foundParent) return foundParent;
+  }
+
+  return null;
+}
+
 export interface FetchCategoriesParams {
   type?: "product" | "service";
   only_active?: boolean;

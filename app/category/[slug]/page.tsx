@@ -6,8 +6,10 @@ import { cache } from "react";
 import { ArrowRight, ArrowUpRight, FolderTree } from "lucide-react";
 import { CategoryProducts } from "@/components/category/CategoryProducts";
 import {
+  fetchCategories,
   fetchCategoryBySlug,
   fetchCategoryChildrenBySlug,
+  findCategoryParent,
 } from "@/services/categories";
 import { fetchCategoryListingsBySlug } from "@/services/listings";
 
@@ -17,6 +19,7 @@ export const instant = false;
 
 type CategoryPageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ view?: string | string[] }>;
 };
 
 const getCategoryBySlug = cache((slug: string) =>
@@ -66,14 +69,44 @@ export async function generateMetadata({
   };
 }
 
-export default async function CategoryPage({ params }: CategoryPageProps) {
-  const { slug } = await params;
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: CategoryPageProps) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const category = await getCategoryBySlug(slug);
 
   if (!category) notFound();
 
-  const children = await getCategoryChildrenBySlug(category.slug);
-  const isProductsPage = category.parent_id != null || children.length === 0;
+  const [children, categories] = await Promise.all([
+    getCategoryChildrenBySlug(category.slug),
+    (async () => {
+      if (category.parent_id == null) return [];
+      try {
+        return await fetchCategories({
+          type:
+            category.type?.toLowerCase() === "service"
+              ? "service"
+              : "product",
+          only_active: false,
+        });
+      } catch (error) {
+        console.error(
+          `Could not load the parent category image for ${category.slug}.`,
+          error,
+        );
+        return [];
+      }
+    })(),
+  ]);
+  const parentCategory =
+    category.parent_id != null
+      ? findCategoryParent(categories, category.id)
+      : null;
+  const requestedView = Array.isArray(query.view) ? query.view[0] : query.view;
+  const showProducts = requestedView === "products";
+  const isProductsPage =
+    showProducts || category.parent_id != null || children.length === 0;
   const requestHeaders = isProductsPage ? await headers() : null;
   const countryCode = requestHeaders
     ? requestHeaders.get("cf-ipcountry") ??
@@ -84,7 +117,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const initialListings = requestHeaders
     ? await fetchCategoryListingsBySlug(
         category.slug,
-        { limit: 20, offset: 0 },
+        {
+          limit: 20,
+          offset: 0,
+          listingType: showProducts ? "product" : undefined,
+        },
         undefined,
         {
           forwardedFor: requestHeaders.get("x-forwarded-for"),
@@ -142,21 +179,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         </nav>
 
         <section className="mb-8 flex flex-col justify-between gap-6 rounded-3xl border border-border bg-linear-to-br from-surface via-background to-surface p-6 shadow-sm sm:flex-row sm:items-end sm:p-8">
-          <div className="max-w-2xl">
-            <span hidden className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-              <FolderTree size={14} aria-hidden="true" />
-              {category.type === "service" ? "Services" : "Products"}
-            </span>
-            <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {category.name}
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted sm:text-base">
-              {category.description?.trim() ||
-                (isProductsPage
-                  ? `Browse ${category.name} listings from trusted Àyòkáh sellers.`
-                  : `Explore ${category.name} and its subcategories from trusted Àyòkáh sellers.`)}
-            </p>
-          </div>
+           
 
         </section>
 
@@ -166,6 +189,15 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             categorySlug={category.slug}
             countryCode={countryCode}
             initialPage={initialListings}
+            initialListingType={showProducts ? "product" : "all"}
+            categoryDescription={
+              category.description?.trim() ||
+              parentCategory?.description?.trim() ||
+              `Discover ${category.name} from trusted Àyòkáh sellers.`
+            }
+            parentImageUrl={
+              parentCategory?.banner_url ?? parentCategory?.icon_url ?? null
+            }
           />
         ) : (
           <section aria-labelledby="subcategory-heading">

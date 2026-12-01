@@ -13,6 +13,19 @@ const ROW_SIZE = 10;
 interface CategoryRow {
   category: RootCategory;
   listings: CategoryListing[];
+  productCount: number;
+}
+
+function shuffleListings(listings: CategoryListing[]): CategoryListing[] {
+  const shuffled = [...listings];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [
+      shuffled[swapIndex],
+      shuffled[index],
+    ];
+  }
+  return shuffled;
 }
 
 async function loadRows(
@@ -20,7 +33,7 @@ async function loadRows(
 ): Promise<CategoryRow[]> {
   let categories: RootCategory[];
   try {
-    categories = await fetchRootCategories();
+    categories = await fetchRootCategories(undefined, "product");
   } catch (error) {
     console.error("Could not load the home page categories.", error);
     return [];
@@ -31,11 +44,17 @@ async function loadRows(
       try {
         const page = await fetchCategoryListingsBySlug(
           category.slug,
-          { limit: ROW_SIZE, offset: 0, listingType: category.type },
+          { limit: ROW_SIZE, offset: 0, listingType: "product" },
           undefined,
           context,
         );
-        return page.items.length ? { category, listings: page.items } : null;
+        return page.items.length
+          ? {
+              category,
+              listings: shuffleListings(page.items),
+              productCount: page.total,
+            }
+          : null;
       } catch (error) {
         console.error(`Could not load listings for ${category.slug}.`, error);
         return null;
@@ -43,12 +62,9 @@ async function loadRows(
     }),
   );
 
-  // Product categories first, then services; the API order is kept within each.
-  const filled = rows.filter((row): row is CategoryRow => row !== null);
-  return [
-    ...filled.filter((row) => row.category.type === "product"),
-    ...filled.filter((row) => row.category.type === "service"),
-  ];
+  return rows
+    .filter((row): row is CategoryRow => row !== null)
+    .sort((left, right) => right.productCount - left.productCount);
 }
 
 export async function HomeCategoryRows({
@@ -81,7 +97,7 @@ export async function HomeCategoryRows({
               {category.name}
             </h2>
             <Link
-              href={`/category/${encodeURIComponent(category.slug)}`}
+              href={`/category/${encodeURIComponent(category.slug)}?view=products`}
               className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               See more

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MessageCircle } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
@@ -13,6 +14,7 @@ import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
+import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
 import {
   MarketplaceCommerceProvider,
   useMarketplaceCommerce,
@@ -116,11 +118,13 @@ function MarketplaceHeader({
 function MarketplaceLayout({
   children,
   isStandalonePage,
+  pathname,
   fallbackCartCount,
   fallbackWishlistCount,
 }: {
   children: React.ReactNode;
   isStandalonePage: boolean;
+  pathname: string;
   fallbackCartCount: number;
   fallbackWishlistCount: number;
 }) {
@@ -146,6 +150,10 @@ function MarketplaceLayout({
       >
         {children}
       </main>
+      <WhatsAppSupportFab
+        pathname={pathname}
+        cartCount={commerce.cartCount}
+      />
       {!isStandalonePage && (
         <>
           <DesktopFooter />
@@ -171,6 +179,44 @@ function MarketplaceLayout({
         }}
       />
     </>
+  );
+}
+
+function WhatsAppSupportFab({
+  pathname,
+  cartCount,
+}: {
+  pathname: string;
+  cartCount: number;
+}) {
+  const defaultHref = buildWhatsAppSupportUrl({ pathname, cartCount });
+
+  const customizeMessage = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const pageHeading = document
+      .querySelector("main h1")
+      ?.textContent?.replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120);
+    const pageTitle = pageHeading || document.title.trim().slice(0, 120) || pathname;
+
+    event.currentTarget.href = buildWhatsAppSupportUrl({
+      pathname,
+      pageTitle,
+      pageUrl: `${window.location.origin}${window.location.pathname}`,
+      cartCount,
+    });
+  };
+
+  return (
+    <a
+      href={defaultHref}
+      onClick={customizeMessage}
+      aria-label="Chat with Àyòkáh support on WhatsApp"
+      title="Chat with support"
+      className="ayokah-wa-fab"
+    >
+      <MessageCircle size={24} strokeWidth={2.2} aria-hidden="true" />
+    </a>
   );
 }
 
@@ -206,6 +252,7 @@ export function AppShell({
       <MarketplaceCommerceProvider>
         <MarketplaceLayout
           isStandalonePage={isStandalonePage}
+          pathname={pathname}
           fallbackCartCount={cartCount}
           fallbackWishlistCount={wishlistCount}
         >

@@ -160,6 +160,105 @@
     outline-color: var(--primary);
   }
 
+  .ayokah-category-hero {
+    position: relative;
+    isolation: isolate;
+    height: 13rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+    background:
+      radial-gradient(
+        circle at top right,
+        color-mix(in srgb, var(--primary) 30%, transparent),
+        transparent 55%
+      ),
+      var(--surface);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--secondary) 12%, transparent);
+  }
+
+  .ayokah-category-hero__image,
+  .ayokah-category-hero__overlay {
+    position: absolute;
+    inset: 0;
+  }
+
+  .ayokah-category-hero__image {
+    z-index: 0;
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+  }
+
+  .ayokah-category-hero__overlay {
+    z-index: 1;
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--secondary) 94%, transparent) 0%,
+        color-mix(in srgb, var(--secondary) 78%, transparent) 52%,
+        color-mix(in srgb, var(--secondary) 35%, transparent) 100%
+      ),
+      linear-gradient(
+        0deg,
+        color-mix(in srgb, var(--secondary) 38%, transparent),
+        transparent 65%
+      );
+  }
+
+  .ayokah-category-hero__content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    min-height: 100%;
+    max-width: 54rem;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(1.25rem, 4vw, 3rem);
+    color: var(--secondary-foreground);
+  }
+
+  .ayokah-category-hero__eyebrow {
+    margin-bottom: 0.5rem;
+    color: color-mix(in srgb, var(--secondary-foreground) 78%, var(--primary));
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .ayokah-category-hero__title {
+    max-width: 48rem;
+    overflow-wrap: anywhere;
+    font-family: var(--font-heading);
+    font-size: clamp(1.75rem, 4vw, 3.5rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+  }
+
+  .ayokah-category-hero__description {
+    max-width: 42rem;
+    margin-top: 0.75rem;
+    color: color-mix(in srgb, var(--secondary-foreground) 90%, var(--primary));
+    font-size: clamp(0.875rem, 1.4vw, 1.125rem);
+    line-height: 1.65;
+  }
+
+  @media (min-width: 640px) {
+    .ayokah-category-hero {
+      height: 16rem;
+      border-radius: 1.75rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .ayokah-category-hero {
+      height: 18rem;
+    }
+  }
+
   /* Bottom mobile navigation bar with safe-area bottom inset */
   .ayokah-bottom-nav {
     padding-bottom: env(safe-area-inset-bottom);
@@ -168,16 +267,57 @@
     color: var(--foreground);
   }
 
-  /* Floating WhatsApp button anchored above the bottom bar + safe area */
+  /* Floating WhatsApp support action */
   .ayokah-wa-fab {
+    position: fixed;
+    z-index: 45;
+    right: 1rem;
     bottom: calc(env(safe-area-inset-bottom) + 5rem);
+    display: grid;
+    width: 3.5rem;
+    height: 3.5rem;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
     background-color: var(--primary);
     color: var(--primary-foreground);
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 32%, transparent);
+    animation: ayokah-wa-fab-pulse 2.8s ease-in-out infinite;
+    transition: transform 180ms ease, box-shadow 180ms ease;
   }
 
-  .ayokah-wa-fab-badge {
-    background-color: var(--tertiary);
-    color: var(--tertiary-foreground);
+  .ayokah-wa-fab:hover {
+    transform: translateY(-2px);
+  }
+
+  .ayokah-wa-fab:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 3px;
+  }
+
+  @keyframes ayokah-wa-fab-pulse {
+    0%,
+    100% {
+      box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+
+    50% {
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 48%, transparent);
+    }
+  }
+
+  @media (min-width: 768px) {
+    .ayokah-wa-fab {
+      right: 1.5rem;
+      bottom: 1.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ayokah-wa-fab {
+      animation: none;
+      transition: none;
+    }
   }
   /* Safe-area aware sticky header */
   .ayokah-header {
