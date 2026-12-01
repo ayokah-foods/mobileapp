@@ -8,6 +8,7 @@ import axios from "axios";
 import {
   BadgeCheck,
   BanknoteArrowUp,
+  ChartNoAxesCombined,
   ChevronDown,
   LayoutDashboard,
   ListChecks,
@@ -57,6 +58,12 @@ const sellerNavigation: SellerNavItem[] = [
     label: "Overview",
     href: "/seller",
     icon: LayoutDashboard,
+  },
+  {
+    key: "report-card",
+    label: "Seller Report Card",
+    href: "/seller/report-card",
+    icon: ChartNoAxesCombined,
   },
   {
     key: "items",
