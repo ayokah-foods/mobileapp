@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { createAvatar } from "@dicebear/core";
+import * as lorelei from "@dicebear/lorelei";
 import {
   Heart,
   LayoutDashboard,
@@ -14,6 +17,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Store,
   Truck,
   type LucideIcon,
 } from "lucide-react";
@@ -72,6 +76,25 @@ export function CustomerAccountShell({
 
   const name =
     currentUser?.name?.trim() || currentUser?.email || "Your account";
+  const currentUserId = currentUser?.id;
+  const avatarSrc = useMemo(
+    () =>
+      currentUserId !== undefined
+        ? createAvatar(lorelei, { seed: String(currentUserId) }).toDataUri()
+        : null,
+    [currentUserId],
+  );
+  const accountNavigation: AccountNavItem[] =
+    currentUser?.role === "customer"
+      ? [
+          ...navigation,
+          {
+            href: "/onboarding/seller",
+            label: "Become a Seller",
+            icon: Store,
+          },
+        ]
+      : navigation;
 
   return (
     <div
@@ -81,9 +104,20 @@ export function CustomerAccountShell({
     >
       <aside className="lg:sticky lg:top-24 lg:self-start">
         <div className="mb-3 hidden items-center gap-3 rounded-3xl border border-border bg-background p-4 lg:flex">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary font-heading text-sm font-bold text-primary-foreground">
-            {getInitials(name)}
-          </span>
+          {avatarSrc ? (
+            <Image
+              src={avatarSrc}
+              alt=""
+              width={44}
+              height={44}
+              unoptimized
+              className="size-11 shrink-0 rounded-2xl bg-primary"
+            />
+          ) : (
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary font-heading text-sm font-bold text-primary-foreground">
+              {getInitials(name)}
+            </span>
+          )}
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-foreground">
               {name}
@@ -98,7 +132,7 @@ export function CustomerAccountShell({
           aria-label="Customer account"
           className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:rounded-3xl lg:border lg:border-border lg:bg-background lg:p-2 [&::-webkit-scrollbar]:hidden"
         >
-          {navigation.map(({ href, label, icon: Icon }) => {
+          {accountNavigation.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
               <Link
