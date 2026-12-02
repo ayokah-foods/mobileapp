@@ -50,6 +50,14 @@ export interface CategoryListing {
 }
 
 export interface PublicListingDetail extends CategoryListing {
+  average_rating: number | null;
+  review_count: number;
+  reviews: {
+    author: string;
+    rating: number;
+    comment: string;
+    created_at: string;
+  }[];
   stock_quantity: number;
   views: number;
   attributes: Record<string, unknown> | null;

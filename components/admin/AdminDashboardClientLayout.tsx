@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Share2,
   Truck,
   X,
   type LucideIcon,
@@ -34,6 +35,12 @@ const adminNavigation: AdminNavItem[] = [
     label: "Seller shipping",
     href: "/admin/shipping-service",
     icon: Truck,
+  },
+  {
+    label: "Integrations",
+    href: "/admin/channels/meta",
+    icon: Share2,
+    badge: "Coming soon",
   },
   {
     label: "Moderation",

@@ -28,6 +28,7 @@ import {
   KazakhTenge,
   type LucideIcon,
   BadgePercent,
+  Share2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
@@ -141,6 +142,32 @@ const sellerNavigation: SellerNavItem[] = [
     label: "Report Card",
     href: "/seller/report-card",
     icon: ChartNoAxesCombined,
+  },
+  {
+    key: "integrations",
+    label: "Integrations",
+    href: "/seller/channels/meta",
+    icon: Share2,
+    children: [
+      {
+        label: "Facebook & Instagram",
+        href: "/seller/channels/meta",
+        icon: Share2,
+        badge: "Coming soon",
+      },
+      {
+        label: "Microsoft Shopping",
+        href: "/seller/channels/meta#microsoft",
+        icon: Share2,
+        badge: "Coming soon",
+      },
+      {
+        label: "Pinterest Catalog",
+        href: "/seller/channels/meta#pinterest",
+        icon: Share2,
+        badge: "Coming soon",
+      },
+    ],
   },
    {
     key: "shipping-service",

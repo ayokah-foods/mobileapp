@@ -138,6 +138,18 @@ export default async function ListingDetailPage({
     requestHeaders.get("cloudfront-viewer-country") ??
     requestHeaders.get("x-country-code");
   const canonicalUrl = `${SITE_URL}/item/${encodeURIComponent(listing.slug)}`;
+  const productReviews = listing.reviews.map((review) => ({
+    "@type": "Review",
+    author: { "@type": "Person", name: review.author },
+    datePublished: review.created_at,
+    reviewBody: review.comment,
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: review.rating,
+      bestRating: 5,
+      worstRating: 1,
+    },
+  }));
   const productJsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": listing.type === "service" ? "Service" : "Product",
@@ -165,6 +177,19 @@ export default async function ListingDetailPage({
           }
         : {}),
     },
+    ...(listing.review_count > 0 &&
+    listing.average_rating !== null
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: listing.average_rating,
+            reviewCount: listing.review_count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
+    ...(productReviews.length ? { review: productReviews } : {}),
   }).replace(/</g, "\\u003c");
 
   return (
@@ -269,18 +294,25 @@ export default async function ListingDetailPage({
 
               {listing.shop && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                    <Star
-                      size={17}
-                      className="fill-primary text-primary"
-                      aria-hidden="true"
-                    />
-                    {listing.shop.average_rating.toFixed(1)}
-                  </span>
-                  <span className="text-muted">
-                    {listing.shop.review_count.toLocaleString()}{" "}
-                    {listing.shop.review_count === 1 ? "review" : "reviews"}
-                  </span>
+                  {listing.review_count > 0 &&
+                  listing.average_rating !== null ? (
+                    <>
+                      <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                        <Star
+                          size={17}
+                          className="fill-primary text-primary"
+                          aria-hidden="true"
+                        />
+                        {listing.average_rating.toFixed(1)}
+                      </span>
+                      <span className="text-muted">
+                        {listing.review_count.toLocaleString()}{" "}
+                        {listing.review_count === 1 ? "review" : "reviews"}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted">No item reviews yet</span>
+                  )}
                   <span className="text-muted" aria-hidden="true">
                     ·
                   </span>
@@ -323,6 +355,68 @@ export default async function ListingDetailPage({
           </section>
           )}
         </div>
+
+        {listing.reviews.length > 0 && (
+          <section
+            aria-labelledby="item-reviews-heading"
+            className="mt-8 rounded-3xl border border-border bg-background p-5 sm:p-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2
+                  id="item-reviews-heading"
+                  className="font-heading text-xl font-bold sm:text-2xl"
+                >
+                  Customer reviews
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Verified purchase reviews for this item.
+                </p>
+              </div>
+              {listing.average_rating !== null && (
+                <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-2 font-semibold text-primary">
+                  <Star
+                    className="size-4 fill-primary"
+                    aria-hidden="true"
+                  />
+                  {listing.average_rating.toFixed(1)} / 5
+                </p>
+              )}
+            </div>
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              {listing.reviews.map((review) => (
+                <article
+                  key={`${review.author}-${review.created_at}`}
+                  className="rounded-2xl bg-surface p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-semibold">{review.author}</p>
+                    <p className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                      <Star
+                        className="size-4 fill-primary"
+                        aria-hidden="true"
+                      />
+                      {review.rating}/5
+                    </p>
+                  </div>
+                  <p className="mt-3 text-sm leading-6 text-foreground">
+                    {review.comment}
+                  </p>
+                  <time
+                    dateTime={review.created_at}
+                    className="mt-3 block text-xs text-muted"
+                  >
+                    {new Intl.DateTimeFormat("en-GB", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    }).format(new Date(review.created_at))}
+                  </time>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         <ListingDiscovery listing={listing} countryCode={countryCode} />
 
