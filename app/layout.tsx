@@ -75,9 +75,6 @@ export const metadata: Metadata = {
     "Ankara fashion",
     "diaspora marketplace",
   ],
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     url: SITE_URL,

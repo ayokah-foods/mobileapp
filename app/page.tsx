@@ -1,7 +1,12 @@
 import { headers } from "next/headers";
+import type { Metadata } from "next";
 import { HomeCategoryRows } from "@/components/home/HomeCategoryRows";
 
 export const instant = false;
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: { url: "https://ayokah.co.uk/" },
+};
 
 export default async function Home() {
   const requestHeaders = await headers();
