@@ -178,13 +178,19 @@ function validateShopForm(
   ];
   if (
     addressFields.some((value) => value.trim()) &&
-    (!form.address_line.trim() || !form.city.trim() || !form.country.trim())
+    (!form.address_line.trim() ||
+      !form.city.trim() ||
+      !form.state.trim() ||
+      !form.country.trim() ||
+      !form.postal_code.trim())
   ) {
     const message =
-      "Enter the street address, city, and country together, or clear the address fields.";
+      "Complete the street address, city, state, country, and postal code.";
     if (!form.address_line.trim()) errors.address_line = message;
     if (!form.city.trim()) errors.city = message;
+    if (!form.state.trim()) errors.state = message;
     if (!form.country.trim()) errors.country = message;
+    if (!form.postal_code.trim()) errors.postal_code = message;
   }
   if (
     addressFields.some((value) => value.trim()) &&
@@ -206,6 +212,9 @@ function validateShopForm(
     errors.country = "Country must be 100 characters or fewer.";
   }
   const email = form.support_email.trim();
+  if (!email) {
+    errors.support_email = "Enter a support email for shipping contact.";
+  }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.support_email = "Enter a valid support email address.";
   }
@@ -916,22 +925,28 @@ export default function SellerShopSetupPage() {
               label="City"
               value={form.city}
               autoComplete="address-level2"
-              readOnly
+              onChange={(event) => updateForm("city", event.target.value)}
+              maxLength={100}
               error={fieldErrors.city}
+              required
             />
             <TextInput
               label="State / region"
               value={form.state}
               autoComplete="address-level1"
-              readOnly
+              onChange={(event) => updateForm("state", event.target.value)}
+              maxLength={100}
               error={fieldErrors.state}
+              required
             />
             <TextInput
               label="Postal code / Zipcode"
               value={form.postal_code}
               autoComplete="postal-code"
-              readOnly
+              onChange={(event) => updateForm("postal_code", event.target.value)}
+              maxLength={20}
               error={fieldErrors.postal_code}
+              required
             />
             <TextInput
               label="Country"
@@ -959,6 +974,7 @@ export default function SellerShopSetupPage() {
               value={form.support_email}
               autoComplete="email"
               error={fieldErrors.support_email}
+              required
               onChange={(event) =>
                 updateForm("support_email", event.target.value)
               }

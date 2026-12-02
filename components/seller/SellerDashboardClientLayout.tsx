@@ -148,6 +148,12 @@ const sellerNavigation: SellerNavItem[] = [
     icon: Truck,
     children: [
       {
+        label: "New Shipment",
+        href: "/seller/shipping-service/",
+        icon: KazakhTenge,
+        badge: "New",
+      },
+      {
         label: "Top up",
         href: "/seller/shipping-service/top-up",
         icon: KazakhTenge,

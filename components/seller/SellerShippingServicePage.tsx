@@ -83,6 +83,21 @@ const weightUnitOptions = [
   { value: "oz", label: "Ounces (oz)" },
 ];
 
+function missingPickupFields(shop: Awaited<ReturnType<typeof getMySellerShop>>) {
+  const fields = [
+    ["street address", shop.address_line],
+    ["city", shop.city],
+    ["state / region", shop.state],
+    ["country", shop.country],
+    ["Google-confirmed shop address (reselect the pickup location)", shop.country_code],
+    ["postal code / ZIP", shop.postal_code],
+    ["support email", shop.support_email],
+  ] as const;
+  return fields
+    .filter(([, value]) => !value?.trim())
+    .map(([label]) => label);
+}
+
 export default function SellerShippingServicePage() {
   const [wallet, setWallet] = useState<SellerShippingWallet | null>(null);
   const [shipments, setShipments] = useState<SellerShipment[]>([]);
@@ -94,6 +109,7 @@ export default function SellerShippingServicePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pickupIncomplete, setPickupIncomplete] = useState(false);
+  const [missingPickup, setMissingPickup] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     const [walletData, shipmentData] = await Promise.all([
@@ -188,24 +204,18 @@ export default function SellerShippingServicePage() {
     }
     try {
       const shop = await getMySellerShop();
-      const pickupDetails = [
-        shop.address_line,
-        shop.city,
-        shop.state,
-        shop.country,
-        shop.country_code,
-        shop.postal_code,
-        shop.support_email,
-      ];
-      if (pickupDetails.some((value) => !value?.trim())) {
+      const missing = missingPickupFields(shop);
+      if (missing.length > 0) {
         setPickupIncomplete(true);
+        setMissingPickup(missing);
         toast.error(
-          "Complete your shop pickup address in Shop Setup (street address, city, state, country, postal code, and support email) before requesting a quote.",
+          `Complete these shop pickup details in Shop Setup: ${missing.join(", ")}.`,
         );
         return;
       }
 
       setPickupIncomplete(false);
+      setMissingPickup([]);
       const result = await createShippingQuote({
         ...form,
         destination: {
@@ -218,6 +228,14 @@ export default function SellerShippingServicePage() {
       const message = errorText(reason, "Could not get a shipping quote.");
       if (message.startsWith("Complete your shop pickup details")) {
         setPickupIncomplete(true);
+        setMissingPickup(
+          message
+            .split("Missing:", 2)[1]
+            ?.replace(/\.$/, "")
+            .split(",")
+            .map((field) => field.trim())
+            .filter(Boolean) ?? [],
+        );
         toast.error(message);
       } else {
         setError(message);
@@ -306,12 +324,20 @@ export default function SellerShippingServicePage() {
                     Pickup uses your active shop address.
                   </p>
                   {pickupIncomplete && (
-                    <Link
-                      href="/seller/setup"
-                      className="mt-1 inline-block text-sm font-semibold text-primary underline"
-                    >
-                      Complete pickup details in Shop Setup
-                    </Link>
+                    <div className="mt-2 rounded-xl border border-tertiary/30 bg-tertiary/5 p-3">
+                      <p className="text-sm text-tertiary">
+                        Missing pickup details:{" "}
+                        {missingPickup.length
+                          ? missingPickup.join(", ")
+                          : "please review Shop Setup"}.
+                      </p>
+                      <Link
+                        href="/seller/setup"
+                        className="mt-1 inline-block text-sm font-semibold text-primary underline"
+                      >
+                        Complete pickup details in Shop Setup
+                      </Link>
+                    </div>
                   )}
                 </div>
               </div>
