@@ -83,6 +83,25 @@ export interface PublicListingDetail extends CategoryListing {
   } | null;
 }
 
+export interface ListingSuggestion {
+  id: number;
+  title: string;
+  slug: string;
+}
+
+export async function fetchListingSuggestions(
+  query: string,
+  signal?: AbortSignal,
+): Promise<ListingSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const { data } = await apiClient.get<ListingSuggestion[]>(
+    "/listings/suggestions",
+    { params: { q: trimmed }, signal },
+  );
+  return data;
+}
+
 export function getListingDescription(
   listing: PublicListingDetail,
 ): string | null | undefined {

@@ -27,6 +27,10 @@ import {
   loadSearchHistory,
   saveSearchHistory,
 } from "@/services/searchHistory";
+import {
+  fetchListingSuggestions,
+  type ListingSuggestion,
+} from "@/services/listings";
 
 export interface HeaderCategory {
   id: string | number;
@@ -64,6 +68,8 @@ export function Header({
   const [logoutPending, setLogoutPending] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<ListingSuggestion[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [categoryScrollState, setCategoryScrollState] = useState({
     canScrollLeft: false,
     canScrollRight: false,
@@ -81,6 +87,34 @@ export function Header({
 
   // Keep the quick-access row and drawer focused on 10 categories.
   const quickCategories = categories.slice(0, 10);
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setSuggestionsLoading(true);
+      fetchListingSuggestions(query, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) setSuggestions(items);
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            console.error("Could not load search suggestions.", error);
+            setSuggestions([]);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSuggestionsLoading(false);
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
 
   useEffect(() => {
     const rail = categoryRailRef.current;
@@ -306,6 +340,12 @@ export function Header({
                       recentSearches={recentSearches}
                       onSelectRecentSearch={handleSearchSubmit}
                       placeholder="Search African groceries, foods & fashion..."
+                      suggestions={suggestions}
+                      suggestionsLoading={suggestionsLoading}
+                      onSelectSuggestion={() => {
+                        setSearchQuery("");
+                        setSearchOpen(false);
+                      }}
                     />
                     <button
                       type="button"
@@ -558,6 +598,12 @@ export function Header({
                 recentSearches={recentSearches}
                 onSelectRecentSearch={handleSearchSubmit}
                 placeholder="Search groceries, foods, fashion..."
+                suggestions={suggestions}
+                suggestionsLoading={suggestionsLoading}
+                onSelectSuggestion={() => {
+                  setSearchQuery("");
+                  setSearchOpen(false);
+                }}
               />
             </div>
           )}

@@ -2,6 +2,8 @@
 
 import React, { forwardRef } from "react";
 import { Search, X } from "lucide-react";
+import Link from "next/link";
+import type { ListingSuggestion } from "@/services/listings";
 
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "onChange"> {
@@ -13,6 +15,9 @@ export interface SearchInputProps
   onSelectRecentSearch?: (value: string) => void;
   rightSlot?: React.ReactNode;
   containerClassName?: string;
+  suggestions?: ListingSuggestion[];
+  suggestionsLoading?: boolean;
+  onSelectSuggestion?: (suggestion: ListingSuggestion) => void;
 }
 
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
@@ -28,6 +33,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       placeholder = "Search groceries, food, fashion...",
       className = "",
       containerClassName = "",
+      suggestions = [],
+      suggestionsLoading = false,
+      onSelectSuggestion,
       ...props
     },
     ref
@@ -88,6 +96,35 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           )}
           {rightSlot}
         </div>
+
+        {value.trim().length >= 2 &&
+          (suggestionsLoading || suggestions.length > 0) && (
+            <div
+              className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-2xl border border-border bg-background p-2 shadow-xl"
+              aria-live="polite"
+            >
+              <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                Products
+              </p>
+              {suggestionsLoading ? (
+                <p className="px-3 py-3 text-sm text-muted">Searching...</p>
+              ) : (
+                <ul aria-label="Product suggestions">
+                  {suggestions.map((suggestion) => (
+                    <li key={suggestion.id}>
+                      <Link
+                        href={`/item/${encodeURIComponent(suggestion.slug)}`}
+                        onClick={() => onSelectSuggestion?.(suggestion)}
+                        className="block min-h-11 rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        <span className="line-clamp-2">{suggestion.title}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
         {value.trim() === "" &&
           recentSearches.length > 0 &&
