@@ -95,26 +95,7 @@ const sellerNavigation: SellerNavItem[] = [
       },
     ],
   },
-  {
-    key: "shipping-service",
-    label: "Shipping service",
-    href: "/seller/shipping-service",
-    icon: Truck,
-    children: [
-      {
-        label: "Top up",
-        href: "/seller/shipping-service/top-up",
-        icon: KazakhTenge,
-        badge: "New",
-      },
-      {
-        label: "Shipment history",
-        href: "/seller/shipping-service/history",
-        icon: PackageArrowBendUpLeft,
-        badge: "New",
-      },
-    ],
-  },
+
   {
     key: "reviews",
     label: "Reviews",
@@ -159,6 +140,26 @@ const sellerNavigation: SellerNavItem[] = [
     label: "Report Card",
     href: "/seller/report-card",
     icon: ChartNoAxesCombined,
+  },
+   {
+    key: "shipping-service",
+    label: "Shipping service",
+    href: "/seller/shipping-service",
+    icon: Truck,
+    children: [
+      {
+        label: "Top up",
+        href: "/seller/shipping-service/top-up",
+        icon: KazakhTenge,
+        badge: "New",
+      },
+      {
+        label: "Shipment history",
+        href: "/seller/shipping-service/history",
+        icon: PackageArrowBendUpLeft,
+        badge: "New",
+      },
+    ],
   },
   {
     key: "settings",
