@@ -422,6 +422,13 @@ export function CheckoutClient({
     selectedCartItems[0]?.listing?.shop?.slug;
   const checkoutShop =
     loadedShop && loadedShop.slug === checkoutShopSlug ? loadedShop.shop : null;
+  const isMultiSellerCheckout =
+    !buyNowSlug &&
+    new Set(
+      selectedCartItems
+        .map((item) => item.listing?.shop?.slug)
+        .filter((sellerSlug): sellerSlug is string => Boolean(sellerSlug)),
+    ).size > 1;
 
   useEffect(() => {
     if (!checkoutShopSlug) return;
@@ -488,15 +495,13 @@ export function CheckoutClient({
     };
   }, [checkoutLines]);
 
-  const cartGroups = useMemo(() => {
-    const groups = new Set(
-      cartItems.map(
-        (item) =>
-          `${item.listing?.shop?.slug ?? ""}:${item.listing?.currency ?? ""}`,
+  const checkoutCurrencies = useMemo(
+    () =>
+      new Set(
+        selectedCartItems.map((item) => item.listing?.currency ?? ""),
       ),
-    );
-    return groups;
-  }, [cartItems]);
+    [selectedCartItems],
+  );
 
   const summaryItems = checkoutLines.map((line) => {
     if (buyNowSlug && directListing) {
@@ -570,9 +575,11 @@ export function CheckoutClient({
       ? directListing.conversion_rate ?? 1
       : (selectedCartItems[0]?.listing?.conversion_rate ?? 1);
   const displayedCheckout = payment?.checkout ?? checkoutQuote;
-  const appliedDiscount = promotionPreview
-    ? (displayedCheckout?.discount_amount ?? promotionPreview.discount_amount)
-    : (displayedCheckout?.discount_amount ?? 0);
+  const appliedDiscount = isMultiSellerCheckout
+    ? (displayedCheckout?.discount_amount ?? 0)
+    : promotionPreview
+      ? (displayedCheckout?.discount_amount ?? promotionPreview.discount_amount)
+      : (displayedCheckout?.discount_amount ?? 0);
   const normalizeLocation = (value: string | null | undefined) =>
     (value ?? "").trim().toLocaleLowerCase();
   const sellerStateMatchesBuyer = Boolean(
@@ -581,13 +588,21 @@ export function CheckoutClient({
       normalizeLocation(form.state) === normalizeLocation(checkoutShop.state),
   );
   const preferredDeliveryMethod: AutomaticDeliveryMethod =
-    checkoutShop?.self_fulfillment_enabled && sellerStateMatchesBuyer
+    !isMultiSellerCheckout &&
+    checkoutShop?.self_fulfillment_enabled &&
+    sellerStateMatchesBuyer
       ? "seller_self_fulfillment"
       : "platform_fulfillment";
   useEffect(() => {
-    if (!form.placeId || !checkoutShop || pickupSelected) return;
+    if (
+      !form.placeId ||
+      (!checkoutShop && !isMultiSellerCheckout) ||
+      pickupSelected
+    ) {
+      return;
+    }
 
-    const placeKey = `${checkoutShop.id}:${form.placeId}`;
+    const placeKey = `${checkoutShop?.id ?? "multiple-sellers"}:${form.placeId}`;
     const resolvedMethod =
       sellerFallbackPlaceId.current === placeKey
         ? "platform_fulfillment"
@@ -598,11 +613,13 @@ export function CheckoutClient({
     checkoutShop,
     form.placeId,
     form.state,
+    isMultiSellerCheckout,
     pickupSelected,
     preferredDeliveryMethod,
   ]);
 
-  const pickupAvailable = checkoutShop?.pickup_available ?? false;
+  const pickupAvailable =
+    !isMultiSellerCheckout && (checkoutShop?.pickup_available ?? false);
   const fulfillmentOptions: {
     method: FulfillmentMethod;
     title: string;
@@ -645,6 +662,7 @@ export function CheckoutClient({
     sellerFallbackPlaceId.current = null;
     lastAutoQuoteKey.current = null;
     const nextDeliveryMethod: AutomaticDeliveryMethod =
+      !isMultiSellerCheckout &&
       checkoutShop?.self_fulfillment_enabled &&
       address?.state?.trim() &&
       checkoutShop.state?.trim() &&
@@ -713,14 +731,14 @@ export function CheckoutClient({
               place_id: form.placeId,
             },
       items: checkoutLines,
-      promo_code: code?.trim() || undefined,
+      promo_code: isMultiSellerCheckout ? undefined : code?.trim() || undefined,
     }),
-    [checkoutLines, form],
+    [checkoutLines, form, isMultiSellerCheckout],
   );
 
   useEffect(() => {
     if (
-      !checkoutShop ||
+      (!checkoutShop && !isMultiSellerCheckout) ||
       checkoutLines.length === 0 ||
       !form.email.trim() ||
       !form.firstName.trim() ||
@@ -734,16 +752,18 @@ export function CheckoutClient({
       return;
     }
 
-    const method: FulfillmentMethod =
-      pickupSelected
+    const method: FulfillmentMethod = isMultiSellerCheckout
+      ? "platform_fulfillment"
+      : pickupSelected
         ? "pickup"
         : sellerFallbackPlaceId.current ===
-            `${checkoutShop.id}:${form.placeId}`
+            `${checkoutShop?.id}:${form.placeId}`
           ? "platform_fulfillment"
           : preferredDeliveryMethod;
     const quoteKey = (quoteMethod: FulfillmentMethod) =>
       JSON.stringify([
-        checkoutShop.id,
+        checkoutShop?.id ?? null,
+        isMultiSellerCheckout,
         quoteMethod,
         form.email.trim(),
         form.phone.trim(),
@@ -778,12 +798,16 @@ export function CheckoutClient({
             quote = await initializeCheckout(checkoutPayload(resolvedMethod));
           } catch (error) {
             if (
+              isMultiSellerCheckout ||
               resolvedMethod !== "seller_self_fulfillment" ||
               !isSellerDeliveryUnavailable(error)
             ) {
               throw error;
             }
             if (!active) return;
+            if (!checkoutShop) {
+              throw new Error("Seller delivery is unavailable for this checkout.");
+            }
 
             sellerFallbackPlaceId.current = `${checkoutShop.id}:${form.placeId}`;
             resolvedMethod = "platform_fulfillment";
@@ -822,6 +846,7 @@ export function CheckoutClient({
     form.phone,
     form.postalCode,
     form.state,
+    isMultiSellerCheckout,
     pickupSelected,
     preferredDeliveryMethod,
   ]);
@@ -893,9 +918,9 @@ export function CheckoutClient({
       setCheckoutError("The requested quantity is no longer available.");
       return;
     }
-    if (!buyNowSlug && !shopSlug && cartGroups.size > 1) {
+    if (!buyNowSlug && !shopSlug && checkoutCurrencies.size > 1) {
       setCheckoutError(
-        "Please check out one seller and currency group at a time from your cart.",
+        "Please check out items in one currency group at a time.",
       );
       return;
     }
@@ -952,15 +977,15 @@ export function CheckoutClient({
     );
   }
 
-  if (!buyNowSlug && !shopSlug && cartGroups.size > 1) {
+  if (!buyNowSlug && !shopSlug && checkoutCurrencies.size > 1) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
         <h1 className="font-heading text-2xl font-bold text-foreground">
           Choose a seller to check out
         </h1>
         <p className="mt-3 text-sm text-muted">
-          Your cart has multiple sellers or currencies. Please choose a group
-          from your cart so shipping and totals are calculated correctly.
+          Your cart has items in different currencies. Please choose one
+          currency group from your cart so totals are calculated correctly.
         </p>
         <Link
           href="/cart"
@@ -1229,9 +1254,11 @@ export function CheckoutClient({
           </div>
           <div className="mt-5 space-y-4">
             {summaryItems.map((item, itemIndex) => {
-              const promotions = eligiblePromotions.filter((promotion) =>
-                promotion.listing_ids.includes(item.id),
-              );
+              const promotions = isMultiSellerCheckout
+                ? []
+                : eligiblePromotions.filter((promotion) =>
+                    promotion.listing_ids.includes(item.id),
+                  );
               return (
                 <div
                   key={`${item.id}-${itemIndex}`}
@@ -1369,7 +1396,7 @@ export function CheckoutClient({
                 )}
               </dd>
             </div>
-            {appliedDiscount > 0 && (
+            {!isMultiSellerCheckout && appliedDiscount > 0 && (
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">
                   Promo discount
@@ -1424,9 +1451,6 @@ export function CheckoutClient({
               </div>
             )}
           </dl>
-          <p className="mt-4 text-xs leading-relaxed text-muted">
-            Shipping is finalized from the delivery address before payment.
-          </p>
         </aside>
       </div>
     </div>
