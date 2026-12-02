@@ -18,6 +18,26 @@ const elmsSans = Elms_Sans({
 });
 
 const SITE_URL = "https://ayokah.co.uk";
+const ORGANIZATION_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "Àyòkáh",
+      url: SITE_URL,
+      logo: `${SITE_URL}/android-chrome-512x512.png`,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: "Àyòkáh",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: "en-GB",
+    },
+  ],
+}).replace(/</g, "\\u003c");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -28,6 +48,7 @@ export const metadata: Metadata = {
   description:
     "Shop authentic African groceries, staples, spices, traditional foods, fashion, and personal care from trusted merchants across the UK, Africa, and the diaspora.",
   applicationName: "Àyòkáh",
+  manifest: "/site.webmanifest",
   keywords: [
     "Àyòkáh",
     "Ayokah",
@@ -82,11 +103,21 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: "/icon.png",
-    apple: "/icon.png",
+    apple: "/apple-icon-180x180.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Àyòkáh",
+    statusBarStyle: "default",
   },
   robots: {
     index: true,
     follow: true,
+  },
+  verification: {
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+      ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+      : {}),
   },
 };
 
@@ -105,6 +136,12 @@ export default function RootLayout({
       lang="en"
       className={`${elmsSans.variable} ${bricolageGrotesque.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: ORGANIZATION_JSON_LD }}
+        />
+      </head>
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
         <AppShell>{children}</AppShell>
       </body>

@@ -178,7 +178,7 @@ export default function SellerShippingTopUpPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="space-y-2">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
           Seller shipping
@@ -281,6 +281,6 @@ export default function SellerShippingTopUpPage() {
           </p>
         )}
       </section>
-    </section>
+    </div>
   );
 }

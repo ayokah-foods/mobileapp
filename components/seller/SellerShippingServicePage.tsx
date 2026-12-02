@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import Link from "next/link";
@@ -17,6 +12,7 @@ import {
   Package,
   Truck,
   Wallet,
+  CreditCard,
 } from "lucide-react";
 import {
   GooglePlaceAutocomplete,
@@ -53,8 +49,12 @@ function formatQuoteExpiry(value: string) {
     date.getDate() % 100 >= 11 && date.getDate() % 100 <= 13
       ? "th"
       : ({ 1: "st", 2: "nd", 3: "rd" }[date.getDate() % 10] ?? "th");
-  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(date);
-  const month = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(date);
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(
+    date,
+  );
+  const month = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(
+    date,
+  );
   const time = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -63,7 +63,9 @@ function formatQuoteExpiry(value: string) {
 }
 
 function errorText(error: unknown, fallback: string) {
-  const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
+  const detail = axios.isAxiosError(error)
+    ? error.response?.data?.detail
+    : null;
   return typeof detail === "string" ? detail : fallback;
 }
 
@@ -100,19 +102,22 @@ const weightUnitOptions = [
   { value: "oz", label: "Ounces (oz)" },
 ];
 
-function missingPickupFields(shop: Awaited<ReturnType<typeof getMySellerShop>>) {
+function missingPickupFields(
+  shop: Awaited<ReturnType<typeof getMySellerShop>>,
+) {
   const fields = [
     ["street address", shop.address_line],
     ["city", shop.city],
     ["state / region", shop.state],
     ["country", shop.country],
-    ["Google-confirmed shop address (reselect the pickup location)", shop.country_code],
+    [
+      "Google-confirmed shop address (reselect the pickup location)",
+      shop.country_code,
+    ],
     ["postal code / ZIP", shop.postal_code],
     ["support email", shop.support_email],
   ] as const;
-  return fields
-    .filter(([, value]) => !value?.trim())
-    .map(([label]) => label);
+  return fields.filter(([, value]) => !value?.trim()).map(([label]) => label);
 }
 
 export default function SellerShippingServicePage() {
@@ -174,17 +179,30 @@ export default function SellerShippingServicePage() {
       detail: "Available to buy shipment labels",
       icon: Wallet,
     },
-    {
-      label: "Available earnings",
-      value: money(wallet?.available_earnings_gbp ?? 0),
-      detail: "Eligible earnings you can transfer",
-      icon: CircleDollarSign,
-    },
+
     {
       label: "Total shipments",
       value: new Intl.NumberFormat().format(shipments.length),
       detail: "Shipments created from this account",
       icon: Truck,
+    },
+    // total spent on shipment
+    {
+      label: "Total spent",
+      value: money(
+        shipments.reduce(
+          (total, shipment) => total + (shipment.total_gbp ?? 0),
+          0,
+        ),
+      ),
+      detail: "Total amount spent on shipments",
+      icon: CreditCard,
+    },
+    {
+      label: "Available earnings",
+      value: money(wallet?.available_earnings_gbp ?? 0),
+      detail: "Eligible earnings you can transfer",
+      icon: CircleDollarSign,
     },
   ];
 
@@ -211,7 +229,9 @@ export default function SellerShippingServicePage() {
     setBusy(true);
     setQuote(null);
     if (!form.destination.place_id) {
-      toast.error("Choose a delivery address from the Google Maps suggestions.");
+      toast.error(
+        "Choose a delivery address from the Google Maps suggestions.",
+      );
       setBusy(false);
       return;
     }
@@ -278,17 +298,11 @@ export default function SellerShippingServicePage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <header className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Seller shipping</p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">Shipping service</h1>
-        <p className="max-w-2xl text-sm leading-6 text-muted">
-          Get a carrier quote, fund your separate GBP shipping wallet, and buy a shipment label.
-        </p>
-      </header>
-
+    <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       {loading ? (
-        <p role="status" className="text-sm text-muted">Loading your shipping wallet...</p>
+        <p role="status" className="text-sm text-muted">
+          Loading your shipping wallet...
+        </p>
       ) : (
         <>
           <StatsCarousel
@@ -320,7 +334,8 @@ export default function SellerShippingServicePage() {
                         Missing pickup details:{" "}
                         {missingPickup.length
                           ? missingPickup.join(", ")
-                          : "please review Shop Setup"}.
+                          : "please review Shop Setup"}
+                        .
                       </p>
                       <Link
                         href="/seller/setup"
@@ -354,216 +369,221 @@ export default function SellerShippingServicePage() {
 
               {quoteFormExpanded && (
                 <>
-              <fieldset className="space-y-4">
-                <legend className="text-sm font-semibold text-foreground">
-                  Recipient
-                </legend>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextInput
-                    label="Full name"
-                    value={form.recipient_name}
-                    onChange={(event) =>
-                      setForm((old) => ({
-                        ...old,
-                        recipient_name: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                  <TextInput
-                    label="Email"
-                    type="email"
-                    value={form.recipient_email}
-                    onChange={(event) =>
-                      setForm((old) => ({
-                        ...old,
-                        recipient_email: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                  <div className="sm:col-span-2">
-                    <PhoneInputGroup
-                      label="Phone"
-                      value={form.recipient_phone}
-                      onChange={(value) =>
-                        setForm((current) => ({
-                          ...current,
-                          recipient_phone: value,
-                        }))
-                      }
-                      required
-                    />
-                  </div>
-                </div>
-              </fieldset>
-
-              <fieldset className="space-y-4 border-t border-border pt-5">
-                <legend className="flex items-center gap-2 pr-3 text-sm font-semibold text-foreground">
-                  <MapPin className="size-4 text-primary" aria-hidden="true" />
-                  Delivery address
-                </legend>
-                <GooglePlaceAutocomplete
-                  label="Find delivery address"
-                  placeholder="Search for a delivery address"
-                  onPlaceSelected={(address: GooglePlaceAddress | null) =>
-                    setForm((current) => ({
-                      ...current,
-                      destination: address
-                        ? {
-                            address_line: address.address_line,
-                            city: address.city,
-                            state: address.state,
-                            country: address.country,
-                            country_code: address.country_code,
-                            postal_code: address.postal_code,
-                            place_id: address.place_id,
-                          }
-                        : initialForm.destination,
-                    }))
-                  }
-                />
-                {form.destination.place_id && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
+                  <fieldset className="space-y-4">
+                    <legend className="text-sm font-semibold text-foreground">
+                      Recipient
+                    </legend>
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <TextInput
-                        label="Street address"
-                        value={form.destination.address_line}
+                        label="Full name"
+                        value={form.recipient_name}
                         onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            destination: {
-                              ...current.destination,
-                              address_line: event.target.value,
-                            },
+                          setForm((old) => ({
+                            ...old,
+                            recipient_name: event.target.value,
                           }))
                         }
-                        minLength={3}
-                        maxLength={255}
                         required
                       />
+                      <TextInput
+                        label="Email"
+                        type="email"
+                        value={form.recipient_email}
+                        onChange={(event) =>
+                          setForm((old) => ({
+                            ...old,
+                            recipient_email: event.target.value,
+                          }))
+                        }
+                        required
+                      />
+                      <div className="sm:col-span-2">
+                        <PhoneInputGroup
+                          label="Phone"
+                          value={form.recipient_phone}
+                          onChange={(value) =>
+                            setForm((current) => ({
+                              ...current,
+                              recipient_phone: value,
+                            }))
+                          }
+                          required
+                        />
+                      </div>
                     </div>
-                    <TextInput
-                      label="City"
-                      value={form.destination.city}
-                      readOnly
-                    />
-                    <TextInput
-                      label="State / region"
-                      value={form.destination.state ?? ""}
-                      readOnly
-                    />
-                    <TextInput
-                      label="Postal code / ZIP"
-                      value={form.destination.postal_code ?? ""}
-                      readOnly
-                    />
-                    <TextInput
-                      label="Country"
-                      value={form.destination.country}
-                      readOnly
-                    />
-                  </div>
-                )}
-              </fieldset>
+                  </fieldset>
 
-              <fieldset className="space-y-4 border-t border-border pt-5">
-                <legend className="flex items-center gap-2 pr-3 text-sm font-semibold text-foreground">
-                  <Package className="size-4 text-primary" aria-hidden="true" />
-                  Parcel
-                </legend>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextInput
-                    label="Description"
-                    value={form.parcel.description}
-                    onChange={(event) =>
-                      updateParcel("description", event.target.value)
-                    }
-                    required
-                  />
-                  <TextInput
-                    label="Declared value (GBP)"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={String(form.parcel.declared_value)}
-                    onChange={(event) =>
-                      updateParcel("declared_value", event.target.value)
-                    }
-                    required
-                  />
-                  <TextInput
-                    label="Weight"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={String(form.parcel.weight)}
-                    onChange={(event) =>
-                      updateParcel("weight", event.target.value)
-                    }
-                    required
-                  />
-                  <SelectDropdown
-                    label="Weight unit"
-                    options={weightUnitOptions}
-                    value={form.parcel.weight_unit}
-                    onChange={(event) =>
-                      updateParcel("weight_unit", event.target.value)
-                    }
-                  />
-                  <TextInput
-                    label="Length (cm)"
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    value={String(form.parcel.length)}
-                    onChange={(event) =>
-                      updateParcel("length", event.target.value)
-                    }
-                    required
-                  />
-                  <TextInput
-                    label="Width (cm)"
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    value={String(form.parcel.width)}
-                    onChange={(event) =>
-                      updateParcel("width", event.target.value)
-                    }
-                    required
-                  />
-                  <TextInput
-                    label="Height (cm)"
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    value={String(form.parcel.height)}
-                    onChange={(event) =>
-                      updateParcel("height", event.target.value)
-                    }
-                    required
-                  />
-                  <TextInput
-                    label="External order reference (optional)"
-                    value={form.external_reference ?? ""}
-                    onChange={(event) =>
-                      setForm((old) => ({
-                        ...old,
-                        external_reference: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              </fieldset>
+                  <fieldset className="space-y-4 border-t border-border pt-5">
+                    <legend className="flex items-center gap-2 pr-3 text-sm font-semibold text-foreground">
+                      <MapPin
+                        className="size-4 text-primary"
+                        aria-hidden="true"
+                      />
+                      Delivery address
+                    </legend>
+                    <GooglePlaceAutocomplete
+                      label="Find delivery address"
+                      placeholder="Search for a delivery address"
+                      onPlaceSelected={(address: GooglePlaceAddress | null) =>
+                        setForm((current) => ({
+                          ...current,
+                          destination: address
+                            ? {
+                                address_line: address.address_line,
+                                city: address.city,
+                                state: address.state,
+                                country: address.country,
+                                country_code: address.country_code,
+                                postal_code: address.postal_code,
+                                place_id: address.place_id,
+                              }
+                            : initialForm.destination,
+                        }))
+                      }
+                    />
+                    {form.destination.place_id && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <TextInput
+                            label="Street address"
+                            value={form.destination.address_line}
+                            onChange={(event) =>
+                              setForm((current) => ({
+                                ...current,
+                                destination: {
+                                  ...current.destination,
+                                  address_line: event.target.value,
+                                },
+                              }))
+                            }
+                            minLength={3}
+                            maxLength={255}
+                            required
+                          />
+                        </div>
+                        <TextInput
+                          label="City"
+                          value={form.destination.city}
+                          readOnly
+                        />
+                        <TextInput
+                          label="State / region"
+                          value={form.destination.state ?? ""}
+                          readOnly
+                        />
+                        <TextInput
+                          label="Postal code / ZIP"
+                          value={form.destination.postal_code ?? ""}
+                          readOnly
+                        />
+                        <TextInput
+                          label="Country"
+                          value={form.destination.country}
+                          readOnly
+                        />
+                      </div>
+                    )}
+                  </fieldset>
 
-              <Button disabled={busy} loading={busy}>
-                {busy ? "Working..." : "Get shipping quote"}
-              </Button>
+                  <fieldset className="space-y-4 border-t border-border pt-5">
+                    <legend className="flex items-center gap-2 pr-3 text-sm font-semibold text-foreground">
+                      <Package
+                        className="size-4 text-primary"
+                        aria-hidden="true"
+                      />
+                      Parcel
+                    </legend>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <TextInput
+                        label="Description"
+                        value={form.parcel.description}
+                        onChange={(event) =>
+                          updateParcel("description", event.target.value)
+                        }
+                        required
+                      />
+                      <TextInput
+                        label="Declared value (GBP)"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={String(form.parcel.declared_value)}
+                        onChange={(event) =>
+                          updateParcel("declared_value", event.target.value)
+                        }
+                        required
+                      />
+                      <TextInput
+                        label="Weight"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={String(form.parcel.weight)}
+                        onChange={(event) =>
+                          updateParcel("weight", event.target.value)
+                        }
+                        required
+                      />
+                      <SelectDropdown
+                        label="Weight unit"
+                        options={weightUnitOptions}
+                        value={form.parcel.weight_unit}
+                        onChange={(event) =>
+                          updateParcel("weight_unit", event.target.value)
+                        }
+                      />
+                      <TextInput
+                        label="Length (cm)"
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={String(form.parcel.length)}
+                        onChange={(event) =>
+                          updateParcel("length", event.target.value)
+                        }
+                        required
+                      />
+                      <TextInput
+                        label="Width (cm)"
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={String(form.parcel.width)}
+                        onChange={(event) =>
+                          updateParcel("width", event.target.value)
+                        }
+                        required
+                      />
+                      <TextInput
+                        label="Height (cm)"
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={String(form.parcel.height)}
+                        onChange={(event) =>
+                          updateParcel("height", event.target.value)
+                        }
+                        required
+                      />
+                      <TextInput
+                        label="External order reference (optional)"
+                        value={form.external_reference ?? ""}
+                        onChange={(event) =>
+                          setForm((old) => ({
+                            ...old,
+                            external_reference: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </fieldset>
+
+                  <Button disabled={busy} loading={busy}>
+                    {busy ? "Working..." : "Get shipping quote"}
+                  </Button>
                 </>
               )}
             </form>
-
           </div>
 
           {quote && (
@@ -600,7 +620,8 @@ export default function SellerShippingServicePage() {
                       Pickup
                     </p>
                     <p className="mt-1 text-sm font-semibold">
-                      {quote.origin.city}, {quote.origin.state}, {quote.origin.country}
+                      {quote.origin.city}, {quote.origin.state},{" "}
+                      {quote.origin.country}
                     </p>
                     <p className="mt-1 text-xs text-muted">
                       {quote.origin.address_line}
@@ -613,12 +634,14 @@ export default function SellerShippingServicePage() {
                       Delivery
                     </p>
                     <p className="mt-1 text-sm font-semibold">
-                     {quote.destination.city}, {quote.destination.state}, {quote.destination.country}
+                      {quote.destination.city}, {quote.destination.state},{" "}
+                      {quote.destination.country}
                     </p>
                     <p className="mt-1 text-xs text-muted">
                       {quote.destination.address_line}
                       <br />
-                      {quote.destination.postal_code || "Postal code unavailable"}
+                      {quote.destination.postal_code ||
+                        "Postal code unavailable"}
                     </p>
                   </div>
                   <div>
@@ -707,10 +730,8 @@ export default function SellerShippingServicePage() {
               </div>
             </section>
           )}
-
         </>
       )}
-    </section>
+    </div>
   );
 }
-

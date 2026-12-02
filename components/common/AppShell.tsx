@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MessageCircle, MessagesSquare } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
@@ -12,6 +12,9 @@ import { CookieConsent } from "./CookieConsent";
 import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
+import { PwaInstallPrompt } from "./PwaInstallPrompt";
+import { VisitorRouteTracker } from "./VisitorRouteTracker";
+import { GoogleAnalytics } from "./GoogleAnalytics";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
@@ -159,6 +162,8 @@ function MarketplaceLayout({
     <>
       <NativeOAuthRedirectHandler />
       <NativeChatNotifications />
+      <VisitorRouteTracker />
+      <GoogleAnalytics />
       {!isStandalonePage && (
         <>
           <AnnouncementBanner />
@@ -193,6 +198,7 @@ function MarketplaceLayout({
         </>
       )}
       <CookieConsent />
+      <PwaInstallPrompt />
       <Toaster
         position="top-center"
         toastOptions={{
