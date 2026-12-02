@@ -1,22 +1,22 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ListingCard } from "@/components/category/ListingCard";
-import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
-  fetchCategoryListingsBySlug,
-  type CategoryListing,
+  fetchHomepageFeed,
+  type HomepageListing,
   type CategoryListingsRequestContext,
 } from "@/services/listings";
+import type { RootCategory } from "@/services/categories";
 
 const ROW_SIZE = 10;
 
 interface CategoryRow {
   category: RootCategory;
-  listings: CategoryListing[];
+  listings: HomepageListing[];
   productCount: number;
 }
 
-function shuffleListings(listings: CategoryListing[]): CategoryListing[] {
+function shuffleListings<T>(listings: T[]): T[] {
   const shuffled = [...listings];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
@@ -31,40 +31,17 @@ function shuffleListings(listings: CategoryListing[]): CategoryListing[] {
 async function loadRows(
   context: CategoryListingsRequestContext,
 ): Promise<CategoryRow[]> {
-  let categories: RootCategory[];
   try {
-    categories = await fetchRootCategories(undefined, "product", true);
+    const feed = await fetchHomepageFeed(undefined, context);
+    return feed.map((row) => ({
+      category: row.category,
+      listings: shuffleListings(row.items.slice(0, ROW_SIZE)),
+      productCount: row.product_count,
+    }));
   } catch (error) {
-    console.error("Could not load the home page categories.", error);
+    console.error("Could not load the homepage feed.", error);
     return [];
   }
-
-  const rows = await Promise.all(
-    categories.map(async (category): Promise<CategoryRow | null> => {
-      try {
-        const page = await fetchCategoryListingsBySlug(
-          category.slug,
-          { limit: ROW_SIZE, offset: 0, listingType: "product" },
-          undefined,
-          context,
-        );
-        return page.items.length
-          ? {
-              category,
-              listings: shuffleListings(page.items),
-              productCount: page.total,
-            }
-          : null;
-      } catch (error) {
-        console.error(`Could not load listings for ${category.slug}.`, error);
-        return null;
-      }
-    }),
-  );
-
-  return rows
-    .filter((row): row is CategoryRow => row !== null)
-    .sort((left, right) => right.productCount - left.productCount);
 }
 
 export async function HomeCategoryRows({

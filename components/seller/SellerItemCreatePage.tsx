@@ -108,31 +108,34 @@ export default function SellerItemCreatePage() {
   }, [shopRetryKey]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetchGlobalAttributes(controller.signal)
+      .then((items) =>
+        setAttributes(items.filter((attribute) => attribute.is_active)),
+      )
+      .then(() => setAttributeError(null))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setAttributes([]);
+          setAttributeError(getErrorMessage(error));
+        }
+      });
+    return () => controller.abort();
+  }, [metadataRetryKey]);
+
+  useEffect(() => {
     if (!shop) return;
     const controller = new AbortController();
-    Promise.allSettled([
-      fetchRootCategories(controller.signal, shop.shop_type),
-      fetchGlobalAttributes(controller.signal),
-    ])
-      .then(([categoryResult, attributeResult]) => {
+    Promise.resolve(fetchRootCategories(controller.signal, shop.shop_type))
+      .then((categoryResult) => {
         if (controller.signal.aborted) return;
-
-        if (categoryResult.status === "fulfilled") {
-          setCategories(categoryResult.value);
-          setCategoryError(null);
-        } else {
+        setCategories(categoryResult);
+        setCategoryError(null);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
           setCategories([]);
-          setCategoryError(getErrorMessage(categoryResult.reason));
-        }
-
-        if (attributeResult.status === "fulfilled") {
-          setAttributes(
-            attributeResult.value.filter((attribute) => attribute.is_active),
-          );
-          setAttributeError(null);
-        } else {
-          setAttributes([]);
-          setAttributeError(getErrorMessage(attributeResult.reason));
+          setCategoryError(getErrorMessage(error));
         }
       })
       .finally(() => {

@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PackageSearch, Play } from "lucide-react";
-import type { CategoryListing } from "@/services/listings";
+import type { CategoryListing, HomepageListing } from "@/services/listings";
+import { cloudinaryThumbnail } from "@/lib/imageUrl";
 
 function formatCurrency(amount: number, currency: string) {
   try {
@@ -21,12 +22,13 @@ export function ListingCard({
   listing,
   className = "bg-background",
 }: {
-  listing: CategoryListing;
+  listing: CategoryListing | HomepageListing;
   className?: string;
 }) {
-  const image =
+  const sourceImage =
     listing.images.find((item) => item.is_primary)?.url ??
     listing.images[0]?.url;
+  const image = cloudinaryThumbnail(sourceImage, 480);
   const price = listing.display_sales_price ?? listing.display_regular_price;
   const discountPercent =
     listing.display_sales_price !== null && listing.display_regular_price > 0
@@ -54,6 +56,7 @@ export function ListingCard({
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
               unoptimized
+              loading="lazy"
               className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (

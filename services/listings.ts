@@ -105,6 +105,57 @@ export interface ListingCollectionResponse {
   items: CategoryListing[];
 }
 
+export type HomepageListing = Omit<
+  Pick<
+    CategoryListing,
+    | "id"
+    | "title"
+    | "slug"
+    | "type"
+    | "regular_price"
+    | "sales_price"
+    | "currency"
+    | "display_regular_price"
+    | "display_sales_price"
+    | "display_currency"
+    | "conversion_rate"
+    | "conversion_applied"
+    | "images"
+    | "video_url"
+  >,
+  never
+> & {
+  shop: { name: string; slug: string } | null;
+};
+
+export interface HomepageFeedRow {
+  category: {
+    id: number;
+    name: string;
+    slug: string;
+    type: "product" | "service";
+    description: string | null;
+    icon_url: string | null;
+    banner_url: string | null;
+  };
+  product_count: number;
+  items: HomepageListing[];
+}
+
+export async function fetchHomepageFeed(
+  signal?: AbortSignal,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<HomepageFeedRow[]> {
+  const { data } = await apiClient.get<{ rows: HomepageFeedRow[] }>(
+    "/listings/homepage",
+    {
+      signal,
+      headers: getRequestHeaders(requestContext),
+    },
+  );
+  return data.rows;
+}
+
 export interface CategoryListingsRequestContext {
   forwardedFor?: string | null;
   countryCode?: string | null;
@@ -353,8 +404,9 @@ export async function uploadSellerListingImageFiles(
     throw new Error("The image upload service returned invalid credentials.");
   }
 
+  const optimizedFiles = await Promise.all(files.map(optimizeListingImage));
   const uploads = await Promise.allSettled(
-    files.map(async (file, index) => {
+    optimizedFiles.map(async (file, index) => {
       const body = new FormData();
       body.append("file", file);
       body.append("api_key", signature.api_key);
@@ -427,6 +479,39 @@ export async function uploadSellerListingImageFiles(
   return uploads.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : [],
   );
+}
+
+async function optimizeListingImage(file: File): Promise<File> {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    file.size <= 650_000
+  ) {
+    return file;
+  }
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return file;
+  const scale = Math.min(
+    1,
+    1600 / Math.max(bitmap.width, bitmap.height),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    return file;
+  }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/webp", 0.78),
+  );
+  return blob
+    ? new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, {
+        type: "image/webp",
+      })
+    : file;
 }
 
 export async function uploadSellerListingVideo(

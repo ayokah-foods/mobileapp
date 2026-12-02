@@ -30,6 +30,8 @@ export function AnnouncementBanner() {
         alt={imageAlt}
         fill
         sizes="100vw"
+        quality={70}
+        priority={false}
         className="object-cover"
       />
     );

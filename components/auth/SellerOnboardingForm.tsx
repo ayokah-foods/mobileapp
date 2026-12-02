@@ -20,7 +20,6 @@ import { TextInput } from "@/components/common/TextInput";
 import { getAuthSession } from "@/services/authSession";
 import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
-  getMySellerProfile,
   getMySellerShop,
   hasRequiredSellerShopDetails,
   hasSellerShopDescription,
@@ -81,18 +80,21 @@ export function SellerOnboardingForm() {
 
     void (async () => {
       try {
-        await Promise.all([
-          getMySellerProfile(),
+        const [, shopResult] = await Promise.allSettled([
           getAuthSession(),
+          getMySellerShop(),
         ]);
-        let loadedShop: SellerShopResponse | null = null;
-        try {
-          loadedShop = await getMySellerShop();
-        } catch (error) {
-          if (!(axios.isAxiosError(error) && error.response?.status === 404)) {
-            throw error;
-          }
+        if (
+          shopResult.status === "rejected" &&
+          !(
+            axios.isAxiosError(shopResult.reason) &&
+            shopResult.reason.response?.status === 404
+          )
+        ) {
+          throw shopResult.reason;
         }
+        const loadedShop =
+          shopResult.status === "fulfilled" ? shopResult.value : null;
 
         if (!active) return;
 
