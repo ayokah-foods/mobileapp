@@ -15,6 +15,7 @@ import { AnnouncementBanner } from "./AnnouncementBanner";
 import { PwaInstallPrompt } from "./PwaInstallPrompt";
 import { VisitorRouteTracker } from "./VisitorRouteTracker";
 import { GoogleAnalytics } from "./GoogleAnalytics";
+import { useEngagementPromptState } from "@/hooks/useEngagementPromptState";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
@@ -157,6 +158,7 @@ function MarketplaceLayout({
   fallbackWishlistCount: number;
 }) {
   const commerce = useMarketplaceCommerce();
+  const promptState = useEngagementPromptState(pathname);
 
   return (
     <>
@@ -194,11 +196,15 @@ function MarketplaceLayout({
               fallbackWishlistCount,
             )}
           />
-          <NotificationPrompt />
+          {promptState.privacyChosen && (
+            <NotificationPrompt
+              autoPromptReady={promptState.notificationReady}
+            />
+          )}
         </>
       )}
       <CookieConsent />
-      <PwaInstallPrompt />
+      <PwaInstallPrompt promptReady={promptState.installReady} />
       <Toaster
         position="top-center"
         toastOptions={{

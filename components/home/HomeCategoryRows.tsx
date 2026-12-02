@@ -33,7 +33,7 @@ async function loadRows(
 ): Promise<CategoryRow[]> {
   let categories: RootCategory[];
   try {
-    categories = await fetchRootCategories(undefined, "product");
+    categories = await fetchRootCategories(undefined, "product", true);
   } catch (error) {
     console.error("Could not load the home page categories.", error);
     return [];

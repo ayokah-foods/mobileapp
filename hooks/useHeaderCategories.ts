@@ -3,13 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { resolveCategoryIcon } from "@/lib/categoryIcon";
 import type { HeaderCategory } from "@/components/common/Header";
-import { fetchCategories } from "@/services/categories";
+import { fetchRootCategories } from "@/services/categories";
 
 export function useHeaderCategories() {
   const query = useQuery({
-    queryKey: ["categories", { type: "product", only_active: false }],
+    queryKey: ["categories", { type: "product", with_items: true }],
     queryFn: ({ signal }) =>
-      fetchCategories({ type: "product", only_active: false }, signal),
+      fetchRootCategories(signal, "product", true),
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 

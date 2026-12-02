@@ -32,6 +32,7 @@ import {
 import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
 import { NotificationPrompt } from "@/components/common/NotificationPrompt";
+import { useEngagementPromptState } from "@/hooks/useEngagementPromptState";
 import { logout } from "@/services/auth";
 import { clearAuthSession, getAuthSession } from "@/services/authSession";
 import { getMySellerShop } from "@/services/sellerOnboarding";
@@ -247,6 +248,7 @@ export default function SellerDashboardClientLayout({
 }: Readonly<{ children: ReactNode }>) {
   const pathname = usePathname() || "/seller";
   const router = useRouter();
+  const promptState = useEngagementPromptState(pathname);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
@@ -651,7 +653,11 @@ export default function SellerDashboardClientLayout({
       </aside>
 
       {/* Main Content Area */}
-      {serviceChatEnabled && <NotificationPrompt />}
+      {serviceChatEnabled && promptState.privacyChosen && (
+        <NotificationPrompt
+          autoPromptReady={promptState.notificationReady}
+        />
+      )}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="ayokah-header sticky top-0 z-30 w-full">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">

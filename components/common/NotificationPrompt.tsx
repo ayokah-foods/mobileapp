@@ -212,7 +212,11 @@ function getNotificationErrorMessage(error: unknown, fallback: string) {
   return message;
 }
 
-export function NotificationPrompt() {
+export function NotificationPrompt({
+  autoPromptReady = true,
+}: {
+  autoPromptReady?: boolean;
+}) {
   const { currentUser } = useMarketplaceCommerce();
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
@@ -228,7 +232,8 @@ export function NotificationPrompt() {
   const [status, setStatus] = useState<PromptStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const automaticRegistrationStarted = useRef(false);
-  const isOpen = preference === null || settingsOpen;
+  const isOpen =
+    (preference === null && autoPromptReady) || settingsOpen;
   const hasSavedToken = hydrated && Boolean(window.localStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
@@ -316,6 +321,7 @@ export function NotificationPrompt() {
   };
 
   if (!hydrated) return null;
+  if (preference === null && !autoPromptReady) return null;
 
   return (
     <>

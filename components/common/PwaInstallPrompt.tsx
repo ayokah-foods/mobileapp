@@ -27,7 +27,11 @@ function wasRecentlyDismissed() {
   return Number.isFinite(dismissedAt) && Date.now() - dismissedAt < DISMISS_DURATION_MS;
 }
 
-export function PwaInstallPrompt() {
+export function PwaInstallPrompt({
+  promptReady = true,
+}: {
+  promptReady?: boolean;
+}) {
   const [installEvent, setInstallEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
@@ -85,7 +89,7 @@ export function PwaInstallPrompt() {
     if (choice.outcome === "dismissed") dismiss();
   };
 
-  if (!installEvent && !showIosInstructions) return null;
+  if (!promptReady || (!installEvent && !showIosInstructions)) return null;
 
   return (
     <aside className="pwa-install-prompt" aria-label="Install Àyòkáh app">
