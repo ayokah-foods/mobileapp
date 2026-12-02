@@ -1,4 +1,5 @@
 import { AdminSearchDemands } from "@/components/admin/AdminSearchDemands";
+import Link from "next/link";
 
 export default function AdminPage() {
   return (
@@ -12,6 +13,12 @@ export default function AdminPage() {
       <p className="max-w-2xl text-sm leading-6 text-muted sm:text-base">
         You’re signed in to the administration area.
       </p>
+      <Link
+        href="/admin/shipping-service"
+        className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
+      >
+        Manage seller shipping
+      </Link>
       <AdminSearchDemands />
     </section>
   );

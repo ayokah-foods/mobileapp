@@ -42,6 +42,7 @@ export interface SellerSubMenuItem {
   label: string;
   href: string;
   icon?: LucideIcon;
+  badge?: string;
 }
 
 export interface SellerNavItem {
@@ -91,6 +92,26 @@ const sellerNavigation: SellerNavItem[] = [
         label: "Returns",
         href: "/seller/orders/returns",
         icon: PackageArrowBendUpLeft,
+      },
+    ],
+  },
+  {
+    key: "shipping-service",
+    label: "Shipping service",
+    href: "/seller/shipping-service",
+    icon: Truck,
+    children: [
+      {
+        label: "Top up",
+        href: "/seller/shipping-service/top-up",
+        icon: KazakhTenge,
+        badge: "New",
+      },
+      {
+        label: "Shipment history",
+        href: "/seller/shipping-service/history",
+        icon: PackageArrowBendUpLeft,
+        badge: "New",
       },
     ],
   },
@@ -516,7 +537,12 @@ export default function SellerDashboardClientLayout({
                               aria-hidden="true"
                             />
                           )}
-                          <span className="truncate">{sub.label}</span>
+                          <span className="min-w-0 flex-1 truncate">{sub.label}</span>
+                          {sub.badge && (
+                            <span className="navigation-new-badge">
+                              {sub.badge}
+                            </span>
+                          )}
                         </Link>
                       );
                     })}
