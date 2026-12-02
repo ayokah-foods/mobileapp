@@ -96,7 +96,7 @@ export async function fetchListingSuggestions(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
   const { data } = await apiClient.get<ListingSuggestion[]>(
-    "/listings/suggestions",
+    "/search-suggestions/listings",
     { params: { q: trimmed }, signal },
   );
   return data;
