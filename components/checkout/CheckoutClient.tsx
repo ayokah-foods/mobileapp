@@ -1403,6 +1403,15 @@ export function CheckoutClient({
                 </dd>
               </div>
             )}
+            {displayedCheckout &&
+              displayedCheckout.shipping.method !== "pickup" && (
+                <div className="flex flex-col gap-1">
+                  <dt className="text-muted">Estimated delivery</dt>
+                  <dd className="text-right font-medium text-foreground">
+                    {displayedCheckout.shipping.expected_date}
+                  </dd>
+                </div>
+              )}
             {displayedCheckout && (
               <div className="flex justify-between gap-4 border-t border-border pt-3">
                 <dt className="font-bold text-foreground">Total</dt>
