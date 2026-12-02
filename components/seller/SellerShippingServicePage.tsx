@@ -11,6 +11,8 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import {
   CircleDollarSign,
+  ChevronDown,
+  Clock3,
   MapPin,
   Package,
   Truck,
@@ -44,6 +46,21 @@ const money = (amount: number) =>
     style: "currency",
     currency: "GBP",
   }).format(amount);
+
+function formatQuoteExpiry(value: string) {
+  const date = new Date(value);
+  const suffix =
+    date.getDate() % 100 >= 11 && date.getDate() % 100 <= 13
+      ? "th"
+      : ({ 1: "st", 2: "nd", 3: "rd" }[date.getDate() % 10] ?? "th");
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(date);
+  const month = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(date);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+  return `${day} ${date.getDate()}${suffix} ${month} ${date.getFullYear()} at ${time}`;
+}
 
 function errorText(error: unknown, fallback: string) {
   const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
@@ -103,11 +120,9 @@ export default function SellerShippingServicePage() {
   const [shipments, setShipments] = useState<SellerShipment[]>([]);
   const [form, setForm] = useState(initialForm);
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
+  const [quoteFormExpanded, setQuoteFormExpanded] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [pickupIncomplete, setPickupIncomplete] = useState(false);
   const [missingPickup, setMissingPickup] = useState<string[]>([]);
 
@@ -141,7 +156,7 @@ export default function SellerShippingServicePage() {
             : null,
         ].filter((message): message is string => Boolean(message));
         if (failures.length > 0) {
-          setError(`Could not load ${failures.join("; ")}.`);
+          toast.error(`Could not load ${failures.join("; ")}.`);
         }
       })
       .finally(() => {
@@ -150,7 +165,7 @@ export default function SellerShippingServicePage() {
     return () => {
       active = false;
     };
-  }, [loadAttempt]);
+  }, []);
 
   const statsCards: StatCardData[] = [
     {
@@ -194,11 +209,9 @@ export default function SellerShippingServicePage() {
   async function requestQuote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setNotice("");
     setQuote(null);
     if (!form.destination.place_id) {
-      setError("Choose a delivery address from the Google Maps suggestions.");
+      toast.error("Choose a delivery address from the Google Maps suggestions.");
       setBusy(false);
       return;
     }
@@ -224,6 +237,7 @@ export default function SellerShippingServicePage() {
         },
       });
       setQuote(result);
+      setQuoteFormExpanded(false);
     } catch (reason) {
       const message = errorText(reason, "Could not get a shipping quote.");
       if (message.startsWith("Complete your shop pickup details")) {
@@ -238,7 +252,7 @@ export default function SellerShippingServicePage() {
         );
         toast.error(message);
       } else {
-        setError(message);
+        toast.error(message);
       }
     } finally {
       setBusy(false);
@@ -248,15 +262,15 @@ export default function SellerShippingServicePage() {
   async function bookShipment() {
     if (!quote) return;
     setBusy(true);
-    setError("");
     try {
       const shipment = await buyShippingQuote(quote.id);
       setShipments((current) => [shipment, ...current]);
       setQuote(null);
-      setNotice(`Shipment ${shipment.reference} was booked.`);
+      setQuoteFormExpanded(true);
+      toast.success(`Shipment ${shipment.reference} was booked.`);
       await refresh();
     } catch (reason) {
-      setError(errorText(reason, "The shipment could not be booked."));
+      toast.error(errorText(reason, "The shipment could not be booked."));
       await refresh();
     } finally {
       setBusy(false);
@@ -273,29 +287,6 @@ export default function SellerShippingServicePage() {
         </p>
       </header>
 
-      {error && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-tertiary/30 bg-tertiary/5 p-3 text-sm text-tertiary"
-        >
-          <p>{error}</p>
-          {loading === false && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-9 px-3 text-sm text-primary"
-              onClick={() => {
-                setLoading(true);
-                setError("");
-                setLoadAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Try again
-            </Button>
-          )}
-        </div>
-      )}
-      {notice && <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       {loading ? (
         <p role="status" className="text-sm text-muted">Loading your shipping wallet...</p>
       ) : (
@@ -312,11 +303,11 @@ export default function SellerShippingServicePage() {
               onSubmit={requestQuote}
               className="space-y-6 rounded-3xl border border-border bg-surface p-5 sm:p-6"
             >
-              <div className="flex gap-3">
+              <div className="flex items-start gap-3">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Package className="size-5" aria-hidden="true" />
                 </span>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h2 className="font-heading text-xl font-bold">
                     Create a shipment quote
                   </h2>
@@ -340,8 +331,29 @@ export default function SellerShippingServicePage() {
                     </div>
                   )}
                 </div>
+                {quote && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-10 shrink-0 px-3 text-sm"
+                    aria-expanded={quoteFormExpanded}
+                    onClick={() =>
+                      setQuoteFormExpanded((expanded) => !expanded)
+                    }
+                  >
+                    {quoteFormExpanded ? "Collapse" : "Edit details"}
+                    <ChevronDown
+                      className={`size-4 transition-transform ${
+                        quoteFormExpanded ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </Button>
+                )}
               </div>
 
+              {quoteFormExpanded && (
+                <>
               <fieldset className="space-y-4">
                 <legend className="text-sm font-semibold text-foreground">
                   Recipient
@@ -548,25 +560,151 @@ export default function SellerShippingServicePage() {
               <Button disabled={busy} loading={busy}>
                 {busy ? "Working..." : "Get shipping quote"}
               </Button>
+                </>
+              )}
             </form>
 
           </div>
 
           {quote && (
-            <section className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+            <section className="overflow-hidden rounded-3xl border border-primary/30 bg-background shadow-sm">
+              <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border bg-primary/5 p-5 sm:p-6">
                 <div>
-                  <h2 className="font-heading text-lg font-bold">Quote from {quote.provider}</h2>
-                  <p className="mt-1 text-sm text-muted">{quote.expected_delivery ?? "Delivery estimate not provided"}</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
+                    Àyòkáh shipping
+                  </p>
+                  <h2 className="mt-1 font-heading text-2xl font-bold">
+                    Shipment quote
+                  </h2>
+                  <p className="mt-2 text-sm font-medium text-primary">
+                    Estimated delivery
+                  </p>
+                  <p className="mt-1 max-w-xl text-base font-semibold text-foreground">
+                    {quote.expected_delivery ??
+                      "Confirmed by Àyòkáh after booking"}
+                  </p>
                 </div>
-                <p className="text-2xl font-bold">{money(quote.total_gbp)}</p>
+                <div className="text-left sm:text-right">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                    Total
+                  </p>
+                  <p className="mt-1 font-heading text-3xl font-bold">
+                    {money(quote.total_gbp)}
+                  </p>
+                </div>
+              </header>
+              <div className="space-y-5 p-5 sm:p-6">
+                <div className="grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                      Pickup
+                    </p>
+                    <p className="mt-1 text-sm font-semibold">
+                      {quote.origin.city}, {quote.origin.state}, {quote.origin.country}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {quote.origin.address_line}
+                      <br />
+                      {quote.origin.postal_code}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                      Delivery
+                    </p>
+                    <p className="mt-1 text-sm font-semibold">
+                     {quote.destination.city}, {quote.destination.state}, {quote.destination.country}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {quote.destination.address_line}
+                      <br />
+                      {quote.destination.postal_code || "Postal code unavailable"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                      Recipient
+                    </p>
+                    <p className="mt-1 text-sm font-semibold">
+                      {quote.destination.recipient_name}
+                    </p>
+                    <p className="mt-1 wrap-break-words text-xs text-muted">
+                      {quote.destination.recipient_email}
+                      <br />
+                      {quote.destination.recipient_phone}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-border p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                    Parcel
+                  </p>
+                  <div className="mt-2 grid gap-3 text-sm sm:grid-cols-2">
+                    <p className="font-semibold">{quote.parcel.description}</p>
+                    <p className="text-muted sm:text-right">
+                      Declared value{" "}
+                      <span className="font-semibold text-foreground">
+                        {money(quote.parcel.declared_value)}
+                      </span>
+                    </p>
+                    <p className="text-muted">
+                      Weight{" "}
+                      <span className="font-semibold text-foreground">
+                        {quote.parcel.weight} {quote.parcel.weight_unit}
+                      </span>
+                    </p>
+                    <p className="text-muted sm:text-right">
+                      Dimensions{" "}
+                      <span className="font-semibold text-foreground">
+                        {quote.parcel.length} × {quote.parcel.width} ×{" "}
+                        {quote.parcel.height} {quote.parcel.size_unit}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <dl className="space-y-3 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-muted">Carrier rate</dt>
+                    <dd className="font-medium">
+                      {money(quote.carrier_cost_gbp)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-muted">Àyòkáh service fee</dt>
+                    <dd className="font-medium">
+                      {money(quote.service_fee_gbp)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 border-t border-border pt-3">
+                    <dt className="font-semibold">Quote total</dt>
+                    <dd className="font-bold text-primary">
+                      {money(quote.total_gbp)}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="flex items-start gap-2 rounded-xl bg-surface p-3 text-sm text-muted">
+                  <Clock3
+                    className="mt-0.5 size-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <p>
+                    Quote expires{" "}
+                    <span className="font-medium text-foreground">
+                      {formatQuoteExpiry(quote.expires_at)}
+                    </span>
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  loading={busy}
+                  onClick={bookShipment}
+                >
+                  {busy
+                    ? "Booking..."
+                    : `Buy shipment for ${money(quote.total_gbp)}`}
+                </Button>
               </div>
-              <p className="text-sm text-muted">
-                Carrier {money(quote.carrier_cost_gbp)} · Ayokah service fee {money(quote.service_fee_gbp)} · Expires {new Date(quote.expires_at).toLocaleString()}
-              </p>
-              <Button type="button" disabled={busy} loading={busy} onClick={bookShipment}>
-                {busy ? "Booking..." : `Buy shipment for ${money(quote.total_gbp)}`}
-              </Button>
             </section>
           )}
 

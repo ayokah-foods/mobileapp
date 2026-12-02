@@ -60,6 +60,34 @@ export interface ShippingQuote {
   service_fee_gbp: number;
   total_gbp: number;
   expected_delivery: string | null;
+  origin: {
+    name: string;
+    address_line: string;
+    city: string;
+    state: string;
+    country: string;
+    postal_code: string;
+  };
+  destination: {
+    recipient_name: string;
+    recipient_email: string;
+    recipient_phone: string;
+    address_line: string;
+    city: string;
+    state?: string;
+    country: string;
+    postal_code?: string;
+  };
+  parcel: {
+    description: string;
+    weight: number;
+    weight_unit: string;
+    length: number;
+    width: number;
+    height: number;
+    size_unit: string;
+    declared_value: number;
+  };
   status: string;
   expires_at: string;
 }

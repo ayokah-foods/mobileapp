@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import { Capacitor } from "@capacitor/core";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -44,13 +45,11 @@ function TopUpPaymentForm({
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!stripe || !elements) return;
     setBusy(true);
-    setError("");
     try {
       const origin = Capacitor.isNativePlatform()
         ? "https://ayokah.co.uk"
@@ -63,16 +62,18 @@ function TopUpPaymentForm({
         redirect: "if_required",
       });
       if (result.error) {
-        setError(result.error.message ?? "Payment was not completed.");
+        toast.error(result.error.message ?? "Payment was not completed.");
         return;
       }
       if (result.paymentIntent?.status !== "succeeded") {
-        setError("Payment is still processing. Your wallet will update shortly.");
+        toast.error(
+          "Payment is still processing. Your wallet will update shortly.",
+        );
         return;
       }
       onPaid();
     } catch (reason) {
-      setError(errorText(reason, "Payment could not be completed."));
+      toast.error(errorText(reason, "Payment could not be completed."));
     } finally {
       setBusy(false);
     }
@@ -81,7 +82,6 @@ function TopUpPaymentForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <PaymentElement />
-      {error && <p role="alert" className="text-sm text-tertiary">{error}</p>}
       <Button type="submit" disabled={!stripe} loading={busy} fullWidth>
         {busy ? "Processing..." : `Pay ${money(payment.amount)}`}
       </Button>
@@ -95,8 +95,6 @@ export default function SellerShippingTopUpPage() {
   const [payment, setPayment] = useState<StripeShippingTopUp | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -105,7 +103,9 @@ export default function SellerShippingTopUpPage() {
         if (active) setWallet(result);
       })
       .catch((reason: unknown) => {
-        if (active) setError(errorText(reason, "Could not load shipping wallet."));
+        if (active) {
+          toast.error(errorText(reason, "Could not load shipping wallet."));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -123,12 +123,10 @@ export default function SellerShippingTopUpPage() {
   async function startTopup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setNotice("");
     try {
       setPayment(await createShippingTopUp(Number(amount)));
     } catch (reason) {
-      setError(errorText(reason, "Could not start wallet top-up."));
+      toast.error(errorText(reason, "Could not start wallet top-up."));
     } finally {
       setBusy(false);
     }
@@ -137,14 +135,18 @@ export default function SellerShippingTopUpPage() {
   async function onTopupPaid() {
     const reference = payment?.reference;
     setPayment(null);
-    setNotice("Verifying your Stripe payment...");
+    toast.loading("Verifying your Stripe payment...", {
+      id: "shipping-topup-confirmation",
+    });
     if (!reference) return;
     for (let attempt = 0; attempt < 6; attempt += 1) {
       try {
         const confirmation = await confirmShippingTopUp(reference);
         if (confirmation.wallet_status === "completed" && confirmation.wallet) {
           setWallet(confirmation.wallet);
-          setNotice("Your shipping wallet has been funded.");
+          toast.success("Your shipping wallet has been funded.", {
+            id: "shipping-topup-confirmation",
+          });
           return;
         }
       } catch {
@@ -154,23 +156,22 @@ export default function SellerShippingTopUpPage() {
     }
     const latest = await fetchShippingWallet().catch(() => null);
     if (latest) setWallet(latest);
-    setNotice(
+    toast.error(
       "Stripe reports your payment succeeded. Wallet confirmation is pending; do not pay again.",
+      { id: "shipping-topup-confirmation", duration: 8000 },
     );
   }
 
   async function moveEarnings() {
     setBusy(true);
-    setError("");
-    setNotice("");
     try {
       const transfer = await transferShippingEarnings();
       setWallet(await fetchShippingWallet());
-      setNotice(
+      toast.success(
         `${money(transfer.amount)} in available GBP earnings moved to your shipping wallet.`,
       );
     } catch (reason) {
-      setError(errorText(reason, "Could not transfer available earnings."));
+      toast.error(errorText(reason, "Could not transfer available earnings."));
     } finally {
       setBusy(false);
     }
@@ -187,16 +188,6 @@ export default function SellerShippingTopUpPage() {
           Fund the GBP wallet used to purchase shipment labels.
         </p>
       </header>
-      {error && (
-        <p role="alert" className="rounded-xl border border-tertiary/30 bg-tertiary/5 p-4 text-sm text-tertiary">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
-          {notice}
-        </p>
-      )}
       <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
         <div className="mb-5 flex gap-3">
           <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">

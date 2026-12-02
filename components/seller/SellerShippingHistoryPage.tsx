@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import { Download, ExternalLink, PackageCheck } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import {
@@ -23,8 +24,6 @@ function errorText(error: unknown) {
 export default function SellerShippingHistoryPage() {
   const [shipments, setShipments] = useState<SellerShipment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -33,7 +32,7 @@ export default function SellerShippingHistoryPage() {
         if (active) setShipments(result);
       })
       .catch((reason: unknown) => {
-        if (active) setError(errorText(reason));
+        if (active) toast.error(errorText(reason));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -41,7 +40,7 @@ export default function SellerShippingHistoryPage() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, []);
 
   return (
     <section className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
@@ -54,22 +53,6 @@ export default function SellerShippingHistoryPage() {
           Open labels, track deliveries, and review every shipment detail.
         </p>
       </header>
-      {error && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-tertiary/30 bg-tertiary/5 p-4 text-sm text-tertiary">
-          <p>{error}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setLoading(true);
-              setError("");
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
-        </div>
-      )}
       {loading ? (
         <p role="status" className="text-sm text-muted">Loading shipments...</p>
       ) : shipments.length === 0 ? (

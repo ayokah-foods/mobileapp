@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import {
   fetchAdminShipments,
   fetchAdminShippingSettings,
@@ -43,8 +44,6 @@ export default function AdminShippingService() {
   const [labelUrls, setLabelUrls] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -61,7 +60,7 @@ export default function AdminShippingService() {
         }
       })
       .catch((reason: unknown) => {
-        if (active) setError(errorText(reason));
+        if (active) toast.error(errorText(reason));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -73,8 +72,6 @@ export default function AdminShippingService() {
 
   async function saveSettings() {
     setSaving(true);
-    setError("");
-    setNotice("");
     try {
       setSettings(
         await saveAdminShippingSettings({
@@ -82,9 +79,9 @@ export default function AdminShippingService() {
           fee_value: Number(settings.fee_value),
         }),
       );
-      setNotice("Shipping service fee settings saved.");
+      toast.success("Shipping service fee settings saved.");
     } catch (reason) {
-      setError(errorText(reason));
+      toast.error(errorText(reason));
     } finally {
       setSaving(false);
     }
@@ -93,19 +90,19 @@ export default function AdminShippingService() {
   async function refund(shipmentId: number) {
     const note = notes[shipmentId]?.trim() ?? "";
     if (note.length < 5) {
-      setError("Enter an admin note of at least five characters before crediting a refund.");
+      toast.error(
+        "Enter an admin note of at least five characters before crediting a refund.",
+      );
       return;
     }
     setSaving(true);
-    setError("");
-    setNotice("");
     try {
       await refundAdminShipment(shipmentId, note);
       setShipments(await fetchAdminShipments(filter || undefined));
       setWalletActivity(await fetchAdminWalletActivity());
-      setNotice("Wallet credit recorded. This does not refund carrier charges.");
+      toast.success("Wallet credit recorded. This does not refund carrier charges.");
     } catch (reason) {
-      setError(errorText(reason));
+      toast.error(errorText(reason));
     } finally {
       setSaving(false);
     }
@@ -117,12 +114,10 @@ export default function AdminShippingService() {
   ) {
     const note = notes[shipmentId]?.trim() ?? "";
     if (note.length < 5) {
-      setError("Enter a manual-review note of at least five characters.");
+      toast.error("Enter a manual-review note of at least five characters.");
       return;
     }
     setSaving(true);
-    setError("");
-    setNotice("");
     try {
       await resolveAdminShipment(shipmentId, {
         action,
@@ -133,13 +128,13 @@ export default function AdminShippingService() {
       });
       setShipments(await fetchAdminShipments(filter || undefined));
       setWalletActivity(await fetchAdminWalletActivity());
-      setNotice(
+      toast.success(
         action === "mark_booked"
           ? "Shipment marked booked after manual review."
           : "Reserved funds released to the seller wallet.",
       );
     } catch (reason) {
-      setError(errorText(reason));
+      toast.error(errorText(reason));
     } finally {
       setSaving(false);
     }
@@ -154,8 +149,6 @@ export default function AdminShippingService() {
           Configure the fee applied to carrier quotes and monitor seller-funded shipment bookings.
         </p>
       </header>
-      {error && <p role="alert" className="rounded-xl border border-tertiary/30 bg-tertiary/5 p-3 text-sm text-tertiary">{error}</p>}
-      {notice && <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       {loading ? (
         <p role="status" className="text-sm text-muted">Loading shipping operations...</p>
       ) : (
