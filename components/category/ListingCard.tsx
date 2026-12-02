@@ -38,12 +38,16 @@ export function ListingCard({
             100,
         )
       : 0;
+  const savedAmount =
+    listing.display_sales_price !== null
+      ? listing.display_regular_price - listing.display_sales_price
+      : 0;
 
   return (
     <article
       className={`overflow-hidden rounded-2xl border border-border shadow-sm ${className}`}
     >
-      <div className="relative aspect-4/5 overflow-hidden bg-surface">
+      <div className="relative aspect-square overflow-hidden bg-surface sm:aspect-4/3">
         <Link
           href={`/item/${encodeURIComponent(listing.slug)}`}
           aria-label={`View ${listing.title}`}
@@ -76,7 +80,7 @@ export function ListingCard({
               </span>
             )}
           </div>
-          <span className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 translate-y-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground opacity-0 shadow-lg transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 group-active:translate-y-0 group-active:opacity-100">
+          <span className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 translate-y-2 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground opacity-0 shadow-lg transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 group-active:translate-y-0 group-active:opacity-100">
             View now
           </span>
         </Link>
@@ -92,25 +96,24 @@ export function ListingCard({
           </a>
         )}
       </div>
-      <div className="px-3 py-2.5 sm:px-4 sm:py-3">
+      <div className="px-3 py-2 sm:px-3.5">
         <Link
           href={`/item/${encodeURIComponent(listing.slug)}`}
           className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <h3 className="line-clamp-1 min-h-5 text-sm font-semibold text-foreground sm:line-clamp-2 sm:min-h-10">
+          <h3 className="line-clamp-1 text-sm font-semibold text-foreground sm:line-clamp-2">
             {listing.title}
           </h3>
-          <p className="mt-1.5 font-bold text-primary">
-            {formatCurrency(price, listing.display_currency)}
-          </p>
-          {listing.display_sales_price !== null && (
-            <p className="text-xs text-muted line-through">
-              {formatCurrency(
-                listing.display_regular_price,
-                listing.display_currency,
-              )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <p className="font-bold text-primary">
+              {formatCurrency(price, listing.display_currency)}
             </p>
-          )}
+            {savedAmount > 0 && (
+              <span className="rounded-full bg-tertiary/10 px-2 py-0.5 text-xs font-semibold text-tertiary">
+                Save {formatCurrency(savedAmount, listing.display_currency)}
+              </span>
+            )}
+          </div>
         </Link>
       </div>
     </article>
