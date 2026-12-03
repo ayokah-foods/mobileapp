@@ -26,6 +26,13 @@ export interface SellerMetaCatalogProduct {
   warnings: string[];
 }
 
+export interface SellerMetaCatalogProductsPage {
+  total: number;
+  limit: number;
+  offset: number;
+  items: SellerMetaCatalogProduct[];
+}
+
 export interface MetaCatalogSummary {
   configured: boolean;
   feed_url: string | null;
@@ -35,9 +42,13 @@ export interface MetaCatalogSummary {
   last_sync_at: string | null;
 }
 
-export async function fetchSellerMetaCatalogProducts() {
-  const { data } = await apiClient.get<SellerMetaCatalogProduct[]>(
+export async function fetchSellerMetaCatalogProducts(
+  params: { limit: number; offset: number },
+  signal?: AbortSignal,
+): Promise<SellerMetaCatalogProductsPage> {
+  const { data } = await apiClient.get<SellerMetaCatalogProductsPage>(
     "/shops/me/meta-catalog/listings",
+    { params, signal },
   );
   return data;
 }

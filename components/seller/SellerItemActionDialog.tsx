@@ -8,9 +8,19 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { AxiosError } from "axios";
 import Image from "next/image";
 import { KeywordIdeas } from "./KeywordIdeas";
-import { Check, ImagePlus, Link2, Star, Trash2, X } from "lucide-react";
+import {
+  Check,
+  ImagePlus,
+  Link2,
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
+import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { InputGroup } from "@/components/common/InputGroup";
 import RichTextEditor from "@/components/common/RichTextEditor";
@@ -27,6 +37,7 @@ import {
 import { fetchCategories, type ApiCategory } from "@/services/categories";
 import {
   fetchSellerListingStockMovements,
+  generateSellerListingCopy,
   type GlobalAttribute,
   type InventoryMovement,
   type ListingImage,
@@ -114,6 +125,43 @@ const availableDayOptions = [
 const maxListingImages = 7;
 const maxListingVideoSize = 50 * 1024 * 1024;
 const maxVariantCombinations = 100;
+
+function getAiGenerationError(error: unknown): string {
+  if (error instanceof AxiosError) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item) =>
+          typeof item === "object" &&
+          item !== null &&
+          "msg" in item &&
+          typeof item.msg === "string"
+            ? item.msg
+            : null,
+        )
+        .filter((message): message is string => message !== null);
+      if (messages.length > 0) return messages.join(" ");
+    }
+  }
+  if (error instanceof Error) return error.message;
+  return "Could not generate AI content. Please try again.";
+}
+
+function plainTextToRichText(value: string): string {
+  return value
+    .trim()
+    .split(/\n{2,}/)
+    .map(
+      (paragraph) =>
+        `<p>${paragraph
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\n/g, "<br>")}</p>`,
+    )
+    .join("");
+}
 
 interface DraftImage {
   key: string;
@@ -272,6 +320,12 @@ export default function SellerItemActionDialog({
   const [description, setDescription] = useState(
     action.listing.description ?? "",
   );
+  const [isGeneratingAiContent, setIsGeneratingAiContent] = useState(false);
+  const [descriptionGenerationError, setDescriptionGenerationError] = useState<
+    string | null
+  >(null);
+  const [confirmDescriptionReplacement, setConfirmDescriptionReplacement] =
+    useState(false);
   const [categoryId, setCategoryId] = useState(
     action.listing.category_id === null
       ? ""
@@ -857,6 +911,80 @@ export default function SellerItemActionDialog({
       value: String(listing.category_id),
     });
   }
+  const selectedChildCategory = childCategoryOptions.find(
+    (option) => option.value === categoryId,
+  );
+  const canGenerateAiContent =
+    title.trim().length >= 3 &&
+    title.trim().length <= 255 &&
+    !!selectedMainCategory &&
+    !!selectedChildCategory &&
+    !categoriesLoading &&
+    !isSaving &&
+    !isGeneratingAiContent;
+  const hasExistingAiContent =
+    description.replace(/<[^>]*>/g, "").trim().length > 0 ||
+    keywords.length > 0 ||
+    keywordDraft.trim().length > 0;
+
+  async function generateListingCopy() {
+    if (
+      !canGenerateAiContent ||
+      !selectedMainCategory ||
+      !selectedChildCategory
+    ) {
+      setDescriptionGenerationError(
+        "Enter an item name and choose both a main category and subcategory first.",
+      );
+      return;
+    }
+
+    setIsGeneratingAiContent(true);
+    setDescriptionGenerationError(null);
+    setConfirmDescriptionReplacement(false);
+    try {
+      const generatedCopy = await generateSellerListingCopy({
+        title: title.trim(),
+        category_name: `${selectedMainCategory.name} / ${selectedChildCategory.label}`,
+        type: listing.type,
+      });
+      if (
+        generatedCopy.description.trim() ===
+        "API key missing in application configuration."
+      ) {
+        throw new Error(
+          "AI description generation is not configured. Please write the description manually or contact support.",
+        );
+      }
+      if (!generatedCopy.description.trim()) {
+        throw new Error(
+          "The AI returned an empty description. Please try again.",
+        );
+      }
+      const suggestedTitle = generatedCopy.suggested_title.trim();
+      if (!suggestedTitle || suggestedTitle.length > 255) {
+        throw new Error(
+          "The AI returned an invalid item name. Please try again.",
+        );
+      }
+      const generatedKeywords = mergeKeywords(generatedCopy.keywords);
+      if (generatedKeywords.length === 0) {
+        throw new Error("The AI returned no SEO keywords. Please try again.");
+      }
+
+      setTitle(suggestedTitle);
+      setDescription(plainTextToRichText(generatedCopy.description));
+      setKeywords(mergeKeywords(keywords, [keywordDraft], generatedKeywords));
+      setKeywordDraft("");
+      toast.success("AI title, description, and SEO keywords generated.");
+    } catch (error) {
+      const message = getAiGenerationError(error);
+      setDescriptionGenerationError(message);
+      toast.error(message);
+    } finally {
+      setIsGeneratingAiContent(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/50 p-4">
@@ -899,15 +1027,13 @@ export default function SellerItemActionDialog({
               <TextInput
                 label="Item name"
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setDescriptionGenerationError(null);
+                }}
                 required
                 maxLength={255}
-              />
-              <RichTextEditor
-                label="Description"
-                value={description}
-                onChange={setDescription}
-                helperText="Describe the item or service clearly for buyers."
+                disabled={isSaving || isGeneratingAiContent}
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <SelectDropdown
@@ -952,6 +1078,86 @@ export default function SellerItemActionDialog({
                   Category options could not be loaded: {categoriesError}
                 </p>
               )}
+              <div className="space-y-3 rounded-xl border border-border bg-surface/50 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      Write with AI
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Generate a search-friendly item name, description, and
+                      SEO keywords.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={isGeneratingAiContent}
+                    disabled={!canGenerateAiContent}
+                    onClick={() => {
+                      if (hasExistingAiContent) {
+                        setConfirmDescriptionReplacement(true);
+                        setDescriptionGenerationError(null);
+                      } else {
+                        void generateListingCopy();
+                      }
+                    }}
+                  >
+                    <Sparkles size={17} aria-hidden="true" />
+                    {hasExistingAiContent
+                      ? "Regenerate AI content"
+                      : "Generate AI content"}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted">
+                  Enter at least 3 characters in the item name and select a
+                  main category and subcategory to enable generation.
+                </p>
+                {confirmDescriptionReplacement && (
+                  <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-foreground">
+                      Apply the generated title and description? This replaces
+                      your current title and description, and adds SEO keywords
+                      without removing your current keywords.
+                    </p>
+                    <div className="flex shrink-0 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isGeneratingAiContent}
+                        onClick={() =>
+                          setConfirmDescriptionReplacement(false)
+                        }
+                      >
+                        Keep current
+                      </Button>
+                      <Button
+                        type="button"
+                        loading={isGeneratingAiContent}
+                        disabled={isGeneratingAiContent}
+                        onClick={() => void generateListingCopy()}
+                      >
+                        Apply AI draft
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {descriptionGenerationError && (
+                  <p role="alert" className="text-sm text-tertiary">
+                    {descriptionGenerationError}
+                  </p>
+                )}
+              </div>
+              <RichTextEditor
+                label="Description"
+                value={description}
+                onChange={(value) => {
+                  setDescription(value);
+                  setDescriptionGenerationError(null);
+                }}
+                helperText="Describe the item or service clearly for buyers."
+                disabled={isSaving || isGeneratingAiContent}
+              />
             </section>
 
             <section className="space-y-4 border-t border-border pt-5">

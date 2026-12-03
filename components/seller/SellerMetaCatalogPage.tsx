@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Save, Share2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Save, Share2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
@@ -48,6 +48,38 @@ const editableFields = [
   "age_group",
 ] as const;
 
+const PAGE_SIZE = 10;
+
+function ProductListSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your products" aria-busy="true">
+      <span className="sr-only">Loading your products</span>
+      <ul aria-hidden="true" className="space-y-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <li
+            key={index}
+            className="animate-pulse rounded-3xl border border-border bg-background p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-4">
+              <span className="size-16 shrink-0 rounded-xl bg-surface" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <span className="block h-5 w-2/3 rounded bg-surface" />
+                <span className="block h-3 w-1/3 rounded bg-surface" />
+              </div>
+              <span className="h-6 w-16 shrink-0 rounded-lg bg-surface" />
+            </div>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <span className="h-14 rounded-xl bg-surface" />
+              <span className="h-14 rounded-xl bg-surface" />
+              <span className="h-14 rounded-xl bg-surface" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function isChanged(
   product: SellerMetaCatalogProduct,
   saved: SellerMetaCatalogProduct | undefined,
@@ -61,6 +93,11 @@ function isChanged(
 function errorText(error: unknown) {
   const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
   return typeof detail === "string" ? detail : "Could not update this product.";
+}
+
+function loadErrorText(error: unknown) {
+  const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
+  return typeof detail === "string" ? detail : "Could not load your products.";
 }
 
 function CategoryInput({
@@ -149,28 +186,41 @@ function CategoryInput({
 export default function SellerMetaCatalogPage() {
   const [products, setProducts] = useState<SellerMetaCatalogProduct[]>([]);
   const [saved, setSaved] = useState<SellerMetaCatalogProduct[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [savingId, setSavingId] = useState<number | null>(null);
 
   useEffect(() => {
-    let active = true;
-    fetchSellerMetaCatalogProducts()
-      .then((items) => {
-        if (active) {
-          setProducts(items);
-          setSaved(items);
+    const controller = new AbortController();
+    fetchSellerMetaCatalogProducts(
+      { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
+      controller.signal,
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setProducts(result.items);
+          setSaved(result.items);
+          setTotal(result.total);
+          setLoadError(null);
         }
       })
       .catch((error: unknown) => {
-        if (active) toast.error(errorText(error));
+        if (!controller.signal.aborted) {
+          const message = loadErrorText(error);
+          setLoadError(message);
+          toast.error(message);
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, []);
+  }, [page, reloadKey]);
 
   function update(
     id: number,
@@ -240,7 +290,23 @@ export default function SellerMetaCatalogPage() {
       </header>
 
       {loading ? (
-        <p className="text-sm text-muted">Loading your products...</p>
+        <ProductListSkeleton />
+      ) : loadError ? (
+        <div className="rounded-2xl border border-border bg-background p-5 text-sm">
+          <p role="alert" className="text-tertiary">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            className="mt-3 font-medium text-primary underline-offset-4 hover:underline"
+            onClick={() => {
+              setLoading(true);
+              setReloadKey((current) => current + 1);
+            }}
+          >
+            Try again
+          </button>
+        </div>
       ) : products.length === 0 ? (
         <p className="rounded-2xl border border-border bg-background p-5 text-sm text-muted">
           Add a product first, then come back to share it on Facebook and
@@ -398,6 +464,45 @@ export default function SellerMetaCatalogPage() {
             );
           })}
         </ul>
+      )}
+      {!loading && !loadError && total > PAGE_SIZE && (
+        <footer className="flex flex-col gap-3 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            Showing {(page - 1) * PAGE_SIZE + 1}–
+            {Math.min((page - 1) * PAGE_SIZE + products.length, total)} of {total}
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              aria-label="Previous products page"
+              disabled={page <= 1 || loading}
+              onClick={() => {
+                setLoadError(null);
+                setLoading(true);
+                setPage((current) => current - 1);
+              }}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground disabled:opacity-40"
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <span className="min-w-20 text-center">
+              Page {page} of {Math.ceil(total / PAGE_SIZE)}
+            </span>
+            <button
+              type="button"
+              aria-label="Next products page"
+              disabled={page >= Math.ceil(total / PAGE_SIZE) || loading}
+              onClick={() => {
+                setLoadError(null);
+                setLoading(true);
+                setPage((current) => current + 1);
+              }}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground disabled:opacity-40"
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </footer>
       )}
     </div>
   );
