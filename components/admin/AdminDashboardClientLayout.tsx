@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
+  CircleDollarSign,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -43,6 +44,18 @@ const adminNavigation: AdminNavItem[] = [
   { label: "Returns", href: "/admin/returns", icon: Undo2 },
   { label: "Delivery zones", href: "/admin/delivery-zones", icon: MapPin },
   {
+    label: "Finance",
+    href: "/admin/finance/payment-transactions",
+    icon: CircleDollarSign,
+    children: [
+      { label: "Payment transactions", href: "/admin/finance/payment-transactions" },
+      { label: "Wallets", href: "/admin/finance/wallets" },
+      { label: "Wallet transactions", href: "/admin/finance/wallet-transactions" },
+      { label: "Commissions", href: "/admin/finance/commissions" },
+      { label: "Payout requests", href: "/admin/finance/payout-requests" },
+    ],
+  },
+  {
     label: "People & sellers",
     href: "/admin/people",
     icon: Users,
@@ -51,7 +64,7 @@ const adminNavigation: AdminNavItem[] = [
       { label: "Sellers & shops", href: "/admin/people/shops" },
       { label: "Seller profiles", href: "/admin/people/seller-profiles" },
       { label: "Identity / KYC", href: "/admin/people/kyc" },
-      { label: "Payouts", href: "/admin/people/payouts" },
+      { label: "Payout accounts", href: "/admin/people/payout-accounts" },
     ],
   },
   {

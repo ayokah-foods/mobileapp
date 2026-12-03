@@ -491,6 +491,7 @@ export const AdminCustomersPage = () => <PeopleListPage config={customerConfig} 
 export const AdminShopsPage = () => <PeopleListPage config={shopConfig} />;
 export const AdminSellerProfilesPage = () => <PeopleListPage config={profileConfig} />;
 export const AdminKycPage = () => <PeopleListPage config={kycConfig} />;
+export const AdminPayoutAccountsPage = () => <PeopleListPage config={payoutConfig} />;
 
 export function AdminPayoutsPage() {
   const [tab, setTab] = useState<"requests" | "accounts">("requests");

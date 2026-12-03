@@ -1,7 +1,7 @@
-import { AdminPayoutsPage } from "@/components/admin/AdminPeopleLists";
+import { redirect } from "next/navigation";
 
 export const instant = false;
 
 export default function Route() {
-  return <AdminPayoutsPage />;
+  redirect("/admin/finance/payout-requests");
 }

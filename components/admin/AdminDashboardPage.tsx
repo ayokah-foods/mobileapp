@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import {
   BadgePoundSterling,
   BanknoteArrowUp,
   CircleAlert,
+  Info,
   PackageCheck,
   Receipt,
   RotateCcw,
@@ -51,26 +52,59 @@ function money(amount: number, currency: string) {
 
 function MetricCard({
   label,
-  value,
+  amount,
+  count,
   detail,
   icon: Icon,
 }: {
   label: string;
-  value: ReactNode;
+  amount?: string;
+  count?: string;
   detail: string;
   icon: LucideIcon;
 }) {
   return (
-    <article className="admin-metric-card w-64 shrink-0 snap-start sm:w-72">
-      <span className="admin-metric-card__icon">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
-      <p className="mt-4 text-sm font-medium text-muted">{label}</p>
-      <div className="admin-metric-card__value">{value}</div>
-      <p className="mt-2 text-xs leading-5 text-muted">{detail}</p>
+    <article className="group relative w-60 shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-background p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-64">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-primary/5 transition-transform duration-500 group-hover:scale-150 motion-reduce:transition-none"
+      />
+      <div className="relative flex items-start justify-between">
+        <span className="inline-flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transition-none">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+        <span className="group/tip">
+          <button
+            type="button"
+            aria-label={`About ${label}`}
+            className="inline-flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <Info className="size-4" aria-hidden="true" />
+          </button>
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center rounded-2xl bg-foreground p-4 text-xs leading-5 text-background opacity-0 transition-opacity duration-200 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
+          >
+            {detail}
+          </span>
+        </span>
+      </div>
+      <p className="relative mt-4 text-sm font-medium text-muted">{label}</p>
+      <p className="relative mt-1 break-words font-heading text-3xl font-bold leading-tight tracking-tight">
+        {amount ?? count}
+      </p>
+      <div className="relative mt-3 h-6">
+        {amount && count ? (
+          <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+            {count}
+          </span>
+        ) : null}
+      </div>
     </article>
   );
 }
+
+const num = (value: number) => new Intl.NumberFormat().format(value);
 
 export default function AdminDashboardPage() {
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
@@ -143,87 +177,46 @@ export default function AdminDashboardPage() {
         role="region"
         aria-label="Key metrics"
         tabIndex={0}
-        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-primary"
+        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 pt-2 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <MetricCard
-          label="Paid orders"
-          value={new Intl.NumberFormat().format(summary.metrics.paid_orders)}
-          detail={summary.definitions.paid_orders}
-          icon={ShoppingBasket}
-        />
+
         <MetricCard
           label="Merchandise GMV"
-          value={money(summary.metrics.gmv, summary.currency)}
+          amount={money(summary.metrics.gmv, summary.currency)}
           detail={summary.definitions.gmv}
+          count={`${num(summary.metrics.paid_orders)} orders`}
           icon={BadgePoundSterling}
         />
         <MetricCard
           label="Platform commission"
-          value={money(summary.metrics.commission, summary.currency)}
+          amount={money(summary.metrics.commission, summary.currency)}
           detail={summary.definitions.platform_commission}
           icon={Receipt}
         />
         <MetricCard
           label="Refunds"
-          value={
-            <div>
-              {money(summary.metrics.refund_amount, summary.currency)}
-              <p className="mt-1 text-base font-medium text-muted">
-                {new Intl.NumberFormat().format(
-                  summary.metrics.refund_count,
-                )}{" "}
-                completed
-              </p>
-            </div>
-          }
+          amount={money(summary.metrics.refund_amount, summary.currency)}
+          count={`${num(summary.metrics.refund_count)} completed`}
           detail={summary.definitions.refunds}
           icon={RotateCcw}
         />
         <MetricCard
           label="Pending payouts"
-          value={
-            <div>
-              <p>
-                {new Intl.NumberFormat().format(
-                  summary.metrics.pending_payout_count,
-                )}
-              </p>
-              <div className="mt-1 text-base font-medium text-muted">
-                {money(
-                  summary.metrics.pending_payout_amount,
-                  summary.currency,
-                )}
-              </div>
-            </div>
-          }
+          amount={money(summary.metrics.pending_payout_amount, summary.currency)}
+          count={`${num(summary.metrics.pending_payout_count)} requests`}
           detail={summary.definitions.pending_payouts}
           icon={BanknoteArrowUp}
         />
         <MetricCard
           label="Failed payments"
-          value={
-            <div>
-              <p>
-                {new Intl.NumberFormat().format(
-                  summary.metrics.failed_payment_count,
-                )}
-              </p>
-              <div className="mt-1 text-base font-medium text-muted">
-                {money(
-                  summary.metrics.failed_payment_amount,
-                  summary.currency,
-                )}
-              </div>
-            </div>
-          }
+          amount={money(summary.metrics.failed_payment_amount, summary.currency)}
+          count={`${num(summary.metrics.failed_payment_count)} payments`}
           detail={summary.definitions.failed_payments}
           icon={CircleAlert}
         />
         <MetricCard
           label="Items awaiting moderation"
-          value={new Intl.NumberFormat().format(
-            summary.items_awaiting_moderation,
-          )}
+          count={num(summary.items_awaiting_moderation)}
           detail={summary.definitions.items_awaiting_moderation}
           icon={PackageCheck}
         />
