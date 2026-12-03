@@ -8,9 +8,9 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
+  ShoppingBag,
   Search,
   Share2,
   Truck,
@@ -31,6 +31,7 @@ interface AdminNavItem {
 
 const adminNavigation: AdminNavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
   {
     label: "Seller shipping",
     href: "/admin/shipping-service",
@@ -43,13 +44,8 @@ const adminNavigation: AdminNavItem[] = [
     badge: "Coming soon",
   },
   {
-    label: "Moderation",
-    href: "/admin#moderation",
-    icon: PackageCheck,
-  },
-  {
     label: "Search demand",
-    href: "/admin#search-demand",
+    href: "/admin/search-demand",
     icon: Search,
   },
 ];

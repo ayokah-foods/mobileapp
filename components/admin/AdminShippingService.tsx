@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { AdminShippingEconomics } from "@/components/admin/AdminShippingEconomics";
 import {
   fetchAdminShipments,
   fetchAdminShippingSettings,
@@ -149,6 +150,7 @@ export default function AdminShippingService() {
           Configure the fee applied to carrier quotes and monitor seller-funded shipment bookings.
         </p>
       </header>
+      <AdminShippingEconomics />
       {loading ? (
         <p role="status" className="text-sm text-muted">Loading shipping operations...</p>
       ) : (

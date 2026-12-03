@@ -9,17 +9,33 @@ import {
   PackageCheck,
   Receipt,
   RotateCcw,
-  ShipWheel,
   ShoppingBasket,
-  Truck,
   type LucideIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { AdminSearchDemands } from "@/components/admin/AdminSearchDemands";
+import { AdminRecentOrders } from "@/components/admin/AdminRecentOrders";
+import { DonutChart } from "@/components/admin/DonutChart";
 import {
   fetchAdminDashboardSummary,
   type AdminDashboardSummary,
 } from "@/services/adminDashboard";
+
+const USER_ROLES = [
+  { key: "customer", label: "Customers", color: "#2563eb" },
+  { key: "seller", label: "Sellers", color: "#16a34a" },
+  { key: "staff", label: "Staff", color: "#f59e0b" },
+  { key: "admin", label: "Admins", color: "#9333ea" },
+];
+
+const ORDER_STATUSES = [
+  { key: "pending", label: "Pending", color: "#94a3b8" },
+  { key: "processing", label: "Processing", color: "#0ea5e9" },
+  { key: "shipped", label: "Shipped", color: "#f59e0b" },
+  { key: "delivered", label: "Delivered", color: "#16a34a" },
+  { key: "cancelled", label: "Cancelled", color: "#ef4444" },
+  { key: "refunded", label: "Refunded", color: "#9333ea" },
+  { key: "disputed", label: "Disputed", color: "#ec4899" },
+];
 
 function money(amount: number, currency: string) {
   try {
@@ -45,7 +61,7 @@ function MetricCard({
   icon: LucideIcon;
 }) {
   return (
-    <article className="admin-metric-card">
+    <article className="admin-metric-card w-64 shrink-0 snap-start sm:w-72">
       <span className="admin-metric-card__icon">
         <Icon className="size-5" aria-hidden="true" />
       </span>
@@ -119,12 +135,16 @@ export default function AdminDashboardPage() {
         </p>
         <h2 className="mt-1 font-heading text-3xl font-bold">Admin dashboard</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-          Marketplace performance, operational risks, and cash obligations in
-          the platform currency.
+          Marketplace performance and cash obligations in the platform currency.
         </p>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        role="region"
+        aria-label="Key metrics"
+        tabIndex={0}
+        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-primary"
+      >
         <MetricCard
           label="Paid orders"
           value={new Intl.NumberFormat().format(summary.metrics.paid_orders)}
@@ -158,18 +178,6 @@ export default function AdminDashboardPage() {
           }
           detail={summary.definitions.refunds}
           icon={RotateCcw}
-        />
-        <MetricCard
-          label="Checkout shipping"
-          value={money(summary.metrics.shipping_collected, summary.currency)}
-          detail="Shipping collected on eligible paid marketplace orders."
-          icon={Truck}
-        />
-        <MetricCard
-          label="Provider cost"
-          value={money(summary.checkout_provider_cost, summary.currency)}
-          detail={summary.definitions.checkout_provider_cost}
-          icon={ShipWheel}
         />
         <MetricCard
           label="Pending payouts"
@@ -212,14 +220,6 @@ export default function AdminDashboardPage() {
           icon={CircleAlert}
         />
         <MetricCard
-          label="Shipment booking failures"
-          value={new Intl.NumberFormat().format(
-            summary.shipping_service.booking_failures,
-          )}
-          detail="Failed seller-shipping booking attempts. Quotes are excluded until a booking is attempted."
-          icon={CircleAlert}
-        />
-        <MetricCard
           label="Items awaiting moderation"
           value={new Intl.NumberFormat().format(
             summary.items_awaiting_moderation,
@@ -229,67 +229,35 @@ export default function AdminDashboardPage() {
         />
       </div>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-background p-5 sm:p-6">
-          <h3 className="font-heading text-xl font-bold">Shipping service economics</h3>
-          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-muted">Shipments charged</dt>
-              <dd className="mt-1 text-xl font-bold">
-                {new Intl.NumberFormat().format(
-                  summary.shipping_service.booked_shipments,
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">Seller charges</dt>
-              <dd className="mt-1 text-xl font-bold">
-                {money(
-                  summary.shipping_service.collected_total,
-                  summary.shipping_service.currency,
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">Provider cost</dt>
-              <dd className="mt-1 text-xl font-bold">
-                {money(
-                  summary.shipping_service.provider_cost,
-                  summary.shipping_service.currency,
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">Service revenue</dt>
-              <dd className="mt-1 text-xl font-bold text-primary">
-                {money(
-                  summary.shipping_service.service_revenue,
-                  summary.shipping_service.currency,
-                )}
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <div id="moderation" className="rounded-2xl border border-border bg-background p-5 sm:p-6">
-          <h3 className="font-heading text-xl font-bold">Metric definitions</h3>
-          <dl className="mt-4 space-y-4">
-            {Object.entries(summary.definitions).map(([key, definition]) => (
-              <div key={key}>
-                <dt className="text-sm font-semibold capitalize">
-                  {key.replaceAll("_", " ")}
-                </dt>
-                <dd className="mt-1 text-xs leading-5 text-muted">
-                  {definition}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <div id="search-demand">
-        <AdminSearchDemands />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-border bg-background p-5 sm:p-6">
+          <h3 className="font-heading text-xl font-bold">Users by role</h3>
+          <div className="mt-5">
+            <DonutChart
+              ariaLabel="Users by role"
+              totalLabel="Total users"
+              segments={USER_ROLES.map((role) => ({
+                ...role,
+                value: summary.users_by_role?.[role.key] ?? 0,
+              }))}
+            />
+          </div>
+        </section>
+        <section className="rounded-2xl border border-border bg-background p-5 sm:p-6">
+          <h3 className="font-heading text-xl font-bold">Orders by status</h3>
+          <div className="mt-5">
+            <DonutChart
+              ariaLabel="Orders by status"
+              totalLabel="Total orders"
+              segments={ORDER_STATUSES.map((status) => ({
+                ...status,
+                value: summary.orders_by_status?.[status.key] ?? 0,
+              }))}
+            />
+          </div>
+        </section>
       </div>
+      <AdminRecentOrders />
     </section>
   );
 }

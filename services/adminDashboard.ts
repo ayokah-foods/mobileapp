@@ -27,6 +27,8 @@ export interface AdminDashboardSummary {
   };
   checkout_provider_cost: number;
   items_awaiting_moderation: number;
+  users_by_role: Record<string, number>;
+  orders_by_status: Record<string, number>;
   commission_rate: number;
   definitions: Record<string, string>;
 }
