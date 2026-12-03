@@ -166,7 +166,11 @@ export function SellerRegistrationForm() {
           name="email"
           type="email"
           autoComplete="email"
+          autoCapitalize="none"
           maxLength={254}
+          onChange={(event) => {
+            event.currentTarget.value = event.currentTarget.value.toLowerCase();
+          }}
           required
           placeholder="you@example.com"
         />
