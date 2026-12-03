@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -58,6 +57,7 @@ interface ListConfig<T> {
   href: (row: T) => string;
   getKey: (row: T) => number;
   overview?: (sellerId?: number) => ReactNode;
+  sellerFilter?: boolean;
 }
 
 const person = (name: string, email: string) => (
@@ -66,6 +66,38 @@ const person = (name: string, email: string) => (
     <p className="truncate text-xs text-muted">{email}</p>
   </div>
 );
+
+async function fetchSellerFilterOptions(): Promise<FilterOption[]> {
+  const pageSize = 100;
+  const shops: ShopRow[] = [];
+  let offset = 0;
+  let total = 0;
+
+  while (true) {
+    const page = await fetchList<ShopRow>("shops", {
+      limit: pageSize,
+      offset,
+    });
+    if (page.items.length === 0) break;
+    shops.push(...page.items);
+    total = page.total;
+    offset += page.items.length;
+    if (offset >= total) break;
+  }
+
+  const sellers = new Map<number, FilterOption>();
+  for (const shop of shops) {
+    if (!sellers.has(shop.owner_id)) {
+      sellers.set(shop.owner_id, {
+        label: `${shop.owner_name} (${shop.name})`,
+        value: String(shop.owner_id),
+      });
+    }
+  }
+  return [...sellers.values()].sort((left, right) =>
+    left.label.localeCompare(right.label),
+  );
+}
 
 const yesNo = (value: boolean) => (
   <StatusPill status={value ? "verified" : "pending"} />
@@ -488,6 +520,24 @@ function PeopleListPage<T>({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
+  const [sellerSelection, setSellerSelection] = useState<{
+    routeSellerId: number | undefined;
+    value: string;
+  }>(() => ({
+    routeSellerId: sellerId,
+    value: sellerId ? String(sellerId) : "",
+  }));
+  const selectedSellerId =
+    sellerSelection.routeSellerId === sellerId
+      ? sellerSelection.value
+      : sellerId
+        ? String(sellerId)
+        : "";
+  const effectiveSellerId = config.sellerFilter
+    ? selectedSellerId
+      ? Number(selectedSellerId)
+      : undefined
+    : sellerId;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -497,15 +547,30 @@ function PeopleListPage<T>({
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
+  const sellerOptionsQuery = useQuery({
+    queryKey: ["admin-people", "delivery-zone-seller-options"],
+    queryFn: fetchSellerFilterOptions,
+    enabled: config.sellerFilter === true,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ["admin-people", config.endpoint, page, pageSize, search, filter, sellerId],
+    queryKey: [
+      "admin-people",
+      config.endpoint,
+      page,
+      pageSize,
+      search,
+      filter,
+      effectiveSellerId,
+    ],
     queryFn: () =>
       fetchList<T>(config.endpoint, {
         limit: pageSize,
         offset: (page - 1) * pageSize,
         search,
         filter,
-        sellerId,
+        sellerId: effectiveSellerId,
       }),
     placeholderData: (previous) => previous,
   });
@@ -515,7 +580,9 @@ function PeopleListPage<T>({
       <header>
         <h2 className="font-heading text-2xl font-bold">{config.title}</h2>
         <p className="text-sm text-muted">{config.description}</p>
-        {sellerId && clearHref ? (
+        {sellerId &&
+        clearHref &&
+        (!config.sellerFilter || selectedSellerId === String(sellerId)) ? (
           <div className="mt-3">
             <SellerFilterChip sellerId={sellerId} clearHref={clearHref} />
           </div>
@@ -524,7 +591,13 @@ function PeopleListPage<T>({
 
       {config.overview?.(sellerId)}
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]">
+      <div
+        className={
+          config.sellerFilter
+            ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_14rem_12rem_9rem]"
+            : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]"
+        }
+      >
         <TextInput
           aria-label={`Search ${config.title.toLowerCase()}`}
           placeholder="Search name, email or shop"
@@ -532,6 +605,32 @@ function PeopleListPage<T>({
           onChange={(event) => setSearchInput(event.target.value)}
           leftIcon={<Search className="size-4" />}
         />
+        {config.sellerFilter ? (
+          <SelectDropdown
+            aria-label="Filter by seller"
+            value={selectedSellerId}
+            onChange={(event) => {
+              setSellerSelection({
+                routeSellerId: sellerId,
+                value: event.target.value,
+              });
+              setPage(1);
+            }}
+            options={[
+              { label: "All sellers", value: "" },
+              ...(sellerOptionsQuery.data ?? []),
+            ]}
+            disabled={sellerOptionsQuery.isLoading || sellerOptionsQuery.isError}
+            helperText={
+              sellerOptionsQuery.isLoading ? "Loading sellers..." : undefined
+            }
+            error={
+              sellerOptionsQuery.isError
+                ? "Seller list could not be loaded."
+                : undefined
+            }
+          />
+        ) : null}
         <SelectDropdown
           aria-label={config.filterLabel}
           value={filter}
@@ -1030,6 +1129,7 @@ const zoneConfig: ListConfig<ZoneRow> = {
   endpoint: "delivery-zones",
   title: "Delivery zones & rates",
   description: "Where each seller ships from and what they charge per kg.",
+  sellerFilter: true,
   filterLabel: "Zone status",
   filters: [
     { label: "All zones", value: "" },
@@ -1045,23 +1145,7 @@ const zoneConfig: ListConfig<ZoneRow> = {
       primary: true,
       cell: (z) => person(place(z), z.postal_code ?? ""),
     },
-    {
-      key: "seller",
-      header: "Seller",
-      cell: (z) => (
-        <div className="space-y-1">
-          {person(z.shop_name, z.owner_name)}
-          <Link
-            href={`/admin/delivery-zones?seller_id=${z.owner_id}`}
-            aria-label={`Filter delivery zones for ${z.owner_name}`}
-            onClick={(event) => event.stopPropagation()}
-            className="inline-flex text-xs font-medium text-primary underline"
-          >
-            Filter by seller
-          </Link>
-        </div>
-      ),
-    },
+    { key: "seller", header: "Seller", cell: (z) => person(z.shop_name, z.owner_name) },
     {
       key: "rates",
       header: "Rates (per kg)",
