@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatDate, formatMoney } from "@/components/admin/AdminOrdersPage";
 import { AdminItemsOverview } from "@/components/admin/AdminItemsOverview";
 import { SellerFilterChip } from "@/components/admin/AdminPeopleParts";
 import { StatusPill, humanise } from "@/components/admin/StatusPill";
 import { Button } from "@/components/common/Button";
+import { Checkbox } from "@/components/common/Checkbox";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
+import {
+  GooglePlaceAutocomplete,
+  type GooglePlaceAddress,
+} from "@/components/common/GooglePlaceAutocomplete";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
 import {
@@ -27,6 +34,10 @@ import {
   type ShipmentListRow,
   type ShopRow,
   type ZoneRow,
+  type ZoneRate,
+  type ZoneUpdatePayload,
+  setDeliveryZoneStatus,
+  updateDeliveryZone,
 } from "@/services/adminPeople";
 import { setAdminServiceStatus } from "@/services/adminCatalog";
 
@@ -639,6 +650,382 @@ const returnConfig: ListConfig<ReturnRow> = {
 const place = (z: ZoneRow) =>
   [z.city, z.state, z.country_code].filter(Boolean).join(", ");
 
+const emptyZoneRate = (): ZoneRate => ({
+  min_weight_kg: 0,
+  max_weight_kg: null,
+  price_per_kg: 0,
+  estimated_min_days: 1,
+  estimated_max_days: 5,
+});
+
+function ZoneEditor({
+  zone,
+  onClose,
+}: {
+  zone: ZoneRow;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [values, setValues] = useState<ZoneUpdatePayload>({
+    country_code: zone.country_code,
+    place_id: zone.place_id,
+    state: zone.state,
+    city: zone.city,
+    postal_code: zone.postal_code,
+    contact_name: zone.contact_name,
+    contact_email: zone.contact_email,
+    contact_phone: zone.contact_phone,
+    is_active: zone.is_active,
+    rates: zone.rates.map((rate) => ({ ...rate })),
+  });
+
+  const update = useMutation({
+    mutationFn: () => updateDeliveryZone(zone.id, values),
+    onSuccess: async () => {
+      toast.success("Delivery zone updated.");
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-people", "delivery-zones"],
+      });
+      onClose();
+    },
+    onError: (error) => {
+      const detail = axios.isAxiosError(error)
+        ? error.response?.data?.detail
+        : null;
+      toast.error(
+        typeof detail === "string" ? detail : "Could not update delivery zone.",
+      );
+    },
+  });
+
+  const updateLocation = (address: GooglePlaceAddress | null) => {
+    if (!address) {
+      setValues((current) => ({ ...current, place_id: null }));
+      return;
+    }
+    setValues((current) => ({
+      ...current,
+      place_id: address.place_id,
+      country_code: address.country_code,
+      city: address.city || null,
+      state: address.state || null,
+      postal_code: address.postal_code || null,
+    }));
+  };
+
+  const updateRate = (
+    index: number,
+    field: keyof ZoneRate,
+    value: number | null,
+  ) => {
+    setValues((current) => ({
+      ...current,
+      rates: current.rates.map((rate, rateIndex) =>
+        rateIndex === index ? { ...rate, [field]: value } : rate,
+      ),
+    }));
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-3 sm:p-6"
+      onClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !update.isPending) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="zone-editor-title"
+        className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-xl sm:p-7"
+      >
+        <h3 id="zone-editor-title" className="font-heading text-xl font-bold">
+          Edit delivery zone
+        </h3>
+        <p className="mt-1 text-sm text-muted">
+          {zone.shop_name} · {zone.owner_name}
+        </p>
+        <form
+          className="mt-5 space-y-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            update.mutate();
+          }}
+        >
+          <Checkbox
+            checked={values.is_active}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                is_active: event.target.checked,
+              }))
+            }
+            label="This delivery zone is active"
+          />
+          <GooglePlaceAutocomplete
+            label="Delivery country, state, or city"
+            value={place(zone)}
+            placeholder="Search for a country, state, or city"
+            mode="location"
+            onPlaceSelected={updateLocation}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextInput
+              label="City"
+              value={values.city ?? ""}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  city: event.target.value.trim() || null,
+                }))
+              }
+            />
+            <TextInput
+              label="State / region"
+              value={values.state ?? ""}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  state: event.target.value.trim() || null,
+                }))
+              }
+            />
+            <TextInput
+              label="Postal code"
+              value={values.postal_code ?? ""}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  postal_code: event.target.value.trim() || null,
+                }))
+              }
+            />
+            <TextInput
+              label="Contact name"
+              value={values.contact_name}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  contact_name: event.target.value,
+                }))
+              }
+              required
+            />
+            <TextInput
+              label="Contact email"
+              type="email"
+              value={values.contact_email}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  contact_email: event.target.value,
+                }))
+              }
+              required
+            />
+            <PhoneInputGroup
+              label="Contact phone"
+              value={values.contact_phone}
+              preferredCountryCode={values.country_code}
+              onChange={(value) =>
+                setValues((current) => ({
+                  ...current,
+                  contact_phone: value,
+                }))
+              }
+              required
+            />
+          </div>
+          <section className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h4 className="font-semibold">Weight bands</h4>
+                <p className="text-xs text-muted">Rates are charged per kg.</p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 px-3 text-sm"
+                onClick={() =>
+                  setValues((current) => ({
+                    ...current,
+                    rates: [...current.rates, emptyZoneRate()],
+                  }))
+                }
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Add rate
+              </Button>
+            </div>
+            {values.rates.map((rate, index) => (
+              <div
+                key={index}
+                className="grid gap-3 rounded-lg bg-surface p-3 sm:grid-cols-3"
+              >
+                <TextInput
+                  label="Minimum kg"
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  value={rate.min_weight_kg}
+                  onChange={(event) =>
+                    updateRate(index, "min_weight_kg", Number(event.target.value))
+                  }
+                  required
+                />
+                <TextInput
+                  label="Maximum kg (blank = unlimited)"
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  value={rate.max_weight_kg ?? ""}
+                  onChange={(event) =>
+                    updateRate(
+                      index,
+                      "max_weight_kg",
+                      event.target.value ? Number(event.target.value) : null,
+                    )
+                  }
+                />
+                <TextInput
+                  label="Price per kg"
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  value={rate.price_per_kg}
+                  onChange={(event) =>
+                    updateRate(index, "price_per_kg", Number(event.target.value))
+                  }
+                  required
+                />
+                <TextInput
+                  label="Minimum delivery days"
+                  type="number"
+                  min="0"
+                  value={rate.estimated_min_days}
+                  onChange={(event) =>
+                    updateRate(
+                      index,
+                      "estimated_min_days",
+                      Number(event.target.value),
+                    )
+                  }
+                  required
+                />
+                <TextInput
+                  label="Maximum delivery days"
+                  type="number"
+                  min="0"
+                  value={rate.estimated_max_days}
+                  onChange={(event) =>
+                    updateRate(
+                      index,
+                      "estimated_max_days",
+                      Number(event.target.value),
+                    )
+                  }
+                  required
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="self-end text-tertiary"
+                  disabled={values.rates.length === 1}
+                  aria-label={`Remove rate band ${index + 1}`}
+                  onClick={() =>
+                    setValues((current) => ({
+                      ...current,
+                      rates: current.rates.filter(
+                        (_, rateIndex) => rateIndex !== index,
+                      ),
+                    }))
+                  }
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </section>
+          {!values.place_id ? (
+            <p role="alert" className="text-sm text-tertiary">
+              Select a Google Maps location before saving.
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={update.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={update.isPending}>
+              Save zone
+            </Button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function ZoneActions({ zone }: { zone: ZoneRow }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const toggle = useMutation({
+    mutationFn: () => setDeliveryZoneStatus(zone.id, !zone.is_active),
+    onSuccess: async () => {
+      toast.success(zone.is_active ? "Delivery zone deactivated." : "Delivery zone activated.");
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-people", "delivery-zones"],
+      });
+    },
+    onError: (error) => {
+      const detail = axios.isAxiosError(error)
+        ? error.response?.data?.detail
+        : null;
+      toast.error(
+        typeof detail === "string" ? detail : "Could not change delivery zone status.",
+      );
+    },
+  });
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-10 px-3 text-sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            setEditing(true);
+          }}
+        >
+          <Pencil className="size-4" aria-hidden="true" />
+          Edit
+        </Button>
+        <Button
+          type="button"
+          variant={zone.is_active ? "outline" : "primary"}
+          className="min-h-10 px-3 text-sm"
+          loading={toggle.isPending}
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle.mutate();
+          }}
+        >
+          Set {zone.is_active ? "inactive" : "active"}
+        </Button>
+      </div>
+      {editing ? <ZoneEditor zone={zone} onClose={() => setEditing(false)} /> : null}
+    </>
+  );
+}
+
 const zoneConfig: ListConfig<ZoneRow> = {
   endpoint: "delivery-zones",
   title: "Delivery zones & rates",
@@ -658,7 +1045,23 @@ const zoneConfig: ListConfig<ZoneRow> = {
       primary: true,
       cell: (z) => person(place(z), z.postal_code ?? ""),
     },
-    { key: "seller", header: "Seller", cell: (z) => person(z.shop_name, z.owner_name) },
+    {
+      key: "seller",
+      header: "Seller",
+      cell: (z) => (
+        <div className="space-y-1">
+          {person(z.shop_name, z.owner_name)}
+          <Link
+            href={`/admin/delivery-zones?seller_id=${z.owner_id}`}
+            aria-label={`Filter delivery zones for ${z.owner_name}`}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex text-xs font-medium text-primary underline"
+          >
+            Filter by seller
+          </Link>
+        </div>
+      ),
+    },
     {
       key: "rates",
       header: "Rates (per kg)",
@@ -682,6 +1085,11 @@ const zoneConfig: ListConfig<ZoneRow> = {
       key: "status",
       header: "Status",
       cell: (z) => <StatusPill status={z.is_active ? "active" : "inactive"} />,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (zone) => <ZoneActions zone={zone} />,
     },
   ],
 };

@@ -23,6 +23,7 @@ import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { EstimatedDeliveryTimeSelect } from "@/components/common/EstimatedDeliveryTimeSelect";
 import { TextInput } from "@/components/common/TextInput";
 import { YouTubeVideo } from "@/components/common/YouTubeVideo";
+import SellerMediaUploadProgress from "@/components/seller/SellerMediaUploadProgress";
 import { youtubeVideoId } from "@/lib/youtube";
 import {
   formatPriceDraft,
@@ -46,9 +47,9 @@ import {
   type ListingSizeUnit,
   type ListingWeightUnit,
   type SellerPricePreview,
-  type SellerListingImageUploadProgress,
   type UploadedSellerListingImage,
 } from "@/services/listings";
+import type { MediaUploadProgress } from "@/services/cloudinaryUploads";
 import type { SellerShopResponse } from "@/services/sellerOnboarding";
 
 interface SellerItemSingleFormProps {
@@ -305,8 +306,8 @@ export default function SellerItemSingleForm({
     availableTo: "",
   }));
   const [images, setImages] = useState<SelectedImage[]>([]);
-  const [imageUploadProgress, setImageUploadProgress] =
-    useState<SellerListingImageUploadProgress | null>(null);
+  const [mediaUploadProgress, setMediaUploadProgress] =
+    useState<MediaUploadProgress | null>(null);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
@@ -340,7 +341,10 @@ export default function SellerItemSingleForm({
     values.salesPrice && Number(values.salesPrice) > 0
       ? values.salesPrice
       : null;
-  const pricePreviewKey = JSON.stringify([previewRegularPrice, previewSalesPrice]);
+  const pricePreviewKey = JSON.stringify([
+    previewRegularPrice,
+    previewSalesPrice,
+  ]);
 
   useEffect(
     () => () => {
@@ -365,7 +369,11 @@ export default function SellerItemSingleForm({
         })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {
-            setPricePreview({ key: pricePreviewKey, data: null, error: getErrorMessage(error) });
+            setPricePreview({
+              key: pricePreviewKey,
+              data: null,
+              error: getErrorMessage(error),
+            });
           }
         });
     }, 400);
@@ -375,7 +383,10 @@ export default function SellerItemSingleForm({
     };
   }, [previewRegularPrice, previewSalesPrice, pricePreviewKey]);
 
-  function localPriceHelper(value: string | null, field: "regular_price" | "sales_price") {
+  function localPriceHelper(
+    value: string | null,
+    field: "regular_price" | "sales_price",
+  ) {
     if (!value) return null;
     if (!pricePreview || pricePreview.key !== pricePreviewKey) {
       return "Calculating local price...";
@@ -534,7 +545,8 @@ export default function SellerItemSingleForm({
       return;
     }
     if (file.size === 0 || file.size > 50 * 1024 * 1024) {
-      const message = "Video files must be 50 MB or smaller. Use a link for larger videos.";
+      const message =
+        "Video files must be 50 MB or smaller. Use a link for larger videos.";
       setVideoError(message);
       toast.error(message);
       return;
@@ -621,7 +633,10 @@ export default function SellerItemSingleForm({
     };
     const trimmedVideoUrl = videoUrl.trim();
     if (!values.title.trim() || values.title.trim().length > 255) {
-      showValidationError("Enter an item name with 1 to 255 characters.", "#item-name");
+      showValidationError(
+        "Enter an item name with 1 to 255 characters.",
+        "#item-name",
+      );
       return;
     }
     if (!values.mainCategorySlug || !values.categoryId) {
@@ -637,18 +652,27 @@ export default function SellerItemSingleForm({
       ? Number(values.salesPrice)
       : null;
     if (!Number.isFinite(regularPrice) || regularPrice <= 0) {
-      showValidationError("Enter a regular price greater than zero.", "#item-regular-price");
+      showValidationError(
+        "Enter a regular price greater than zero.",
+        "#item-regular-price",
+      );
       return;
     }
     if (
       salesPrice !== null &&
       (!Number.isFinite(salesPrice) || salesPrice <= 0)
     ) {
-      showValidationError("Enter a sale price greater than zero or leave it blank.", "#item-sale-price");
+      showValidationError(
+        "Enter a sale price greater than zero or leave it blank.",
+        "#item-sale-price",
+      );
       return;
     }
     if (salesPrice !== null && salesPrice > regularPrice) {
-      showValidationError("Sale price cannot be higher than the regular price.", "#item-sale-price");
+      showValidationError(
+        "Sale price cannot be higher than the regular price.",
+        "#item-sale-price",
+      );
       return;
     }
     if (
@@ -667,13 +691,19 @@ export default function SellerItemSingleForm({
 
     const stockQuantity = isProduct ? Number(values.stockQuantity) : 0;
     if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
-      showValidationError("Stock quantity must be a whole number of zero or more.", "#item-stock");
+      showValidationError(
+        "Stock quantity must be a whole number of zero or more.",
+        "#item-stock",
+      );
       return;
     }
     const invalidMeasurement = isProduct
       ? (["weight", "length", "width", "height"] as const).find((field) => {
           const value = values[field];
-          return value.trim() !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0);
+          return (
+            value.trim() !== "" &&
+            (!Number.isFinite(Number(value)) || Number(value) < 0)
+          );
         })
       : undefined;
     if (invalidMeasurement) {
@@ -695,7 +725,10 @@ export default function SellerItemSingleForm({
       return;
     }
     if (images.length < 2 || images.length > 7) {
-      showValidationError("Add between 2 and 7 images before creating the item.", "#item-images");
+      showValidationError(
+        "Add between 2 and 7 images before creating the item.",
+        "#item-images",
+      );
       return;
     }
     if (videoError) {
@@ -703,7 +736,10 @@ export default function SellerItemSingleForm({
       return;
     }
     if (trimmedVideoUrl && !youtubeVideoId(trimmedVideoUrl)) {
-      showValidationError("Enter a valid YouTube video link.", "#item-video-link");
+      showValidationError(
+        "Enter a valid YouTube video link.",
+        "#item-video-link",
+      );
       return;
     }
 
@@ -723,7 +759,7 @@ export default function SellerItemSingleForm({
                 ),
               );
             },
-            onProgress: setImageUploadProgress,
+            onProgress: setMediaUploadProgress,
           },
         );
       } catch (uploadError) {
@@ -732,7 +768,6 @@ export default function SellerItemSingleForm({
         toast.error(message);
         return;
       }
-      setImageUploadProgress(null);
       const selectedAttributes = Object.fromEntries(
         Object.entries(values.attributes).filter(
           ([, selected]) => selected.length > 0,
@@ -786,7 +821,9 @@ export default function SellerItemSingleForm({
       if (videoFile || trimmedVideoUrl) {
         try {
           const uploadedVideo = videoFile
-            ? await uploadSellerListingVideo(listing.id, videoFile)
+            ? await uploadSellerListingVideo(listing.id, videoFile, {
+                onProgress: setMediaUploadProgress,
+              })
             : null;
           await updateSellerListingMedia(listing.id, {
             images: listing.images,
@@ -807,7 +844,7 @@ export default function SellerItemSingleForm({
       const message = getErrorMessage(error);
       toast.error(message);
     } finally {
-      setImageUploadProgress(null);
+      setMediaUploadProgress(null);
       setIsSubmitting(false);
     }
   }
@@ -921,11 +958,17 @@ export default function SellerItemSingleForm({
         const target = event.target;
         if (
           target instanceof HTMLInputElement &&
-          event.currentTarget.querySelector("input:invalid, select:invalid, textarea:invalid") === target
+          event.currentTarget.querySelector(
+            "input:invalid, select:invalid, textarea:invalid",
+          ) === target
         ) {
-          const label = target.getAttribute("aria-label") ?? target.labels?.[0]?.textContent;
+          const label =
+            target.getAttribute("aria-label") ??
+            target.labels?.[0]?.textContent;
           toast.error(
-            label ? `${label}: ${target.validationMessage}` : target.validationMessage,
+            label
+              ? `${label}: ${target.validationMessage}`
+              : target.validationMessage,
             { id: "seller-item-validation" },
           );
           target.focus({ preventScroll: true });
@@ -1017,8 +1060,8 @@ export default function SellerItemSingleForm({
           !childrenError &&
           childCategoryOptions.length === 0 && (
             <p role="alert" className="text-sm text-tertiary">
-              This main category has no active subcategories for your shop
-              type. Choose another main category to continue.
+              This main category has no active subcategories for your shop type.
+              Choose another main category to continue.
             </p>
           )}
         <div className="space-y-3 rounded-xl border border-border bg-surface/50 p-4">
@@ -1168,7 +1211,8 @@ export default function SellerItemSingleForm({
             label="Regular price"
             helperText={
               <p className="text-xs text-muted" aria-live="polite">
-                {localPriceHelper(previewRegularPrice, "regular_price") ?? "Enter your price in GBP."}
+                {localPriceHelper(previewRegularPrice, "regular_price") ??
+                  "Enter your price in GBP."}
               </p>
             }
           >
@@ -1193,7 +1237,10 @@ export default function SellerItemSingleForm({
                 )
               }
               onBlur={(event) =>
-                updateField("regularPrice", formatPriceDraft(event.target.value))
+                updateField(
+                  "regularPrice",
+                  formatPriceDraft(event.target.value),
+                )
               }
               required
               disabled={isSubmitting}
@@ -1288,9 +1335,7 @@ export default function SellerItemSingleForm({
             />
             <EstimatedDeliveryTimeSelect
               value={values.estimatedDeliveryTime}
-              onChange={(value) =>
-                updateField("estimatedDeliveryTime", value)
-              }
+              onChange={(value) => updateField("estimatedDeliveryTime", value)}
               disabled={isSubmitting}
             />
           </div>
@@ -1459,7 +1504,8 @@ export default function SellerItemSingleForm({
             >
               {variationAttributes.length === 0 ? (
                 <p className="rounded-xl bg-surface p-3 text-sm text-muted">
-                  No active variation options are available for this listing type.
+                  No active variation options are available for this listing
+                  type.
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1538,7 +1584,9 @@ export default function SellerItemSingleForm({
       ) : (
         <section className="space-y-4 border-t border-border pt-6">
           <div>
-            <h2 className="font-semibold text-foreground">Availability (If applicable)</h2>
+            <h2 className="font-semibold text-foreground">
+              Availability (If applicable)
+            </h2>
             <p className="mt-1 text-sm text-muted">
               Select the days and optional hours when this service is available.
             </p>
@@ -1586,12 +1634,17 @@ export default function SellerItemSingleForm({
         </section>
       )}
 
-      <section id="item-images" tabIndex={-1} className="space-y-4 border-t border-border pt-6">
+      <section
+        id="item-images"
+        tabIndex={-1}
+        className="space-y-4 border-t border-border pt-6"
+      >
         <div>
           <h2 className="font-semibold text-foreground">Listing images</h2>
           <p className="mt-1 text-sm text-muted">
-  Upload 2–7 images (first is main). Large images auto-compress one by one.
-</p>
+            Upload 2–7 images (first is main). Large images auto-compress one by
+            one.
+          </p>
         </div>
         <ImagePicker
           label="Choose images"
@@ -1614,48 +1667,8 @@ export default function SellerItemSingleForm({
             ) : null
           }
         />
-        {imageUploadProgress && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="space-y-2 rounded-xl border border-border bg-surface p-3"
-          >
-            <div className="flex flex-wrap justify-between gap-2 text-sm">
-              <span className="font-medium text-foreground">
-                {imageUploadProgress.stage === "preparing"
-                  ? "Preparing"
-                  : imageUploadProgress.stage === "uploading"
-                    ? "Uploading"
-                    : "Uploaded"}{" "}
-                image {imageUploadProgress.currentImage} of{" "}
-                {imageUploadProgress.totalImages}
-              </span>
-              <span className="text-muted">
-                {imageUploadProgress.completedImages} of{" "}
-                {imageUploadProgress.totalImages} ready
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Listing image upload progress"
-              aria-valuemin={0}
-              aria-valuemax={imageUploadProgress.totalImages}
-              aria-valuenow={imageUploadProgress.completedImages}
-              className="h-2 overflow-hidden rounded-full bg-background"
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width]"
-                style={{
-                  width: `${(imageUploadProgress.completedImages / imageUploadProgress.totalImages) * 100}%`,
-                }}
-              />
-            </div>
-            <p className="text-xs leading-5 text-muted">
-              Images upload one at a time to work better on mobile connections.
-              Keep this page open; completed uploads stay ready if you need to
-              retry.
-            </p>
-          </div>
+        {mediaUploadProgress?.label === "Item image" && (
+          <SellerMediaUploadProgress progress={mediaUploadProgress} />
         )}
         {imageUploadError && (
           <p
@@ -1668,13 +1681,25 @@ export default function SellerItemSingleForm({
         )}
       </section>
 
-      <section id="item-video" tabIndex={-1} className="space-y-4 border-t border-border pt-6">
+      <section
+        id="item-video"
+        tabIndex={-1}
+        className="space-y-4 border-t border-border pt-6"
+      >
         <div>
-          <h2 className="font-semibold text-foreground">Item video (optional)</h2>
+          <h2 className="font-semibold text-foreground">
+            Item video (optional)
+          </h2>
           <p className="mt-1 text-sm text-muted">
             Upload a video up to 50 MB, or add a public YouTube video link.
           </p>
         </div>
+        {mediaUploadProgress?.label === "Item video" && (
+          <SellerMediaUploadProgress
+            progress={mediaUploadProgress}
+            description="Keep this page open while the video uploads and is processed. Uploads can take several minutes on mobile networks."
+          />
+        )}
         {videoPreviewUrl && (
           <video
             src={videoPreviewUrl}
@@ -1690,9 +1715,13 @@ export default function SellerItemSingleForm({
             className="aspect-video w-full max-w-xs rounded-xl bg-black"
           />
         )}
-        <div className={`grid gap-4 ${!videoFile && !videoUrl ? "sm:grid-cols-1" : ""}`}>
+        <div
+          className={`grid gap-4 ${!videoFile && !videoUrl ? "sm:grid-cols-1" : ""}`}
+        >
           {!videoUrl && (
-            <label className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground ${isSubmitting ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-surface"}`}>
+            <label
+              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground ${isSubmitting ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-surface"}`}
+            >
               <Upload size={17} aria-hidden="true" />
               {videoFile ? "Replace this video" : "Upload video"}
               <input
@@ -1721,7 +1750,12 @@ export default function SellerItemSingleForm({
           )}
         </div>
         {(videoFile || videoUrl || videoError) && (
-          <Button type="button" variant="outline" onClick={clearVideo} disabled={isSubmitting}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={clearVideo}
+            disabled={isSubmitting}
+          >
             Remove video
           </Button>
         )}

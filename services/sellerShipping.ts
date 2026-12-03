@@ -158,29 +158,6 @@ export interface StripeShippingTopUp {
   currency: string;
 }
 
-export interface AdminShippingSettings {
-  fee_type: "flat" | "percentage";
-  fee_value: number;
-  currency: "GBP";
-}
-
-export interface AdminWalletActivityItem {
-  reference: string;
-  seller_email: string;
-  shop_name: string | null;
-  kind?: string;
-  description?: string;
-  balance_after?: number;
-  amount: number;
-  status: string;
-  created_at: string;
-}
-
-export interface AdminWalletActivity {
-  transactions: AdminWalletActivityItem[];
-  topups: AdminWalletActivityItem[];
-}
-
 export async function fetchShippingWallet(): Promise<SellerShippingWallet> {
   const { data } = await apiClient.get<SellerShippingWallet>(
     "/shops/me/shipping-service/wallet",
@@ -243,40 +220,6 @@ export async function fetchSellerShipments(): Promise<SellerShipment[]> {
     "/shops/me/shipping-service/shipments",
   );
   return data.items;
-}
-
-export async function fetchAdminShippingSettings(): Promise<AdminShippingSettings> {
-  const { data } = await apiClient.get<AdminShippingSettings>(
-    "/admin/shipping-service/settings",
-  );
-  return data;
-}
-
-export async function saveAdminShippingSettings(
-  settings: Pick<AdminShippingSettings, "fee_type" | "fee_value">,
-): Promise<AdminShippingSettings> {
-  const { data } = await apiClient.put<AdminShippingSettings>(
-    "/admin/shipping-service/settings",
-    settings,
-  );
-  return data;
-}
-
-export async function fetchAdminShipments(
-  status?: string,
-): Promise<SellerShipment[]> {
-  const { data } = await apiClient.get<{ items: SellerShipment[] }>(
-    "/admin/shipping-service/shipments",
-    { params: status ? { status } : undefined },
-  );
-  return data.items;
-}
-
-export async function fetchAdminWalletActivity(): Promise<AdminWalletActivity> {
-  const { data } = await apiClient.get<AdminWalletActivity>(
-    "/admin/shipping-service/wallet-activity",
-  );
-  return data;
 }
 
 export async function refundAdminShipment(

@@ -28,6 +28,8 @@ import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { EstimatedDeliveryTimeSelect } from "@/components/common/EstimatedDeliveryTimeSelect";
 import { TextInput } from "@/components/common/TextInput";
 import { YouTubeVideo } from "@/components/common/YouTubeVideo";
+import SellerMediaUploadProgress from "@/components/seller/SellerMediaUploadProgress";
+import type { MediaUploadProgress } from "@/services/cloudinaryUploads";
 import { youtubeVideoId } from "@/lib/youtube";
 import {
   formatPriceDraft,
@@ -78,6 +80,7 @@ interface SellerItemActionDialogProps {
   attributesLoading: boolean;
   attributesError: string | null;
   isSaving: boolean;
+  uploadProgress: MediaUploadProgress | null;
   onClose: () => void;
   onSubmit: (submission: SellerItemActionSubmission) => void;
 }
@@ -279,6 +282,7 @@ export default function SellerItemActionDialog({
   attributesLoading,
   attributesError,
   isSaving,
+  uploadProgress,
   onClose,
   onSubmit,
 }: SellerItemActionDialogProps) {
@@ -1461,6 +1465,9 @@ export default function SellerItemActionDialog({
 
         {action.type === "media" && (
           <form onSubmit={submitMedia} className="space-y-6 p-5">
+            {uploadProgress && (
+              <SellerMediaUploadProgress progress={uploadProgress} />
+            )}
             <section className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -1473,7 +1480,7 @@ export default function SellerItemActionDialog({
                   htmlFor="seller-listing-image-files"
                   className={[
                     "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground hover:bg-surface",
-                    images.length >= maxListingImages
+                    isSaving || images.length >= maxListingImages
                       ? "pointer-events-none opacity-50"
                       : "",
                   ].join(" ")}
@@ -1486,7 +1493,7 @@ export default function SellerItemActionDialog({
                   type="file"
                   accept="image/*"
                   multiple
-                  disabled={images.length >= maxListingImages}
+                  disabled={isSaving || images.length >= maxListingImages}
                   onChange={addImageFiles}
                   className="sr-only"
                 />

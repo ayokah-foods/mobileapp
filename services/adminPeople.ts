@@ -505,6 +505,7 @@ export interface ZoneRow {
   owner_id: number;
   owner_name: string;
   country_code: string;
+  place_id: string | null;
   state: string | null;
   city: string | null;
   postal_code: string | null;
@@ -514,4 +515,40 @@ export interface ZoneRow {
   contact_phone: string;
   is_active: boolean;
   rates: ZoneRate[];
+}
+
+export type ZoneUpdatePayload = Pick<
+  ZoneRow,
+  | "country_code"
+  | "place_id"
+  | "state"
+  | "city"
+  | "postal_code"
+  | "contact_name"
+  | "contact_email"
+  | "contact_phone"
+  | "is_active"
+  | "rates"
+>;
+
+export async function updateDeliveryZone(
+  zoneId: number,
+  payload: ZoneUpdatePayload,
+): Promise<ZoneRow> {
+  const { data } = await apiClient.patch<ZoneRow>(
+    `/admin/people/delivery-zones/${zoneId}`,
+    payload,
+  );
+  return data;
+}
+
+export async function setDeliveryZoneStatus(
+  zoneId: number,
+  isActive: boolean,
+): Promise<ZoneRow> {
+  const { data } = await apiClient.patch<ZoneRow>(
+    `/admin/people/delivery-zones/${zoneId}/status`,
+    { is_active: isActive },
+  );
+  return data;
 }

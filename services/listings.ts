@@ -1,4 +1,9 @@
 import { apiClient } from "@/lib/api";
+import {
+  uploadCloudinaryFormData,
+  type MediaUploadProgress,
+  type UploadTransferProgress,
+} from "@/services/cloudinaryUploads";
 
 export interface ListingImage {
   url: string;
@@ -379,20 +384,13 @@ export interface UploadedSellerListingImage {
   is_primary: boolean;
 }
 
-export interface SellerListingImageUploadProgress {
-  currentImage: number;
-  totalImages: number;
-  completedImages: number;
-  stage: "preparing" | "uploading" | "complete";
-}
-
 export interface SellerListingImageUploadOptions {
   uploadedImages?: Array<UploadedSellerListingImage | null>;
   onImageUploaded?: (
     index: number,
     image: UploadedSellerListingImage,
   ) => void;
-  onProgress?: (progress: SellerListingImageUploadProgress) => void;
+  onProgress?: (progress: MediaUploadProgress) => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -460,10 +458,12 @@ export async function uploadSellerListingImageFiles(
 
   const folder = "ayokah/listings";
   options?.onProgress?.({
-    currentImage: pendingIndexes[0] + 1,
-    totalImages: files.length,
-    completedImages,
+    label: "Item image",
+    currentFile: pendingIndexes[0] + 1,
+    totalFiles: files.length,
+    completedFiles: completedImages,
     stage: "preparing",
+    transfer: null,
   });
   const { data: signature } =
     await apiClient.get<CloudinaryListingUploadSignature>(
@@ -484,17 +484,21 @@ export async function uploadSellerListingImageFiles(
 
   for (const index of pendingIndexes) {
     options?.onProgress?.({
-      currentImage: index + 1,
-      totalImages: files.length,
-      completedImages,
+      label: "Item image",
+      currentFile: index + 1,
+      totalFiles: files.length,
+      completedFiles: completedImages,
       stage: "preparing",
+      transfer: null,
     });
     const file = await optimizeListingImage(files[index]);
     options?.onProgress?.({
-      currentImage: index + 1,
-      totalImages: files.length,
-      completedImages,
+      label: "Item image",
+      currentFile: index + 1,
+      totalFiles: files.length,
+      completedFiles: completedImages,
       stage: "uploading",
+      transfer: null,
     });
 
     const body = new FormData();
@@ -504,28 +508,36 @@ export async function uploadSellerListingImageFiles(
     body.append("signature", signature.signature);
     body.append("folder", signature.folder);
 
-    let response: Response;
+    let response: { status: number; data: unknown };
     try {
-      response = await fetch(
+      response = await uploadCloudinaryFormData(
         `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
-        { method: "POST", body },
+        body,
+        (transfer) =>
+          options?.onProgress?.({
+            label: "Item image",
+            currentFile: index + 1,
+            totalFiles: files.length,
+            completedFiles: completedImages,
+            stage: "uploading",
+            transfer,
+          }),
       );
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not connect to the image service. Check your connection and retry.";
       throw new Error(
-        `Image ${index + 1}: Could not connect to the image service. Check your connection and retry; completed images are kept.`,
+        `Image ${index + 1}: ${message} Completed images are kept.`,
       );
     }
-    let result: unknown;
-    try {
-      result = await response.json();
-    } catch {
+    if (!isRecord(response.data)) {
       throw new Error(`Image ${index + 1} returned an invalid response.`);
     }
-    if (!isRecord(result)) {
-      throw new Error(`Image ${index + 1} returned an invalid response.`);
-    }
+    const result = response.data;
 
-    if (!response.ok) {
+    if (response.status < 200 || response.status >= 300) {
       const cloudinaryError = isRecord(result.error) ? result.error : null;
       const message = cloudinaryError?.message;
       throw new Error(
@@ -563,10 +575,16 @@ export async function uploadSellerListingImageFiles(
     completedImages += 1;
     options?.onImageUploaded?.(index, uploaded);
     options?.onProgress?.({
-      currentImage: index + 1,
-      totalImages: files.length,
-      completedImages,
+      label: "Item image",
+      currentFile: index + 1,
+      totalFiles: files.length,
+      completedFiles: completedImages,
       stage: "complete",
+      transfer: {
+        loadedBytes: file.size,
+        totalBytes: file.size,
+        percent: 100,
+      },
     });
   }
 
@@ -623,6 +641,9 @@ async function optimizeListingImage(file: File): Promise<File> {
 export async function uploadSellerListingVideo(
   listingId: number,
   file: File,
+  options?: {
+    onProgress?: (progress: MediaUploadProgress) => void;
+  },
 ): Promise<{ url: string; public_id: string; bytes: number }> {
   const maxVideoSizeBytes = 50 * 1024 * 1024;
   if (!file.type.startsWith("video/")) {
@@ -632,13 +653,58 @@ export async function uploadSellerListingVideo(
     throw new Error("Video files must be 50 MB or smaller. Use a link for larger videos.");
   }
 
+  options?.onProgress?.({
+    label: "Item video",
+    currentFile: 1,
+    totalFiles: 1,
+    completedFiles: 0,
+    stage: "preparing",
+    transfer: null,
+  });
   const body = new FormData();
   body.append("file", file);
   const { data } = await apiClient.post<{
     url: string;
     public_id: string;
     bytes: number;
-  }>(`/listings/${listingId}/video`, body);
+  }>(`/listings/${listingId}/video`, body, {
+    // Large video transfers can take many minutes on slow mobile connections.
+    timeout: 0,
+    onUploadProgress: (event) => {
+      const totalBytes =
+        typeof event.total === "number" && event.total > 0
+          ? event.total
+          : null;
+      const transfer: UploadTransferProgress = {
+        loadedBytes: event.loaded,
+        totalBytes,
+        percent:
+          totalBytes === null
+            ? null
+            : Math.min(100, (event.loaded / totalBytes) * 100),
+      };
+      options?.onProgress?.({
+        label: "Item video",
+        currentFile: 1,
+        totalFiles: 1,
+        completedFiles: 0,
+        stage: transfer.percent === 100 ? "processing" : "uploading",
+        transfer,
+      });
+    },
+  });
+  options?.onProgress?.({
+    label: "Item video",
+    currentFile: 1,
+    totalFiles: 1,
+    completedFiles: 1,
+    stage: "complete",
+    transfer: {
+      loadedBytes: file.size,
+      totalBytes: file.size,
+      percent: 100,
+    },
+  });
   return data;
 }
 

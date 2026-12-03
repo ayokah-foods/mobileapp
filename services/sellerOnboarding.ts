@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api";
 import {
   uploadCloudinaryImage,
   type CloudinaryUploadResponse,
+  type UploadTransferProgress,
 } from "@/services/cloudinaryUploads";
 
 export type SellerShopType = "product" | "service";
@@ -226,6 +227,7 @@ export async function saveSellerShop(
 
 export async function uploadSellerShopImage(
   file: File,
+  onUploadProgress?: (progress: UploadTransferProgress) => void,
 ): Promise<{ url: string; public_id: string }> {
   return uploadCloudinaryImage(file, {
     folder: "ayokah/shops",
@@ -242,6 +244,7 @@ export async function uploadSellerShopImage(
     maxBytes: 8 * 1024 * 1024,
     invalidTypeMessage: "Choose a JPG, PNG, JPEG, WebP, HEIC, HEIF, or AVIF image.",
     oversizeMessage: "Shop images must be smaller than 8 MB.",
+    onUploadProgress,
   });
 }
 

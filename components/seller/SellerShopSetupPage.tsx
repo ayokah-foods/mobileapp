@@ -30,6 +30,7 @@ import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextArea } from "@/components/common/TextArea";
 import { TextInput } from "@/components/common/TextInput";
+import SellerMediaUploadProgress from "@/components/seller/SellerMediaUploadProgress";
 import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
   getMySellerShop,
@@ -39,6 +40,10 @@ import {
   type SellerShopPayload,
   type SellerShopResponse,
 } from "@/services/sellerOnboarding";
+import type {
+  MediaUploadProgress,
+  UploadTransferProgress,
+} from "@/services/cloudinaryUploads";
 
 type ShopForm = {
   name: string;
@@ -66,6 +71,11 @@ type ShopFormErrors = Partial<Record<ShopFieldErrorKey, string>> & {
   logo?: string;
   banner?: string;
 };
+
+interface UploadedShopImage {
+  file: File;
+  image: { url: string; public_id: string };
+}
 
 const initialForm: ShopForm = {
   name: "",
@@ -326,6 +336,13 @@ export default function SellerShopSetupPage() {
   } | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [uploadedLogo, setUploadedLogo] = useState<UploadedShopImage | null>(
+    null,
+  );
+  const [uploadedBanner, setUploadedBanner] =
+    useState<UploadedShopImage | null>(null);
+  const [uploadProgress, setUploadProgress] =
+    useState<MediaUploadProgress | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -484,10 +501,12 @@ export default function SellerShopSetupPage() {
     setFieldErrors((current) => ({ ...current, [kind]: undefined }));
     if (kind === "logo") {
       setLogoFile(file);
+      setUploadedLogo(null);
       setLogoPreview(URL.createObjectURL(file));
       setRemoveLogo(false);
     } else {
       setBannerFile(file);
+      setUploadedBanner(null);
       setBannerPreview(URL.createObjectURL(file));
       setRemoveBanner(false);
     }
@@ -514,11 +533,93 @@ export default function SellerShopSetupPage() {
     }
 
     setSaving(true);
+    setUploadProgress(null);
     try {
-      const [logo, banner] = await Promise.all([
-        logoFile ? uploadSellerShopImage(logoFile) : Promise.resolve(null),
-        bannerFile ? uploadSellerShopImage(bannerFile) : Promise.resolve(null),
-      ]);
+      const imageUploads: Array<{
+        kind: "logo" | "banner";
+        file: File;
+        cached: UploadedShopImage | null;
+      }> = [];
+      if (logoFile) {
+        imageUploads.push({
+          kind: "logo",
+          file: logoFile,
+          cached: uploadedLogo?.file === logoFile ? uploadedLogo : null,
+        });
+      }
+      if (bannerFile) {
+        imageUploads.push({
+          kind: "banner",
+          file: bannerFile,
+          cached: uploadedBanner?.file === bannerFile ? uploadedBanner : null,
+        });
+      }
+
+      let logo: UploadedShopImage["image"] | null = null;
+      let banner: UploadedShopImage["image"] | null = null;
+      let completedFiles = 0;
+      for (const [index, upload] of imageUploads.entries()) {
+        if (upload.cached) {
+          if (upload.kind === "logo") logo = upload.cached.image;
+          else banner = upload.cached.image;
+          completedFiles += 1;
+          setUploadProgress({
+            label: "Shop image",
+            currentFile: index + 1,
+            totalFiles: imageUploads.length,
+            completedFiles,
+            stage: "complete",
+            transfer: {
+              loadedBytes: upload.file.size,
+              totalBytes: upload.file.size,
+              percent: 100,
+            },
+          });
+          continue;
+        }
+
+        setUploadProgress({
+          label: "Shop image",
+          currentFile: index + 1,
+          totalFiles: imageUploads.length,
+          completedFiles,
+          stage: "preparing",
+          transfer: null,
+        });
+        const image = await uploadSellerShopImage(
+          upload.file,
+          (transfer: UploadTransferProgress) =>
+            setUploadProgress({
+              label: "Shop image",
+              currentFile: index + 1,
+              totalFiles: imageUploads.length,
+              completedFiles,
+              stage: "uploading",
+              transfer,
+            }),
+        );
+        const uploaded = { file: upload.file, image };
+        if (upload.kind === "logo") {
+          logo = image;
+          setUploadedLogo(uploaded);
+        } else {
+          banner = image;
+          setUploadedBanner(uploaded);
+        }
+        completedFiles += 1;
+        setUploadProgress({
+          label: "Shop image",
+          currentFile: index + 1,
+          totalFiles: imageUploads.length,
+          completedFiles,
+          stage: "complete",
+          transfer: {
+            loadedBytes: upload.file.size,
+            totalBytes: upload.file.size,
+            percent: 100,
+          },
+        });
+      }
       const socialLinks = Object.fromEntries(
         Object.entries(form.social_links ?? {})
           .map(([key, value]) => {
@@ -566,6 +667,8 @@ export default function SellerShopSetupPage() {
       setForm(formFromShop(savedShop));
       setLogoFile(null);
       setBannerFile(null);
+      setUploadedLogo(null);
+      setUploadedBanner(null);
       setLogoPreview(null);
       setBannerPreview(null);
       setRemoveLogo(false);
@@ -577,6 +680,7 @@ export default function SellerShopSetupPage() {
       console.error("Could not save seller storefront settings.", error);
       toast.error(message);
     } finally {
+      setUploadProgress(null);
       setSaving(false);
     }
   };
@@ -791,6 +895,12 @@ export default function SellerShopSetupPage() {
               WebP, or AVIF and under 8 MB.
             </p>
           </div>
+          {uploadProgress && (
+            <SellerMediaUploadProgress
+              progress={uploadProgress}
+              description="Shop images upload one at a time for mobile connections. Keep this page open; completed uploads stay ready if you need to retry."
+            />
+          )}
           <div className="grid gap-5 md:grid-cols-2">
             {(
               [
@@ -850,6 +960,7 @@ export default function SellerShopSetupPage() {
                     accept="image/jpeg,image/png,image/webp,image/avif"
                     helperText="JPG, PNG, WebP or AVIF; under 8 MB."
                     error={fieldErrors[asset.kind]}
+                    disabled={saving}
                     className="file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold file:text-foreground"
                     onChange={(event) => handleImageChange(event, asset.kind)}
                   />
@@ -857,9 +968,11 @@ export default function SellerShopSetupPage() {
                     <Button
                       type="button"
                       variant="ghost"
+                      disabled={saving}
                       onClick={() => {
                         if (asset.kind === "logo") {
                           setLogoFile(null);
+                          setUploadedLogo(null);
                           setLogoPreview(null);
                           setRemoveLogo(true);
                           setFieldErrors((current) => ({
@@ -868,6 +981,7 @@ export default function SellerShopSetupPage() {
                           }));
                         } else {
                           setBannerFile(null);
+                          setUploadedBanner(null);
                           setBannerPreview(null);
                           setRemoveBanner(true);
                           setFieldErrors((current) => ({
@@ -886,6 +1000,7 @@ export default function SellerShopSetupPage() {
                     <Button
                       type="button"
                       variant="ghost"
+                      disabled={saving}
                       onClick={() => {
                         if (asset.kind === "logo") setRemoveLogo(false);
                         else setRemoveBanner(false);

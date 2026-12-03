@@ -299,11 +299,7 @@ export function SellerOnboardingForm() {
   return (
     <div className="space-y-7">
       <header className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-            <Building2 size={14} aria-hidden="true" />
-            Seller onboarding
-          </p>
+        <div className="flex items-right justify-end gap-3"> 
           {signOutButton}
         </div>
         <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">

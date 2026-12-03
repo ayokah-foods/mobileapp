@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import SellerItemActionDialog, {
   type SellerItemActionSubmission,
 } from "@/components/seller/SellerItemActionDialog";
+import type { MediaUploadProgress } from "@/services/cloudinaryUploads";
 import SellerItemsTable, {
   type SellerItemAction,
 } from "@/components/seller/SellerItemsTable";
@@ -19,6 +20,7 @@ import {
   updateSellerListingMedia,
   updateSellerListingAttributes,
   updateSellerListingStock,
+  type UploadedSellerListingImage,
   type GlobalAttribute,
   type SellerListing,
   type SellerListingStatus,
@@ -89,6 +91,11 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const [activeAction, setActiveAction] = useState<SellerItemAction | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] =
+    useState<MediaUploadProgress | null>(null);
+  const [uploadedMediaImages, setUploadedMediaImages] = useState<
+    Map<File, UploadedSellerListingImage>
+  >(() => new Map());
   const [attributes, setAttributes] = useState<GlobalAttribute[] | null>(null);
   const [attributesLoading, setAttributesLoading] = useState(false);
   const [attributesError, setAttributesError] = useState<string | null>(null);
@@ -149,7 +156,11 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
     return () => window.clearTimeout(timeoutId);
   }, [isOverview, search]);
 
-  const closeAction = useCallback(() => setActiveAction(null), []);
+  const closeAction = useCallback(() => {
+    setActiveAction(null);
+    setUploadProgress(null);
+    setUploadedMediaImages(new Map());
+  }, []);
 
   async function loadAttributes() {
     if (attributes !== null) return;
@@ -168,6 +179,8 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
   }
 
   function openAction(action: SellerItemAction) {
+    setUploadProgress(null);
+    setUploadedMediaImages(new Map());
     setActiveAction(action);
     if (action.type === "variants" && attributes === null) {
       void loadAttributes();
@@ -178,6 +191,7 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
     if (!activeAction) return;
 
     setIsSaving(true);
+    setUploadProgress(null);
     try {
       const listingId = activeAction.listing.id;
       if (submission.type === "edit") {
@@ -191,7 +205,20 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
         );
         const uploadedImages =
           newImageFiles.length > 0
-            ? await uploadSellerListingImageFiles(newImageFiles)
+            ? await uploadSellerListingImageFiles(newImageFiles, {
+                uploadedImages: newImageFiles.map(
+                  (file) => uploadedMediaImages.get(file) ?? null,
+                ),
+                onImageUploaded: (index, uploaded) => {
+                  const file = newImageFiles[index];
+                  if (file) {
+                    setUploadedMediaImages((current) =>
+                      new Map(current).set(file, uploaded),
+                    );
+                  }
+                },
+                onProgress: setUploadProgress,
+              })
             : [];
         let nextUploadedImage = 0;
         const images = submission.images.map((entry) => {
@@ -205,7 +232,9 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
         });
 
         const uploadedVideo = submission.videoFile
-          ? await uploadSellerListingVideo(listingId, submission.videoFile)
+          ? await uploadSellerListingVideo(listingId, submission.videoFile, {
+              onProgress: setUploadProgress,
+            })
           : null;
         await updateSellerListingMedia(listingId, {
           images,
@@ -234,6 +263,7 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
       }
 
       setActiveAction(null);
+      setUploadedMediaImages(new Map());
       if (submission.type === "delete" && items.length === 1 && page > 1) {
         setPage((current) => current - 1);
       }
@@ -242,6 +272,7 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
+      setUploadProgress(null);
       setIsSaving(false);
     }
   }
@@ -295,6 +326,7 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
           attributesLoading={attributesLoading}
           attributesError={attributesError}
           isSaving={isSaving}
+          uploadProgress={uploadProgress}
           onClose={closeAction}
           onSubmit={submitAction}
         />
