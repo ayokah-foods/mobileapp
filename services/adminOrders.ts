@@ -110,6 +110,7 @@ export async function fetchAdminOrders(params: {
   status?: OrderStatus | "";
   payment_status?: PaymentStatus | "";
   user_id?: number;
+  seller_id?: number;
 }) {
   const { data } = await apiClient.get<AdminOrderPage>("/admin/orders", {
     params: {
@@ -119,6 +120,7 @@ export async function fetchAdminOrders(params: {
       status: params.status || undefined,
       payment_status: params.payment_status || undefined,
       user_id: params.user_id,
+      seller_id: params.seller_id,
     },
   });
   return data;

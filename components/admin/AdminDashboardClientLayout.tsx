@@ -8,6 +8,7 @@ import {
   ChevronDown,
   LayoutDashboard,
   LogOut,
+  Package,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -35,6 +36,8 @@ interface AdminNavItem {
 const adminNavigation: AdminNavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+  { label: "Items", href: "/admin/items", icon: Package },
+  { label: "Shipments", href: "/admin/shipments", icon: Truck },
   {
     label: "People & sellers",
     href: "/admin/people",

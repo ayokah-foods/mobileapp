@@ -12,6 +12,7 @@ export interface ListParams {
   offset: number;
   search?: string;
   filter?: string;
+  sellerId?: number;
 }
 
 export interface CurrencyTotal {
@@ -214,7 +215,9 @@ export type ListEndpoint =
   | "seller-profiles"
   | "kyc"
   | "payout-accounts"
-  | "payout-requests";
+  | "payout-requests"
+  | "items"
+  | "shipments";
 
 const FILTER_PARAM: Record<ListEndpoint, string> = {
   customers: "is_active",
@@ -223,7 +226,32 @@ const FILTER_PARAM: Record<ListEndpoint, string> = {
   kyc: "verification_status",
   "payout-accounts": "is_verified",
   "payout-requests": "status",
+  items: "status",
+  shipments: "status",
 };
+
+export interface ItemRow {
+  meta_status: string;
+  pinterest_status: string;
+  attention: string[];
+  id: number;
+  title: string;
+  shop_name: string;
+  owner_id: number;
+  owner_name: string;
+  status: string;
+  regular_price: number;
+  sales_price: number | null;
+  currency: string;
+  stock_quantity: number;
+  created_at: string;
+}
+
+export interface ShipmentListRow extends ShipmentRow {
+  owner_id: number;
+  owner_name: string;
+  shop_name: string | null;
+}
 
 export async function fetchPeople<T>(path: string, params: ListParams, filterParam?: string) {
   const { data } = await apiClient.get<Page<T>>(`/admin/people/${path}`, {
@@ -231,6 +259,7 @@ export async function fetchPeople<T>(path: string, params: ListParams, filterPar
       limit: params.limit,
       offset: params.offset,
       search: params.search || undefined,
+      seller_id: params.sellerId,
       ...(filterParam && params.filter ? { [filterParam]: params.filter } : {}),
     },
   });
@@ -290,4 +319,98 @@ export async function messageUser(
 
 export async function setShopStatus(shopId: number, status: string) {
   await apiClient.patch(`/admin/people/shops/${shopId}/status`, { status });
+}
+
+export interface ItemOverview {
+  total: number;
+  active: number;
+  draft: number;
+  inactive: number;
+  archived: number;
+  out_of_stock: number;
+  low_stock: number;
+  never_ordered: number;
+  total_views: number;
+  units_sold: number;
+  needs_attention: number;
+}
+
+export interface ItemInsights {
+  summary: string;
+  highlights: string[];
+  actions: string[];
+}
+
+export async function fetchItemOverview(sellerId?: number) {
+  const { data } = await apiClient.get<ItemOverview>("/admin/people/items/overview", {
+    params: { seller_id: sellerId },
+  });
+  return data;
+}
+
+export async function generateItemInsights(sellerId?: number) {
+  const { data } = await apiClient.post<ItemInsights>(
+    "/admin/people/items/insights",
+    null,
+    { params: { seller_id: sellerId }, timeout: 60000 },
+  );
+  return data;
+}
+
+export type ItemChannel = "meta" | "pinterest" | "microsoft";
+
+export interface ItemDetail {
+  id: number;
+  title: string;
+  status: string;
+  shop_name: string;
+  owner_id: number;
+  owner_name: string;
+  category: string | null;
+  regular_price: number;
+  sales_price: number | null;
+  stock_quantity: number;
+  views: number;
+  image_count: number;
+  created_at: string;
+  units_sold: number;
+  orders_count: number;
+  revenue_gbp: number;
+  last_sold_at: string | null;
+  meta_status: string;
+  pinterest_status: string;
+  meta_error: string | null;
+  pinterest_error: string | null;
+  attention: string[];
+  demand: { query: string; count: number }[];
+}
+
+export interface ItemAdvice {
+  summary: string;
+  diagnosis: string[];
+  seller_actions: string[];
+  email_subject: string;
+  email_body: string;
+}
+
+export async function generateItemAdvice(itemId: number) {
+  const { data } = await apiClient.post<ItemAdvice>(
+    `/admin/people/items/${itemId}/advice`,
+    null,
+    { timeout: 60000 },
+  );
+  return data;
+}
+
+export async function syncItemChannel(
+  itemId: number,
+  channel: ItemChannel,
+  enabled: boolean,
+) {
+  const { data } = await apiClient.post<ItemDetail>(
+    `/admin/people/items/${itemId}/sync`,
+    { channel, enabled },
+    { timeout: 60000 },
+  );
+  return data;
 }

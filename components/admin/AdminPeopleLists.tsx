@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { formatDate, formatMoney } from "@/components/admin/AdminOrdersPage";
+import { AdminItemsOverview } from "@/components/admin/AdminItemsOverview";
+import { SellerFilterChip } from "@/components/admin/AdminPeopleParts";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
@@ -12,11 +14,13 @@ import { TextInput } from "@/components/common/TextInput";
 import {
   fetchList,
   type CustomerRow,
+  type ItemRow,
   type KycRow,
   type ListEndpoint,
   type PayoutAccountRow,
   type PayoutRequestRow,
   type SellerProfileRow,
+  type ShipmentListRow,
   type ShopRow,
 } from "@/services/adminPeople";
 
@@ -36,6 +40,7 @@ interface ListConfig<T> {
   columns: DataTableColumn<T>[];
   href: (row: T) => string;
   getKey: (row: T) => number;
+  overview?: (sellerId?: number) => ReactNode;
 }
 
 const person = (name: string, email: string) => (
@@ -248,9 +253,9 @@ export const payoutRequestColumns: DataTableColumn<PayoutRequestRow>[] = [
     header: "Seller",
     cell: (p) => person(p.owner_name ?? "—", p.owner_email ?? p.shop_name ?? ""),
   },
-  { key: "net", header: "Net payout", cell: (p) => <b>{formatMoney(p.net_amount, p.currency)}</b> },
-  { key: "gross", header: "Gross", cell: (p) => formatMoney(p.gross_amount, p.currency) },
-  { key: "fee", header: "Commission", cell: (p) => formatMoney(p.commission_amount, p.currency) },
+  { key: "net", header: "Net payout", cell: (p) => <b>{formatMoney(p.net_amount, "GBP")}</b> },
+  { key: "gross", header: "Gross", cell: (p) => formatMoney(p.gross_amount, "GBP") },
+  { key: "fee", header: "Commission", cell: (p) => formatMoney(p.commission_amount, "GBP") },
   { key: "status", header: "Status", cell: (p) => <StatusPill status={p.status} /> },
   { key: "processed", header: "Processed", cell: (p) => formatDate(p.processed_at) },
 ];
@@ -271,7 +276,111 @@ const payoutRequestConfig: ListConfig<PayoutRequestRow> = {
   columns: payoutRequestColumns,
 };
 
-function PeopleListPage<T>({ config }: { config: ListConfig<T> }) {
+const STOCK_REASONS = new Set(["Low stock", "Out of stock"]);
+
+const itemConfig: ListConfig<ItemRow> = {
+  endpoint: "items",
+  title: "Items",
+  description: "Every listing on the marketplace.",
+  filterLabel: "Item status",
+  filters: [
+    { label: "All items", value: "" },
+    { label: "Active", value: "ACTIVE" },
+    { label: "Needs attention", value: "ATTENTION" },
+    { label: "Draft", value: "DRAFT" },
+    { label: "Inactive", value: "INACTIVE" },
+    { label: "Archived", value: "ARCHIVED" },
+  ],
+  href: (row) => `/admin/items/${row.id}`,
+  getKey: (row) => row.id,
+  overview: (sellerId) => <AdminItemsOverview sellerId={sellerId} />,
+  columns: [
+    {
+      key: "title",
+      header: "Item",
+      primary: true,
+      cell: (l) => (
+        <div className="min-w-0">
+          {person(l.title, l.shop_name)}
+          {l.attention.some((reason) => !STOCK_REASONS.has(reason)) ? (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {l.attention
+                .filter((reason) => !STOCK_REASONS.has(reason))
+                .map((reason) => (
+                <StatusPill key={reason} status={reason} tone="bad" />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    { key: "seller", header: "Seller", cell: (l) => l.owner_name },
+    { key: "status", header: "Status", cell: (l) => <StatusPill status={l.status} /> },
+    {
+      key: "price",
+      header: "Price",
+      cell: (l) => formatMoney(l.sales_price ?? l.regular_price, "GBP"),
+    },
+    {
+      key: "stock",
+      header: "Stock",
+      cell: (l) => {
+        const reason = l.attention.find((r) => STOCK_REASONS.has(r));
+        return (
+          <div className="flex flex-wrap items-center gap-2">
+            <span>{l.stock_quantity}</span>
+            {reason ? <StatusPill status={reason} tone="bad" /> : null}
+          </div>
+        );
+      },
+    },
+    { key: "meta", header: "Meta", cell: (l) => <StatusPill status={l.meta_status} /> },
+    {
+      key: "pinterest",
+      header: "Pinterest",
+      cell: (l) => <StatusPill status={l.pinterest_status} />,
+    },
+    { key: "added", header: "Added", cell: (l) => formatDate(l.created_at) },
+  ],
+};
+
+const shipmentConfig: ListConfig<ShipmentListRow> = {
+  endpoint: "shipments",
+  title: "Shipments",
+  description: "Shipments sellers have booked through the platform.",
+  filterLabel: "Shipment status",
+  filters: [
+    { label: "All shipments", value: "" },
+    { label: "Booking", value: "booking" },
+    { label: "Booked", value: "booked" },
+    { label: "Failed", value: "failed" },
+  ],
+  href: (row) => `/admin/people/sellers/${row.owner_id}`,
+  getKey: (row) => row.id,
+  columns: [
+    {
+      key: "ref",
+      header: "Shipment",
+      primary: true,
+      cell: (s) => person(s.reference, formatDate(s.created_at)),
+    },
+    { key: "seller", header: "Seller", cell: (s) => person(s.owner_name, s.shop_name ?? "") },
+    { key: "carrier", header: "Carrier", cell: (s) => <span className="capitalize">{s.provider}</span> },
+    { key: "tracking", header: "Tracking", cell: (s) => s.tracking_number ?? "—" },
+    { key: "cost", header: "Cost", cell: (s) => formatMoney(s.total_gbp, "GBP") },
+    { key: "status", header: "Status", cell: (s) => <StatusPill status={s.status} /> },
+  ],
+};
+
+function PeopleListPage<T>({
+  config,
+  sellerId,
+  clearHref,
+}: {
+  config: ListConfig<T>;
+  sellerId?: number;
+  clearHref?: string;
+}) {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -288,13 +397,14 @@ function PeopleListPage<T>({ config }: { config: ListConfig<T> }) {
   }, [searchInput]);
 
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ["admin-people", config.endpoint, page, pageSize, search, filter],
+    queryKey: ["admin-people", config.endpoint, page, pageSize, search, filter, sellerId],
     queryFn: () =>
       fetchList<T>(config.endpoint, {
         limit: pageSize,
         offset: (page - 1) * pageSize,
         search,
         filter,
+        sellerId,
       }),
     placeholderData: (previous) => previous,
   });
@@ -304,7 +414,14 @@ function PeopleListPage<T>({ config }: { config: ListConfig<T> }) {
       <header>
         <h2 className="font-heading text-2xl font-bold">{config.title}</h2>
         <p className="text-sm text-muted">{config.description}</p>
+        {sellerId && clearHref ? (
+          <div className="mt-3">
+            <SellerFilterChip sellerId={sellerId} clearHref={clearHref} />
+          </div>
+        ) : null}
       </header>
+
+      {config.overview?.(sellerId)}
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]">
         <TextInput
@@ -391,3 +508,10 @@ export function AdminPayoutsPage() {
     </div>
   );
 }
+
+export const AdminItemsPage = ({ sellerId }: { sellerId?: number }) => (
+  <PeopleListPage config={itemConfig} sellerId={sellerId} clearHref="/admin/items" />
+);
+export const AdminShipmentsPage = ({ sellerId }: { sellerId?: number }) => (
+  <PeopleListPage config={shipmentConfig} sellerId={sellerId} clearHref="/admin/shipments" />
+);

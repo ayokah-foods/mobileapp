@@ -1,99 +1,25 @@
 "use client";
 
-import { useState } from "react";
 import axios from "axios";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Mail, Phone } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatDate, formatMoney } from "@/components/admin/AdminOrdersPage";
-import { Card, PagedTable, Row, StatCard, money } from "@/components/admin/AdminPeopleParts";
+import { Card, Row, StatCard, money } from "@/components/admin/AdminPeopleParts";
 import { StatusPill, humanise } from "@/components/admin/StatusPill";
-import { UserActionsPanel } from "@/components/admin/UserActionsPanel";
+import { AccountToggle, UserActionsPanel } from "@/components/admin/UserActionsPanel";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import {
   fetchOwnerList,
   fetchPeopleItem,
-  fetchSubPage,
   setShopStatus,
   type KycRow,
   type SellerDetail,
-  type SellerItemRow,
-  type SellerListingRow,
-  type ShipmentRow,
 } from "@/services/adminPeople";
 
 const SHOP_STATUSES = ["active", "inactive", "vacation", "suspended"];
-const ITEM_FILTERS = [
-  { label: "All ordered items", value: "" },
-  { label: "Pending", value: "pending" },
-  { label: "Processing", value: "processing" },
-  { label: "Shipped", value: "shipped" },
-  { label: "Delivered", value: "delivered" },
-  { label: "Cancelled", value: "cancelled" },
-  { label: "Refunded", value: "refunded" },
-];
-
-const listingColumns: DataTableColumn<SellerListingRow>[] = [
-  {
-    key: "title",
-    header: "Item",
-    primary: true,
-    cell: (l) => (
-      <div>
-        <p className="font-medium">{l.title}</p>
-        <p className="text-xs text-muted">{l.shop_name}</p>
-      </div>
-    ),
-  },
-  { key: "status", header: "Status", cell: (l) => <StatusPill status={l.status} /> },
-  {
-    key: "price",
-    header: "Price",
-    cell: (l) => formatMoney(l.sales_price ?? l.regular_price, l.currency),
-  },
-  { key: "stock", header: "Stock", cell: (l) => l.stock_quantity },
-  { key: "added", header: "Added", cell: (l) => formatDate(l.created_at) },
-];
-
-const itemColumns: DataTableColumn<SellerItemRow>[] = [
-  {
-    key: "title",
-    header: "Item",
-    primary: true,
-    cell: (i) => (
-      <div>
-        <p className="font-medium">{i.title}</p>
-        <p className="text-xs text-muted">
-          {i.order_number} · {formatDate(i.created_at)}
-        </p>
-      </div>
-    ),
-  },
-  { key: "qty", header: "Qty", cell: (i) => i.quantity },
-  { key: "total", header: "Total", cell: (i) => <b>{formatMoney(i.total_price, i.currency)}</b> },
-  { key: "status", header: "Status", cell: (i) => <StatusPill status={i.status} /> },
-];
-
-const shipmentColumns: DataTableColumn<ShipmentRow>[] = [
-  {
-    key: "ref",
-    header: "Shipment",
-    primary: true,
-    cell: (s) => (
-      <div>
-        <p className="font-medium">{s.reference}</p>
-        <p className="text-xs text-muted">{formatDate(s.created_at)}</p>
-      </div>
-    ),
-  },
-  { key: "provider", header: "Carrier", cell: (s) => <span className="capitalize">{s.provider}</span> },
-  { key: "tracking", header: "Tracking", cell: (s) => s.tracking_number ?? "—" },
-  { key: "cost", header: "Cost", cell: (s) => formatMoney(s.total_gbp, "GBP") },
-  { key: "status", header: "Status", cell: (s) => <StatusPill status={s.status} /> },
-];
-
 const kycColumns: DataTableColumn<KycRow>[] = [
   { key: "status", header: "Status", primary: true, cell: (k) => <StatusPill status={k.verification_status} /> },
   { key: "type", header: "Entity", cell: (k) => <span className="capitalize">{k.entity_type}</span> },
@@ -145,7 +71,6 @@ function ShopStatusSelect({
 
 export default function AdminSellerDetailPage({ id }: { id: number }) {
   const queryClient = useQueryClient();
-  const [itemFilter, setItemFilter] = useState("");
   const key = ["admin-seller", id];
   const { data, error, isLoading } = useQuery({
     queryKey: key,
@@ -175,10 +100,18 @@ export default function AdminSellerDetailPage({ id }: { id: number }) {
         <ArrowLeft className="size-4" aria-hidden="true" /> Sellers &amp; shops
       </Link>
 
-      <header className="flex flex-wrap items-center gap-3">
-        <h2 className="font-heading text-2xl font-bold">{data.name}</h2>
-        <StatusPill status={data.is_active ? "active" : "inactive"} />
-        {data.verification_status ? <StatusPill status={data.verification_status} /> : null}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-heading text-2xl font-bold">{data.name}</h2>
+          <StatusPill status={data.is_active ? "active" : "inactive"} />
+          {data.verification_status ? <StatusPill status={data.verification_status} /> : null}
+        </div>
+        <AccountToggle
+          userId={data.id}
+          isActive={data.is_active}
+          emailVerified={data.email_verified}
+          onChanged={refresh}
+        />
       </header>
 
       <div className="flex gap-3 overflow-x-auto pb-1 [&>*]:min-w-44 [&>*]:flex-1">
@@ -188,46 +121,36 @@ export default function AdminSellerDetailPage({ id }: { id: number }) {
         <StatCard label="Cancelled items" value={<>{count("cancelled")}<span className="block text-xs font-normal text-muted">{money(stats.cancelled_total)}</span></>} />
         <StatCard label="Paid out" value={money(stats.paid_out_total)} />
         <StatCard label="Pending payout" value={money(stats.pending_payout_total)} />
+        <StatCard
+          label="Shipping wallet"
+          value={
+            stats.shipping_wallet_balance === null
+              ? "No wallet"
+              : formatMoney(stats.shipping_wallet_balance, "GBP")
+          }
+        />
+        <StatCard label="Shipments booked" value={stats.shipments_count} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <PagedTable
-            title="Items listed"
-            queryKey={["admin-seller-listings", id]}
-            fetcher={(p) => fetchSubPage<SellerListingRow>(`sellers/${id}/listings`, p)}
-            columns={listingColumns}
-            getKey={(l) => l.id}
-            emptyMessage="No items listed."
-          />
-          <PagedTable
-            title="Ordered items"
-            queryKey={["admin-seller-items", id, itemFilter]}
-            fetcher={(p) =>
-              fetchSubPage<SellerItemRow>(`sellers/${id}/items`, { ...p, status: itemFilter })
-            }
-            columns={itemColumns}
-            getKey={(i) => i.id}
-            emptyMessage="No items in this state."
-            toolbar={
-              <div className="w-48">
-                <SelectDropdown
-                  aria-label="Item status"
-                  value={itemFilter}
-                  onChange={(event) => setItemFilter(event.target.value)}
-                  options={ITEM_FILTERS}
-                />
-              </div>
-            }
-          />
-          <PagedTable
-            title="Shipments"
-            queryKey={["admin-seller-shipments", id]}
-            fetcher={(p) => fetchSubPage<ShipmentRow>(`sellers/${id}/shipments`, p)}
-            columns={shipmentColumns}
-            getKey={(s) => s.id}
-            emptyMessage="No shipments booked."
-          />
+          <Card title="Items, orders and shipments">
+            <ul className="grid gap-3 sm:grid-cols-3">
+              {[
+                { label: "Items", hint: `${stats.listings_count} listed`, href: `/admin/items?seller_id=${id}` },
+                { label: "Orders", hint: `${Object.values(stats.items_by_status).reduce((a, b) => a + b, 0)} ordered items`, href: `/admin/orders?seller_id=${id}` },
+                { label: "Shipments", hint: `${stats.shipments_count} booked`, href: `/admin/shipments?seller_id=${id}` },
+              ].map((link) => (
+                <li key={link.label}>
+                  <Link href={link.href} className="block rounded-xl border border-border p-4 hover:bg-surface">
+                    <p className="font-semibold">{link.label}</p>
+                    <p className="text-sm text-muted">{link.hint}</p>
+                    <p className="mt-2 text-xs font-semibold text-primary">View all →</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
           <OwnerTable<KycRow> title="Identity / KYC" endpoint="kyc" id={id} columns={kycColumns} />
         </div>
 
@@ -244,29 +167,17 @@ export default function AdminSellerDetailPage({ id }: { id: number }) {
           <Card title="Shops">
             <ul className="space-y-4">
               {data.shops.map((shop) => (
-                <li key={shop.id} className="space-y-2">
-                  <p className="text-sm font-semibold">
+                <li key={shop.id} className="flex items-center justify-between gap-3">
+                  <p className="min-w-0 text-sm font-semibold">
                     {shop.name} {shop.is_verified ? <span className="text-xs font-normal text-muted">· verified</span> : null}
                   </p>
-                  <ShopStatusSelect shopId={shop.id} status={shop.status} onChanged={refresh} />
+                  <div className="w-36 shrink-0">
+                    <ShopStatusSelect shopId={shop.id} status={shop.status} onChanged={refresh} />
+                  </div>
                 </li>
               ))}
               {data.shops.length === 0 ? <li className="text-sm text-muted">No shop yet.</li> : null}
             </ul>
-          </Card>
-
-          <Card title="Shipping">
-            <dl>
-              <Row
-                name="Wallet balance"
-                value={
-                  stats.shipping_wallet_balance === null || !stats.shipping_wallet_currency
-                    ? "No wallet"
-                    : formatMoney(stats.shipping_wallet_balance, stats.shipping_wallet_currency)
-                }
-              />
-              <Row name="Shipments booked" value={stats.shipments_count} />
-            </dl>
           </Card>
 
           <UserActionsPanel
@@ -275,6 +186,7 @@ export default function AdminSellerDetailPage({ id }: { id: number }) {
             emailVerified={data.email_verified}
             hasPhone={Boolean(data.phone)}
             canDelete={false}
+            showAccount={false}
             onChanged={refresh}
             onDeleted={refresh}
           />

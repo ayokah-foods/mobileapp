@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { formatMoney } from "@/components/admin/AdminOrdersPage";
-import type { CurrencyTotal } from "@/services/adminPeople";
+import { fetchPeopleItem, type CurrencyTotal, type SellerDetail } from "@/services/adminPeople";
 
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -94,5 +95,31 @@ export function PagedTable<T>({
         pagination={{ page, limit, total: data?.total ?? 0, onPageChange: setPage }}
       />
     </section>
+  );
+}
+
+export function SellerFilterChip({
+  sellerId,
+  clearHref,
+}: {
+  sellerId: number;
+  clearHref: string;
+}) {
+  const { data } = useQuery({
+    queryKey: ["admin-seller", sellerId],
+    queryFn: () => fetchPeopleItem<SellerDetail>(`sellers/${sellerId}`),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="rounded-full bg-surface px-3 py-1 font-medium">
+        Seller: {data?.name ?? `#${sellerId}`}
+      </span>
+      <Link href={`/admin/people/sellers/${sellerId}`} className="underline">
+        View seller
+      </Link>
+      <Link href={clearHref} className="text-muted underline">
+        Clear filter
+      </Link>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
+import { SellerFilterChip } from "@/components/admin/AdminPeopleParts";
 import {
   OrderStatusBadge,
   PaymentStatusBadge,
@@ -116,7 +117,7 @@ export const orderColumns: DataTableColumn<AdminOrderRow>[] = [
     cell: (order) => {
       const step = nextStep(order);
       return step ? (
-        <span className="text-xs font-semibold text-stock-medium">{step}</span>
+        <span className="text-xs font-semibold text-stock-low">{step}</span>
       ) : (
         <span className="text-xs text-muted">—</span>
       );
@@ -124,7 +125,7 @@ export const orderColumns: DataTableColumn<AdminOrderRow>[] = [
   },
 ];
 
-export default function AdminOrdersPage() {
+export default function AdminOrdersPage({ sellerId }: { sellerId?: number }) {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -142,7 +143,7 @@ export default function AdminOrdersPage() {
   }, [searchInput]);
 
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ["admin-orders", page, pageSize, search, status, payment],
+    queryKey: ["admin-orders", page, pageSize, search, status, payment, sellerId],
     queryFn: () =>
       fetchAdminOrders({
         limit: pageSize,
@@ -150,6 +151,7 @@ export default function AdminOrdersPage() {
         search,
         status,
         payment_status: payment,
+        seller_id: sellerId,
       }),
     placeholderData: (previous) => previous,
   });
@@ -162,6 +164,11 @@ export default function AdminOrdersPage() {
           Every order on the marketplace. Open one to see the full picture and
           update its status.
         </p>
+        {sellerId ? (
+          <div className="mt-3">
+            <SellerFilterChip sellerId={sellerId} clearHref="/admin/orders" />
+          </div>
+        ) : null}
       </header>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_11rem_9rem]">

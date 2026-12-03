@@ -12,6 +12,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/admin/OrderStatusBadge";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/common/Button";
 import { Checkbox } from "@/components/common/Checkbox";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
@@ -148,13 +149,13 @@ function UpdatePanel({ order }: { order: AdminOrderDetail }) {
           Save changes
         </Button>
         {status === "refunded" || payment === "refunded" ? (
-          <p className="text-xs text-stock-medium">
+          <p className="text-xs text-stock-low">
             Marking as refunded only records the status. It does not return
             money to the customer; issue the refund with the payment provider.
           </p>
         ) : null}
         {status === "cancelled" ? (
-          <p className="text-xs text-stock-medium">
+          <p className="text-xs text-stock-low">
             Cancelling does not restore stock or reverse any seller payout.
           </p>
         ) : null}
@@ -229,7 +230,7 @@ export default function AdminOrderDetailPage({ id }: { id: number }) {
           key: "status",
           header: "Status",
           cell: (item) => (
-            <span className="capitalize">{label(item.status)}</span>
+            <StatusPill status={item.status} />
           ),
         },
       ]
@@ -306,7 +307,7 @@ export default function AdminOrderDetailPage({ id }: { id: number }) {
                     <div className="min-w-0 text-sm">
                       <p className="font-semibold">
                         {seller.shop_name}{" "}
-                        <span className="text-xs font-normal text-muted">· {label(seller.status)}</span>
+                        <StatusPill status={seller.status} />
                       </p>
                       <p className="text-muted">{seller.owner_name ?? "Unnamed seller"}</p>
                       <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">

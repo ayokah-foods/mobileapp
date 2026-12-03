@@ -19,12 +19,58 @@ function errorText(error: unknown, fallback: string) {
   return typeof detail === "string" ? detail : fallback;
 }
 
+export function AccountToggle({
+  userId,
+  isActive,
+  emailVerified,
+  onChanged,
+}: {
+  userId: number;
+  isActive: boolean;
+  emailVerified: boolean;
+  onChanged: () => void;
+}) {
+  const status = useMutation({
+    mutationFn: () => setUserActive(userId, !isActive),
+    onSuccess: (result) => {
+      toast.success(
+        result.email_verified_now
+          ? "Account activated and email marked as verified."
+          : result.is_active
+            ? "Account activated."
+            : "Account deactivated.",
+      );
+      onChanged();
+    },
+    onError: (error) => toast.error(errorText(error, "Could not change the status.")),
+  });
+  return (
+    <div className="flex items-center gap-3">
+      <p className="hidden max-w-60 text-right text-xs text-muted sm:block">
+        {isActive
+          ? "Deactivating stops this person from signing in."
+          : emailVerified
+            ? "Activating lets this person sign in again."
+            : "Activating also marks their email as verified."}
+      </p>
+      <Button
+        variant={isActive ? "outline" : "primary"}
+        loading={status.isPending}
+        onClick={() => status.mutate()}
+      >
+        {isActive ? "Deactivate" : "Activate"}
+      </Button>
+    </div>
+  );
+}
+
 interface Props {
   userId: number;
   isActive: boolean;
   emailVerified: boolean;
   hasPhone: boolean;
   canDelete: boolean;
+  showAccount?: boolean;
   onChanged: () => void;
   onDeleted: () => void;
 }
@@ -35,6 +81,7 @@ export function UserActionsPanel({
   emailVerified,
   hasPhone,
   canDelete,
+  showAccount = true,
   onChanged,
   onDeleted,
 }: Props) {
@@ -91,6 +138,7 @@ export function UserActionsPanel({
 
   return (
     <div className="space-y-5">
+      {showAccount ? (
       <section className="rounded-2xl border border-border bg-background p-5">
         <h3 className="font-heading text-lg font-bold">Account</h3>
         <p className="mt-2 text-sm text-muted">
@@ -137,6 +185,7 @@ export function UserActionsPanel({
           </p>
         ) : null}
       </section>
+      ) : null}
 
       <section className="rounded-2xl border border-border bg-background p-5">
         <h3 className="font-heading text-lg font-bold">Send a message</h3>
