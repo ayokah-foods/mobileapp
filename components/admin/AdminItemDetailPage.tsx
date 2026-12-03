@@ -256,6 +256,19 @@ export default function AdminItemDetailPage({ id }: { id: number }) {
               />
               <Row name="Images" value={data.image_count} />
               <Row name="Added" value={formatDate(data.created_at)} />
+              <Row
+                name="Item URL"
+                value={
+                  <a
+                    href={`https://ayokah.co.uk/item/${data.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all underline-offset-2 hover:underline"
+                  >
+                    {`ayokah.co.uk/item/${data.slug}`}
+                  </a>
+                }
+              />
               <Row name="Last sold" value={formatDate(data.last_sold_at)} />
             </dl>
           </Card>

@@ -217,7 +217,9 @@ export type ListEndpoint =
   | "payout-accounts"
   | "payout-requests"
   | "items"
-  | "shipments";
+  | "shipments"
+  | "returns"
+  | "delivery-zones";
 
 const FILTER_PARAM: Record<ListEndpoint, string> = {
   customers: "is_active",
@@ -228,6 +230,8 @@ const FILTER_PARAM: Record<ListEndpoint, string> = {
   "payout-requests": "status",
   items: "status",
   shipments: "status",
+  returns: "status",
+  "delivery-zones": "status",
 };
 
 export interface ItemRow {
@@ -361,6 +365,7 @@ export type ItemChannel = "meta" | "pinterest" | "microsoft";
 
 export interface ItemDetail {
   id: number;
+  slug: string;
   title: string;
   status: string;
   shop_name: string;
@@ -413,4 +418,96 @@ export async function syncItemChannel(
     { timeout: 60000 },
   );
   return data;
+}
+
+
+export interface ReturnRow {
+  id: number;
+  reference: string;
+  status: string;
+  reason: string;
+  quantity: number;
+  item_title: string;
+  order_id: number;
+  order_reference: string;
+  customer_id: number;
+  customer_name: string;
+  seller_id: number | null;
+  seller_name: string | null;
+  refund_amount: number;
+  created_at: string;
+}
+
+export interface ReturnDetail extends ReturnRow {
+  details: string | null;
+  customer_email: string;
+  shop_name: string | null;
+  unit_price: number;
+  currency: string;
+  updated_at: string;
+  allowed_actions: ReturnAction[];
+}
+
+export type ReturnAction = "approve" | "reject" | "receive" | "refund";
+
+export async function actOnReturn(id: number, action: ReturnAction, note?: string) {
+  const { data } = await apiClient.post<ReturnDetail>(
+    `/admin/people/returns/${id}/action`,
+    { action, note: note?.trim() || undefined },
+  );
+  return data;
+}
+
+export interface ShipmentDetail extends ShipmentListRow {
+  external_reference: string | null;
+  carrier_cost_gbp: number;
+  service_fee_gbp: number;
+  tracking_url: string | null;
+  label_url: string | null;
+  origin: Record<string, unknown>;
+  destination: Record<string, unknown>;
+  parcel: Record<string, unknown>;
+  failure_reason: string | null;
+  admin_note: string | null;
+}
+
+export async function updateShipmentTracking(
+  id: number,
+  payload: { tracking_number: string; tracking_url: string; label_url: string },
+) {
+  const { data } = await apiClient.patch<ShipmentDetail>(
+    `/admin/people/shipments/${id}/tracking`,
+    {
+      tracking_number: payload.tracking_number.trim() || null,
+      tracking_url: payload.tracking_url.trim() || null,
+      label_url: payload.label_url.trim() || null,
+    },
+  );
+  return data;
+}
+
+export interface ZoneRate {
+  min_weight_kg: number;
+  max_weight_kg: number | null;
+  price_per_kg: number;
+  estimated_min_days: number;
+  estimated_max_days: number;
+}
+
+export interface ZoneRow {
+  id: number;
+  shop_id: number;
+  shop_name: string;
+  owner_id: number;
+  owner_name: string;
+  country_code: string;
+  state: string | null;
+  city: string | null;
+  postal_code: string | null;
+  currency: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  is_active: boolean;
+  rates: ZoneRate[];
 }

@@ -7,7 +7,7 @@ import { Search } from "lucide-react";
 import { formatDate, formatMoney } from "@/components/admin/AdminOrdersPage";
 import { AdminItemsOverview } from "@/components/admin/AdminItemsOverview";
 import { SellerFilterChip } from "@/components/admin/AdminPeopleParts";
-import { StatusPill } from "@/components/admin/StatusPill";
+import { StatusPill, humanise } from "@/components/admin/StatusPill";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
@@ -19,9 +19,11 @@ import {
   type ListEndpoint,
   type PayoutAccountRow,
   type PayoutRequestRow,
+  type ReturnRow,
   type SellerProfileRow,
   type ShipmentListRow,
   type ShopRow,
+  type ZoneRow,
 } from "@/services/adminPeople";
 
 const PAGE_SIZES = [10, 25, 50];
@@ -353,9 +355,10 @@ const shipmentConfig: ListConfig<ShipmentListRow> = {
     { label: "All shipments", value: "" },
     { label: "Booking", value: "booking" },
     { label: "Booked", value: "booked" },
-    { label: "Failed", value: "failed" },
+    { label: "Failed", value: "booking_failed" },
+    { label: "Refunded", value: "refunded" },
   ],
-  href: (row) => `/admin/people/sellers/${row.owner_id}`,
+  href: (row) => `/admin/shipments/${row.id}`,
   getKey: (row) => row.id,
   columns: [
     {
@@ -511,6 +514,94 @@ export function AdminPayoutsPage() {
 
 export const AdminItemsPage = ({ sellerId }: { sellerId?: number }) => (
   <PeopleListPage config={itemConfig} sellerId={sellerId} clearHref="/admin/items" />
+);
+const returnConfig: ListConfig<ReturnRow> = {
+  endpoint: "returns",
+  title: "Returns & refunds",
+  description: "Return requests from customers, from request to refund.",
+  filterLabel: "Return status",
+  filters: [
+    { label: "All returns", value: "" },
+    { label: "Requested", value: "requested" },
+    { label: "Approved", value: "approved" },
+    { label: "Received", value: "received" },
+    { label: "Refunded", value: "refunded" },
+    { label: "Rejected", value: "rejected" },
+    { label: "Cancelled", value: "cancelled" },
+  ],
+  href: (row) => `/admin/returns/${row.id}`,
+  getKey: (row) => row.id,
+  columns: [
+    {
+      key: "ref",
+      header: "Return",
+      primary: true,
+      cell: (r) => person(r.reference, formatDate(r.created_at)),
+    },
+    { key: "item", header: "Item", cell: (r) => person(r.item_title, `Order ${r.order_reference}`) },
+    { key: "customer", header: "Customer", cell: (r) => r.customer_name },
+    { key: "seller", header: "Seller", cell: (r) => r.seller_name ?? "—" },
+    { key: "reason", header: "Reason", cell: (r) => humanise(r.reason) },
+    { key: "refund", header: "Refund", cell: (r) => <b>{formatMoney(r.refund_amount, "GBP")}</b> },
+    { key: "status", header: "Status", cell: (r) => <StatusPill status={r.status} /> },
+  ],
+};
+
+const place = (z: ZoneRow) =>
+  [z.city, z.state, z.country_code].filter(Boolean).join(", ");
+
+const zoneConfig: ListConfig<ZoneRow> = {
+  endpoint: "delivery-zones",
+  title: "Delivery zones & rates",
+  description: "Where each seller ships from and what they charge per kg.",
+  filterLabel: "Zone status",
+  filters: [
+    { label: "All zones", value: "" },
+    { label: "Active", value: "true" },
+    { label: "Inactive", value: "false" },
+  ],
+  href: (row) => `/admin/people/sellers/${row.owner_id}`,
+  getKey: (row) => row.id,
+  columns: [
+    {
+      key: "zone",
+      header: "Zone",
+      primary: true,
+      cell: (z) => person(place(z), z.postal_code ?? ""),
+    },
+    { key: "seller", header: "Seller", cell: (z) => person(z.shop_name, z.owner_name) },
+    {
+      key: "rates",
+      header: "Rates (per kg)",
+      cell: (z) =>
+        z.rates.length ? (
+          <ul className="space-y-0.5 text-xs">
+            {z.rates.map((r) => (
+              <li key={`${r.min_weight_kg}-${r.max_weight_kg}`}>
+                {r.min_weight_kg}–{r.max_weight_kg ?? "∞"} kg ·{" "}
+                <b>{formatMoney(r.price_per_kg, "GBP")}</b> · {r.estimated_min_days}–
+                {r.estimated_max_days} days
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="text-muted">No rates set</span>
+        ),
+    },
+    { key: "contact", header: "Contact", cell: (z) => person(z.contact_name, z.contact_phone) },
+    {
+      key: "status",
+      header: "Status",
+      cell: (z) => <StatusPill status={z.is_active ? "active" : "inactive"} />,
+    },
+  ],
+};
+
+export const AdminReturnsPage = ({ sellerId }: { sellerId?: number }) => (
+  <PeopleListPage config={returnConfig} sellerId={sellerId} clearHref="/admin/returns" />
+);
+export const AdminDeliveryZonesPage = ({ sellerId }: { sellerId?: number }) => (
+  <PeopleListPage config={zoneConfig} sellerId={sellerId} clearHref="/admin/delivery-zones" />
 );
 export const AdminShipmentsPage = ({ sellerId }: { sellerId?: number }) => (
   <PeopleListPage config={shipmentConfig} sellerId={sellerId} clearHref="/admin/shipments" />
