@@ -149,8 +149,8 @@ export default function SellerItemCreatePage() {
     setDownloadMode("template");
     setDownloadError(null);
     try {
-      const blob = await downloadSellerListingTemplate();
-      saveBlob(blob, "ayokah_bulk_upload_template.xlsx");
+      const { blob, filename } = await downloadSellerListingTemplate();
+      saveBlob(blob, filename);
       toast.success("Bulk upload template downloaded.");
     } catch (error) {
       const message = await getDownloadErrorMessage(error);

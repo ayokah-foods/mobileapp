@@ -65,7 +65,7 @@ export default function SellerItemBulkUploadForm() {
           );
         } else {
           toast.success(
-            `${latest.success_count} items imported as inactive. Review each in Edit before activating.`,
+            `${latest.success_count} items imported as inactive. Add an image in Edit before activating.`,
           );
         }
       } catch (pollError) {
@@ -126,9 +126,12 @@ export default function SellerItemBulkUploadForm() {
         <p className="mt-1 text-sm leading-6 text-muted">
           Use the sample template, fill in your items, then upload the{" "}
           <code className="rounded bg-surface px-1.5 py-0.5">.xlsx</code> file.
-          The importer reports row-level errors when processing finishes. Every
-          imported item starts inactive. Open each item in Edit to review its
-          details and image before setting it to Active.
+          Enter prices in your local currency; the currency column defaults to
+          your shop currency when blank, and prices are converted to GBP on
+          import. The importer reports row-level errors when processing
+          finishes. Every imported item starts inactive. You can leave
+          image_url blank, then add an image in Edit before setting that item
+          to Active.
         </p>
       </div>
 
@@ -223,8 +226,8 @@ export default function SellerItemBulkUploadForm() {
             </p>
             {result.job_status !== "PROCESSING" && result.success_count > 0 && (
               <p className="font-medium text-foreground">
-                Imported items are inactive. Open each item in Edit to review
-                its details and image before setting it to Active.
+                Imported items are inactive. Add an image in Edit before
+                setting an item to Active.
               </p>
             )}
             {result.errors.length > 0 && (

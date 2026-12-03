@@ -667,11 +667,26 @@ export async function fetchBulkSellerListingUpload(
   return data;
 }
 
-export async function downloadSellerListingTemplate(): Promise<Blob> {
-  const { data } = await apiClient.get<Blob>("/listings/bulk-upload/template", {
+export async function downloadSellerListingTemplate(): Promise<{
+  blob: Blob;
+  filename: string;
+}> {
+  const response = await apiClient.get<Blob>("/listings/bulk-upload/template", {
     responseType: "blob",
   });
-  return data;
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  const encodedFilename = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const plainFilename = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+  let filename = plainFilename || "ayokah_bulk_upload_template.xlsx";
+  if (encodedFilename) {
+    try {
+      filename = decodeURIComponent(encodedFilename);
+    } catch {
+      filename = plainFilename || "ayokah_bulk_upload_template.xlsx";
+    }
+  }
+
+  return { blob: response.data, filename };
 }
 
 export async function downloadSellerListingsExport(): Promise<{
