@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -14,6 +15,7 @@ import {
   Search,
   Share2,
   Truck,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -27,11 +29,24 @@ interface AdminNavItem {
   href: string;
   icon: LucideIcon;
   badge?: string;
+  children?: { label: string; href: string }[];
 }
 
 const adminNavigation: AdminNavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+  {
+    label: "People & sellers",
+    href: "/admin/people",
+    icon: Users,
+    children: [
+      { label: "Customers", href: "/admin/people/customers" },
+      { label: "Sellers & shops", href: "/admin/people/shops" },
+      { label: "Seller profiles", href: "/admin/people/seller-profiles" },
+      { label: "Identity / KYC", href: "/admin/people/kyc" },
+      { label: "Payouts", href: "/admin/people/payouts" },
+    ],
+  },
   {
     label: "Seller shipping",
     href: "/admin/shipping-service",
@@ -96,8 +111,10 @@ export default function AdminDashboardClientLayout({
     };
   }, []);
 
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const activeTitle =
-    [...adminNavigation]
+    adminNavigation
+      .flatMap((item) => [item, ...(item.children ?? [])])
       .sort((a, b) => b.href.length - a.href.length)
       .find((item) => routeMatches(pathname, item.href))?.label ?? "Dashboard";
   const adminName = admin?.name.trim() || admin?.email || "Administrator";
@@ -173,7 +190,78 @@ export default function AdminDashboardClientLayout({
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {adminNavigation.map((item) => {
             const Icon = item.icon;
-            const active = routeMatches(pathname, item.href);
+            const childActive = item.children?.some((child) =>
+              routeMatches(pathname, child.href),
+            );
+            const active = item.children
+              ? Boolean(childActive)
+              : routeMatches(pathname, item.href);
+            const rowClass = `group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
+              sidebarCollapsed ? "md:justify-center md:px-0" : ""
+            } ${
+              active
+                ? "bg-primary/10 text-primary"
+                : "text-muted hover:bg-surface hover:text-foreground"
+            }`;
+            if (item.children) {
+              const open = !sidebarCollapsed && (expanded[item.label] ?? childActive);
+              return (
+                <div key={item.label}>
+                  {sidebarCollapsed ? (
+                    <Link
+                      href={item.children[0].href}
+                      title={item.label}
+                      className={rowClass}
+                      onClick={() => setMobileSidebarOpen(false)}
+                    >
+                      <Icon className="size-5 shrink-0" aria-hidden="true" />
+                      <span className="md:hidden">{item.label}</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      className={rowClass}
+                      onClick={() =>
+                        setExpanded((current) => ({
+                          ...current,
+                          [item.label]: !open,
+                        }))
+                      }
+                    >
+                      <Icon className="size-5 shrink-0" aria-hidden="true" />
+                      <span className="flex-1 text-left">{item.label}</span>
+                      <ChevronDown
+                        className={`size-4 transition-transform ${open ? "rotate-180" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
+                  {open ? (
+                    <div className="ml-5 mt-1 space-y-1 border-l border-border pl-3">
+                      {item.children.map((child) => {
+                        const childIsActive = routeMatches(pathname, child.href);
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            aria-current={childIsActive ? "page" : undefined}
+                            onClick={() => setMobileSidebarOpen(false)}
+                            className={`flex min-h-10 items-center rounded-lg px-3 text-sm transition-colors ${
+                              childIsActive
+                                ? "bg-primary/10 font-semibold text-primary"
+                                : "text-muted hover:bg-surface hover:text-foreground"
+                            }`}
+                          >
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            }
             return (
               <Link
                 key={item.label}
@@ -181,13 +269,7 @@ export default function AdminDashboardClientLayout({
                 aria-current={active ? "page" : undefined}
                 title={sidebarCollapsed ? item.label : undefined}
                 onClick={() => setMobileSidebarOpen(false)}
-                className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
-                  sidebarCollapsed ? "md:justify-center md:px-0" : ""
-                } ${
-                  active
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted hover:bg-surface hover:text-foreground"
-                }`}
+                className={rowClass}
               >
                 <Icon className="size-5 shrink-0" aria-hidden="true" />
                 <span className={sidebarCollapsed ? "md:hidden" : ""}>

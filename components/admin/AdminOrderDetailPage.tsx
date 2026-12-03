@@ -148,13 +148,13 @@ function UpdatePanel({ order }: { order: AdminOrderDetail }) {
           Save changes
         </Button>
         {status === "refunded" || payment === "refunded" ? (
-          <p className="text-xs text-amber-700">
+          <p className="text-xs text-stock-medium">
             Marking as refunded only records the status. It does not return
             money to the customer; issue the refund with the payment provider.
           </p>
         ) : null}
         {status === "cancelled" ? (
-          <p className="text-xs text-amber-700">
+          <p className="text-xs text-stock-medium">
             Cancelling does not restore stock or reverse any seller payout.
           </p>
         ) : null}
@@ -296,6 +296,41 @@ export default function AdminOrderDetailPage({ id }: { id: number }) {
             />
           </Card>
 
+          <Card title={order.sellers.length > 1 ? "Sold by" : "Seller"}>
+            {order.sellers.length === 0 ? (
+              <p className="text-sm text-muted">No seller recorded for this order.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {order.sellers.map((seller) => (
+                  <li key={seller.shop_id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold">
+                        {seller.shop_name}{" "}
+                        <span className="text-xs font-normal text-muted">· {label(seller.status)}</span>
+                      </p>
+                      <p className="text-muted">{seller.owner_name ?? "Unnamed seller"}</p>
+                      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                        {seller.owner_email ? <a className="underline" href={`mailto:${seller.owner_email}`}>{seller.owner_email}</a> : null}
+                        {seller.phone ? <span>{seller.phone}</span> : null}
+                        {seller.location ? <span className="text-muted">{seller.location}</span> : null}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        {seller.item_count} item{seller.item_count === 1 ? "" : "s"} ·{" "}
+                        {formatMoney(seller.items_total, order.currency)}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/admin/people/sellers/${seller.owner_id}`}
+                      className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+                    >
+                      View seller
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
           <div className="grid gap-5 md:grid-cols-2">
             <Card title="Customer">
               <p className="font-semibold">{order.customer.name ?? "Guest"}</p>
@@ -322,8 +357,11 @@ export default function AdminOrderDetailPage({ id }: { id: number }) {
               </ul>
             </Card>
 
-            <Card title="Delivery">
+            <Card title="Shipping details">
               <dl>
+                <Row name="Shipping fee" value={formatMoney(order.shipping_fee, order.currency)} />
+                <Row name="Shipped" value={formatDate(order.shipped_at)} />
+                <Row name="Delivered" value={formatDate(order.delivered_at)} />
                 <Row
                   name="Method"
                   value={
@@ -338,6 +376,23 @@ export default function AdminOrderDetailPage({ id }: { id: number }) {
                 <MapPin className="mt-0.5 size-4 shrink-0 text-muted" />
                 {address(order) || "No address on record"}
               </p>
+              {order.shipping_breakdown?.length ? (
+                <div className="mt-3 space-y-2 border-t border-border pt-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">Per-seller shipping</p>
+                  {order.shipping_breakdown.map((line, index) => (
+                    <dl key={index} className="rounded-lg bg-surface p-3 text-xs">
+                      {Object.entries(line)
+                        .filter(([, value]) => value !== null && typeof value !== "object")
+                        .map(([key, value]) => (
+                          <div key={key} className="flex justify-between gap-3 py-0.5">
+                            <dt className="text-muted">{label(key)}</dt>
+                            <dd className="break-words text-right font-medium">{String(value)}</dd>
+                          </div>
+                        ))}
+                    </dl>
+                  ))}
+                </div>
+              ) : null}
               {order.fulfillment_notes ? (
                 <p className="mt-3 rounded-lg bg-surface p-3 text-sm">
                   {order.fulfillment_notes}

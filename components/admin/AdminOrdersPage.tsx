@@ -116,7 +116,7 @@ export const orderColumns: DataTableColumn<AdminOrderRow>[] = [
     cell: (order) => {
       const step = nextStep(order);
       return step ? (
-        <span className="text-xs font-semibold text-amber-700">{step}</span>
+        <span className="text-xs font-semibold text-stock-medium">{step}</span>
       ) : (
         <span className="text-xs text-muted">—</span>
       );

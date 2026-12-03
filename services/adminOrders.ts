@@ -57,6 +57,19 @@ export interface AdminOrderItem {
   shop_name: string | null;
 }
 
+export interface AdminOrderSeller {
+  shop_id: number;
+  shop_name: string;
+  status: string;
+  owner_id: number;
+  owner_name: string | null;
+  owner_email: string | null;
+  phone: string | null;
+  location: string | null;
+  item_count: number;
+  items_total: number;
+}
+
 export interface AdminOrderDetail extends AdminOrderRow {
   updated_at: string;
   paid_at: string | null;
@@ -80,6 +93,7 @@ export interface AdminOrderDetail extends AdminOrderRow {
   tracking_number: string | null;
   fulfillment_notes: string | null;
   items: AdminOrderItem[];
+  sellers: AdminOrderSeller[];
 }
 
 export interface AdminOrderPage {
@@ -95,6 +109,7 @@ export async function fetchAdminOrders(params: {
   search?: string;
   status?: OrderStatus | "";
   payment_status?: PaymentStatus | "";
+  user_id?: number;
 }) {
   const { data } = await apiClient.get<AdminOrderPage>("/admin/orders", {
     params: {
@@ -103,6 +118,7 @@ export async function fetchAdminOrders(params: {
       search: params.search || undefined,
       status: params.status || undefined,
       payment_status: params.payment_status || undefined,
+      user_id: params.user_id,
     },
   });
   return data;
