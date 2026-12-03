@@ -6,13 +6,12 @@ import axios from "axios";
 import { Save, Share2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
+import { Checkbox } from "@/components/common/Checkbox";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
 import {
   fetchSellerMetaCatalogProducts,
   saveSellerMetaCatalogProduct,
-  saveSellerMicrosoftProduct,
-  saveSellerPinterestProduct,
   searchMetaCatalogCategories,
   type SellerMetaCatalogProduct,
 } from "@/services/metaCatalog";
@@ -154,54 +153,6 @@ export default function SellerMetaCatalogPage() {
     }
   }
 
-  async function saveMicrosoft(product: SellerMetaCatalogProduct) {
-    setSavingId(product.listing_id);
-    try {
-      const saved = await saveSellerMicrosoftProduct(
-        product.listing_id,
-        product.microsoft_enabled,
-      );
-      setProducts((current) =>
-        current.map((item) =>
-          item.listing_id === product.listing_id ? saved : item,
-        ),
-      );
-      toast.success(
-        saved.microsoft_enabled
-          ? `${saved.title} is enabled for Microsoft Shopping.`
-          : `${saved.title} was removed from Microsoft Shopping sync.`,
-      );
-    } catch (error) {
-      toast.error(errorText(error));
-    } finally {
-      setSavingId(null);
-    }
-  }
-
-  async function savePinterest(product: SellerMetaCatalogProduct) {
-    setSavingId(product.listing_id);
-    try {
-      const saved = await saveSellerPinterestProduct(
-        product.listing_id,
-        product.pinterest_enabled,
-      );
-      setProducts((current) =>
-        current.map((item) =>
-          item.listing_id === product.listing_id ? saved : item,
-        ),
-      );
-      toast.success(
-        saved.pinterest_enabled
-          ? `${saved.title} is enabled for Pinterest.`
-          : `${saved.title} was removed from Pinterest sync.`,
-      );
-    } catch (error) {
-      toast.error(errorText(error));
-    } finally {
-      setSavingId(null);
-    }
-  }
-
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="flex gap-3">
@@ -210,29 +161,36 @@ export default function SellerMetaCatalogPage() {
         </span>
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
-            Sales channels
+            Integrations
           </p>
-          <h1 className="font-heading text-3xl font-bold">Integrations</h1>
+          <h1 className="font-heading text-3xl font-bold">
+            Facebook &amp; Instagram
+          </h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-           Choose active products to include in the next Facebook and Instagram catalog sync. No personal Facebook account required </p>
+            Tick the products you want to show on Facebook and Instagram
+            shops, then save. Ayokah sends them in the next sync. You
+            don&apos;t need a personal Facebook account.
+          </p>
         </div>
       </header>
 
       {loading ? (
-        <p className="text-sm text-muted">Loading channel products...</p>
+        <p className="text-sm text-muted">Loading your products...</p>
       ) : products.length === 0 ? (
         <p className="rounded-2xl border border-border bg-background p-5 text-sm text-muted">
-          Create a product before connecting it to Facebook and Instagram.
+          Add a product first, then come back to share it on Facebook and
+          Instagram.
         </p>
       ) : (
-        <div className="space-y-4">
-          {products.map((product) => (
-            <article
-              key={product.listing_id}
-              className="rounded-3xl border border-border bg-background p-5 sm:p-6"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
+        <ul className="space-y-4">
+          {products.map((product) => {
+            const busy = savingId === product.listing_id;
+            return (
+              <li
+                key={product.listing_id}
+                className="rounded-3xl border border-border bg-background p-5 sm:p-6"
+              >
+                <div className="flex items-center gap-4">
                   {product.image_url ? (
                     <Image
                       src={product.image_url}
@@ -242,26 +200,21 @@ export default function SellerMetaCatalogPage() {
                       className="size-16 shrink-0 rounded-xl object-cover"
                     />
                   ) : (
-                    <div className="size-16 shrink-0 rounded-xl bg-surface" />
+                    <span className="size-16 shrink-0 rounded-xl bg-surface" />
                   )}
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h2 className="truncate font-heading text-lg font-bold">
                       {product.title}
                     </h2>
-                    <p className="text-xs text-muted">
-                      Merchant ID: AYK-{product.listing_id}
-                      {product.sku ? ` · SKU: ${product.sku}` : ""}
-                    </p>
-                    <p className="mt-1 text-xs capitalize text-primary">
+                    <p className="text-xs capitalize text-muted">
                       {product.meta_status.replaceAll("_", " ")}
                     </p>
                   </div>
-                </div>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    label="Share"
+                    containerClassName="shrink-0"
                     checked={product.meta_enabled}
-                    disabled={savingId === product.listing_id}
+                    disabled={busy}
                     onChange={(event) =>
                       update(
                         product.listing_id,
@@ -270,161 +223,106 @@ export default function SellerMetaCatalogPage() {
                       )
                     }
                   />
-                  Publish to Meta
-                </label>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={product.microsoft_enabled}
-                    disabled
-                    onChange={(event) =>
-                      update(
-                        product.listing_id,
-                        "microsoft_enabled",
-                        event.target.checked,
-                      )
-                    }
-                  />
-                  Microsoft Shopping
-                </label>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={product.pinterest_enabled}
-                    disabled
-                    onChange={(event) =>
-                      update(
-                        product.listing_id,
-                        "pinterest_enabled",
-                        event.target.checked,
-                      )
-                    }
-                  />
-                  Pinterest Catalog
-                </label>
-              </div>
+                </div>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <TextInput
-                  label="Brand"
-                  value={product.brand ?? ""}
-                  disabled={savingId === product.listing_id}
-                  onChange={(event) =>
-                    update(product.listing_id, "brand", event.target.value)
-                  }
-                  helperText="Brand name. Defaults to shop name."
-                />
-                <TextInput
-                  label="GTIN / EAN / ISBN"
-                  value={product.gtin ?? ""}
-                  disabled={savingId === product.listing_id}
-                  onChange={(event) =>
-                    update(product.listing_id, "gtin", event.target.value)
-                  }
-                  helperText="Barcode number. Optional in Nigeria."
-                />
-                <TextInput
-                  label="MPN"
-                  value={product.mpn ?? ""}
-                  disabled={savingId === product.listing_id}
-                  onChange={(event) =>
-                    update(product.listing_id, "mpn", event.target.value)
-                  }
-                  helperText="Model number. Defaults to SKU."
-                />
-                <SelectDropdown
-                  label="Condition"
-                  disabled={savingId === product.listing_id}
-                  options={conditionOptions}
-                  value={product.condition}
-                  onChange={(event) =>
-                    update(product.listing_id, "condition", event.target.value)
-                  }
-                />
-                <CategoryInput
-                  id={`category-${product.listing_id}`}
-                  value={product.google_product_category ?? ""}
-                  disabled={savingId === product.listing_id}
-                  onChange={(value) =>
-                    update(
-                      product.listing_id,
-                      "google_product_category",
-                      value,
-                    )
-                  }
-                />
-                <SelectDropdown
-                  label="Age group"
-                  disabled={savingId === product.listing_id}
-                  options={ageGroupOptions}
-                  value={product.age_group ?? ""}
-                  onChange={(event) =>
-                    update(
-                      product.listing_id,
-                      "age_group",
-                      event.target.value || null,
-                    )
-                  }
-                />
-              </div>
-              {product.warnings.length > 0 && (
-                <ul className="mt-4 list-disc space-y-1 rounded-xl border border-tertiary/20 bg-tertiary/5 p-4 pl-8 text-xs text-tertiary">
-                  {product.warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
-              )}
-              {product.meta_last_error && (
-                <p className="mt-3 text-sm text-tertiary">
-                  {product.meta_last_error}
-                </p>
-              )}
-              <div
-                id={
-                  product === products[0]
-                    ? "microsoft"
-                    : undefined
-                }
-              />
-              <div
-                id={
-                  product === products[0]
-                    ? "pinterest"
-                    : undefined
-                }
-              />
-              <div className="mt-4 flex justify-end">
-                <Button
-                  type="button"
-                  disabled={savingId === product.listing_id}
-                  loading={savingId === product.listing_id}
-                  onClick={() => save(product)}
-                >
-                  <Save className="size-4" aria-hidden="true" />
-                  Save Meta settings
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled
-                  loading={savingId === product.listing_id}
-                  onClick={() => saveMicrosoft(product)}
-                >
-                  Save Microsoft
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled
-                  loading={savingId === product.listing_id}
-                  onClick={() => savePinterest(product)}
-                >
-                  Save Pinterest
-                </Button>
-              </div>
-            </article>
-          ))}
-        </div>
+                {product.meta_enabled && (
+                  <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <TextInput
+                      label="Brand"
+                      value={product.brand ?? ""}
+                      disabled={busy}
+                      onChange={(event) =>
+                        update(product.listing_id, "brand", event.target.value)
+                      }
+                      helperText="Brand name. Defaults to shop name."
+                    />
+                    <TextInput
+                      label="MPN"
+                      value={product.mpn ?? ""}
+                      disabled={busy}
+                      onChange={(event) =>
+                        update(product.listing_id, "mpn", event.target.value)
+                      }
+                      helperText="Model number. Defaults to SKU."
+                    />
+                    <TextInput
+                      label="Barcode (GTIN / EAN / ISBN)"
+                      value={product.gtin ?? ""}
+                      disabled={busy}
+                      onChange={(event) =>
+                        update(product.listing_id, "gtin", event.target.value)
+                      }
+                      helperText="Optional in Nigeria."
+                    />
+                    <SelectDropdown
+                      label="Condition"
+                      disabled={busy}
+                      options={conditionOptions}
+                      value={product.condition}
+                      onChange={(event) =>
+                        update(
+                          product.listing_id,
+                          "condition",
+                          event.target.value,
+                        )
+                      }
+                    />
+                    <CategoryInput
+                      id={`category-${product.listing_id}`}
+                      value={product.google_product_category ?? ""}
+                      disabled={busy}
+                      onChange={(value) =>
+                        update(
+                          product.listing_id,
+                          "google_product_category",
+                          value,
+                        )
+                      }
+                    />
+                    <SelectDropdown
+                      label="Age group"
+                      disabled={busy}
+                      options={ageGroupOptions}
+                      value={product.age_group ?? ""}
+                      onChange={(event) =>
+                        update(
+                          product.listing_id,
+                          "age_group",
+                          event.target.value || null,
+                        )
+                      }
+                    />
+                  </div>
+                )}
+
+                {product.meta_enabled && product.warnings.length > 0 && (
+                  <ul className="mt-4 list-disc space-y-1 rounded-xl border border-tertiary/20 bg-tertiary/5 p-4 pl-8 text-xs text-tertiary">
+                    {product.warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                )}
+                {product.meta_last_error && (
+                  <p className="mt-3 text-sm text-tertiary">
+                    {product.meta_last_error}
+                  </p>
+                )}
+
+                <div className="mt-4 flex justify-end">
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    loading={busy}
+                    onClick={() => save(product)}
+                  >
+                    <Save className="size-4" aria-hidden="true" />
+                    Save
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
