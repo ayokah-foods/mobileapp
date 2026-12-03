@@ -45,9 +45,9 @@ export function ListingCard({
 
   return (
     <article
-      className={`overflow-hidden rounded-2xl border border-border shadow-sm ${className}`}
+      className={`flex h-full flex-col overflow-hidden rounded-2xl border border-border shadow-sm ${className}`}
     >
-      <div className="relative aspect-square overflow-hidden bg-surface sm:aspect-4/3">
+      <div className="relative aspect-square shrink-0 overflow-hidden bg-surface sm:aspect-4/3">
         <Link
           href={`/item/${encodeURIComponent(listing.slug)}`}
           aria-label={`View ${listing.title}`}
@@ -96,15 +96,15 @@ export function ListingCard({
           </a>
         )}
       </div>
-      <div className="px-3 py-2 sm:px-3.5">
+      <div className="flex flex-1 flex-col px-3 py-2 sm:px-3.5">
         <Link
           href={`/item/${encodeURIComponent(listing.slug)}`}
-          className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="flex flex-1 flex-col rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <h3 className="line-clamp-1 text-sm font-semibold text-foreground sm:line-clamp-2">
+          <h3 className="line-clamp-1 min-h-5 text-sm font-semibold leading-5 text-foreground sm:line-clamp-2 sm:min-h-10">
             {listing.title}
           </h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1.5">
             <p className="font-bold text-primary">
               {formatCurrency(price, listing.display_currency)}
             </p>
