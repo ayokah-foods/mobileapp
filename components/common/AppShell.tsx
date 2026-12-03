@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
@@ -50,6 +50,48 @@ const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/seller",
   "/admin",
 ];
+const WHATSAPP_POSITION_KEY = "ayokah:whatsapp-support-position";
+const WHATSAPP_FAB_SIZE = 56;
+const WHATSAPP_VIEWPORT_GAP = 8;
+
+interface FloatingPosition {
+  left: number;
+  top: number;
+}
+
+interface FloatingDrag {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  initialLeft: number;
+  initialTop: number;
+  moved: boolean;
+}
+
+function clampFloatingPosition(left: number, top: number): FloatingPosition {
+  return {
+    left: Math.max(
+      WHATSAPP_VIEWPORT_GAP,
+      Math.min(
+        left,
+        Math.max(
+          WHATSAPP_VIEWPORT_GAP,
+          window.innerWidth - WHATSAPP_FAB_SIZE - WHATSAPP_VIEWPORT_GAP,
+        ),
+      ),
+    ),
+    top: Math.max(
+      WHATSAPP_VIEWPORT_GAP,
+      Math.min(
+        top,
+        Math.max(
+          WHATSAPP_VIEWPORT_GAP,
+          window.innerHeight - WHATSAPP_FAB_SIZE - WHATSAPP_VIEWPORT_GAP,
+        ),
+      ),
+    ),
+  };
+}
 
 function MarketplaceHeader({
   fallbackCartCount,
@@ -159,6 +201,7 @@ function MarketplaceLayout({
 }) {
   const commerce = useMarketplaceCommerce();
   const promptState = useEngagementPromptState(pathname);
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
   return (
     <>
@@ -182,10 +225,12 @@ function MarketplaceLayout({
       >
         {children}
       </main>
-      <WhatsAppSupportFab
-        pathname={pathname}
-        cartCount={commerce.cartCount}
-      />
+      {!isAdminRoute && (
+        <WhatsAppSupportFab
+          pathname={pathname}
+          cartCount={commerce.cartCount}
+        />
+      )}
       {!isStandalonePage && (
         <>
           <DesktopFooter />
@@ -196,11 +241,6 @@ function MarketplaceLayout({
               fallbackWishlistCount,
             )}
           />
-          {promptState.privacyChosen && (
-            <NotificationPrompt
-              autoPromptReady={promptState.notificationReady}
-            />
-          )}
         </>
       )}
       <CookieConsent />
@@ -215,6 +255,11 @@ function MarketplaceLayout({
           },
         }}
       />
+      {!isStandalonePage && promptState.privacyChosen && (
+        <NotificationPrompt
+          autoPromptReady={promptState.notificationReady}
+        />
+      )}
     </>
   );
 }
@@ -227,8 +272,144 @@ function WhatsAppSupportFab({
   cartCount: number;
 }) {
   const defaultHref = buildWhatsAppSupportUrl({ pathname, cartCount });
+  const [position, setPosition] = useState<FloatingPosition | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<FloatingDrag | null>(null);
+  const draggedRef = useRef(false);
+  const positionRef = useRef<FloatingPosition | null>(null);
 
-  const customizeMessage = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const persistPosition = (nextPosition: FloatingPosition) => {
+    positionRef.current = nextPosition;
+    setPosition(nextPosition);
+    try {
+      window.localStorage.setItem(
+        WHATSAPP_POSITION_KEY,
+        JSON.stringify(nextPosition),
+      );
+    } catch (error) {
+      console.error("Could not save WhatsApp button position.", error);
+    }
+  };
+
+  useEffect(() => {
+    let frameId: number | null = null;
+    try {
+      const savedPosition = window.localStorage.getItem(WHATSAPP_POSITION_KEY);
+      if (!savedPosition) return;
+      const parsed: unknown = JSON.parse(savedPosition);
+      if (
+        typeof parsed === "object" &&
+        parsed !== null &&
+        "left" in parsed &&
+        "top" in parsed &&
+        typeof parsed.left === "number" &&
+        Number.isFinite(parsed.left) &&
+        typeof parsed.top === "number" &&
+        Number.isFinite(parsed.top)
+      ) {
+        const restoredPosition = clampFloatingPosition(
+          parsed.left,
+          parsed.top,
+        );
+        frameId = window.requestAnimationFrame(() => {
+          positionRef.current = restoredPosition;
+          setPosition(restoredPosition);
+        });
+      }
+    } catch (error) {
+      console.error("Could not restore WhatsApp button position.", error);
+    }
+    return () => {
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      const currentPosition = positionRef.current;
+      if (currentPosition) {
+        const nextPosition = clampFloatingPosition(
+          currentPosition.left,
+          currentPosition.top,
+        );
+        positionRef.current = nextPosition;
+        setPosition(nextPosition);
+        try {
+          window.localStorage.setItem(
+            WHATSAPP_POSITION_KEY,
+            JSON.stringify(nextPosition),
+          );
+        } catch (error) {
+          console.error("Could not save WhatsApp button position.", error);
+        }
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const handlePointerDown = (
+    event: React.PointerEvent<HTMLAnchorElement>,
+  ) => {
+    if (event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const initialPosition = clampFloatingPosition(rect.left, rect.top);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      initialLeft: initialPosition.left,
+      initialTop: initialPosition.top,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove = (
+    event: React.PointerEvent<HTMLAnchorElement>,
+  ) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (Math.hypot(deltaX, deltaY) > 5) drag.moved = true;
+    if (!drag.moved) return;
+    setIsDragging(true);
+    const nextPosition = clampFloatingPosition(
+      drag.initialLeft + deltaX,
+      drag.initialTop + deltaY,
+    );
+    positionRef.current = nextPosition;
+    setPosition(nextPosition);
+  };
+
+  const handlePointerEnd = (
+    event: React.PointerEvent<HTMLAnchorElement>,
+  ) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.moved) {
+      const nextPosition = clampFloatingPosition(
+        drag.initialLeft + event.clientX - drag.startX,
+        drag.initialTop + event.clientY - drag.startY,
+      );
+      persistPosition(nextPosition);
+      draggedRef.current = true;
+      window.setTimeout(() => {
+        draggedRef.current = false;
+      }, 0);
+    }
+    dragRef.current = null;
+    setIsDragging(false);
+  };
+
+  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (draggedRef.current) {
+      event.preventDefault();
+      draggedRef.current = false;
+      return;
+    }
+
     const pageHeading = document
       .querySelector("main h1")
       ?.textContent?.replace(/\s+/g, " ")
@@ -247,10 +428,25 @@ function WhatsAppSupportFab({
   return (
     <a
       href={defaultHref}
-      onClick={customizeMessage}
+      draggable={false}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onClick={handleClick}
       aria-label="Chat with Àyòkáh support on WhatsApp"
       title="Chat with support"
-      className="ayokah-wa-fab"
+      className={`ayokah-wa-fab${isDragging ? " is-dragging" : ""}`}
+      style={
+        position
+          ? {
+              left: position.left,
+              top: position.top,
+              right: "auto",
+              bottom: "auto",
+            }
+          : undefined
+      }
     >
       <MessagesSquare size={24} strokeWidth={2.2} aria-hidden="true" />
     </a>

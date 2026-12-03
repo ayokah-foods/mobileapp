@@ -392,10 +392,19 @@
     box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 32%, transparent);
     animation: ayokah-wa-fab-pulse 2.8s ease-in-out infinite;
     transition: transform 180ms ease, box-shadow 180ms ease;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
   }
 
-  .ayokah-wa-fab:hover {
+  .ayokah-wa-fab:hover:not(.is-dragging) {
     transform: translateY(-2px);
+  }
+
+  .ayokah-wa-fab.is-dragging {
+    animation: none;
+    cursor: grabbing;
+    transition: none;
   }
 
   .ayokah-wa-fab:focus-visible {

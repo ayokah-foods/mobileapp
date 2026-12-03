@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/common/Button";
+import { markPwaInstallPromptHandled } from "@/hooks/useEngagementPromptState";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -39,9 +40,14 @@ export function PwaInstallPrompt({
   useEffect(() => {
     if (
       Capacitor.isNativePlatform() ||
-      isStandalone() ||
-      wasRecentlyDismissed()
+      isStandalone()
     ) {
+      markPwaInstallPromptHandled();
+      return;
+    }
+
+    if (wasRecentlyDismissed()) {
+      markPwaInstallPromptHandled();
       return;
     }
 
@@ -56,6 +62,7 @@ export function PwaInstallPrompt({
     const handleInstalled = () => {
       setInstallEvent(null);
       setShowIosInstructions(false);
+      markPwaInstallPromptHandled();
     };
 
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
@@ -75,8 +82,15 @@ export function PwaInstallPrompt({
     };
   }, []);
 
+  useEffect(() => {
+    if (!promptReady || installEvent || showIosInstructions) return;
+    const timeout = window.setTimeout(markPwaInstallPromptHandled, 2000);
+    return () => window.clearTimeout(timeout);
+  }, [installEvent, promptReady, showIosInstructions]);
+
   const dismiss = () => {
     window.localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    markPwaInstallPromptHandled();
     setInstallEvent(null);
     setShowIosInstructions(false);
   };
@@ -86,7 +100,11 @@ export function PwaInstallPrompt({
     await installEvent.prompt();
     const choice = await installEvent.userChoice;
     setInstallEvent(null);
-    if (choice.outcome === "dismissed") dismiss();
+    if (choice.outcome === "dismissed") {
+      dismiss();
+    } else {
+      markPwaInstallPromptHandled();
+    }
   };
 
   if (!promptReady || (!installEvent && !showIosInstructions)) return null;

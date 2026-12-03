@@ -321,6 +321,7 @@ export function NotificationPrompt({
   };
 
   if (!hydrated) return null;
+  if (preference === "enabled" && !settingsOpen) return null;
   if (preference === null && !autoPromptReady) return null;
 
   return (

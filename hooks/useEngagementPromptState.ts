@@ -10,6 +10,14 @@ const CONSENT_COOKIE = "ayokah_analytics_consent";
 const CONSENT_CHANGE_EVENT = "ayokah:consent-change";
 const VISITED_PATHS_KEY = "ayokah:engagement-visited-paths";
 const PROMPT_STATE_EVENT = "ayokah:engagement-prompt-change";
+const INSTALL_PROMPT_HANDLED_KEY = "ayokah:pwa-install-handled";
+const INSTALL_PROMPT_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function markPwaInstallPromptHandled() {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(INSTALL_PROMPT_HANDLED_KEY, String(Date.now()));
+  window.dispatchEvent(new Event(PROMPT_STATE_EVENT));
+}
 
 function subscribe(callback: () => void) {
   window.addEventListener(CONSENT_CHANGE_EVENT, callback);
@@ -47,12 +55,24 @@ function visitedPaths() {
   }
 }
 
+function wasInstallPromptHandled() {
+  const handledAt = Number(
+    window.localStorage.getItem(INSTALL_PROMPT_HANDLED_KEY) ?? 0,
+  );
+  return (
+    Number.isFinite(handledAt) &&
+    handledAt > 0 &&
+    Date.now() - handledAt < INSTALL_PROMPT_COOLDOWN_MS
+  );
+}
+
 function snapshot() {
   return JSON.stringify({
     privacyChosen: hasPrivacyChoice(),
     visits: visitedPaths(),
     notificationPreference:
       window.localStorage.getItem(PUSH_PREFERENCE_KEY),
+    installHandled: wasInstallPromptHandled(),
   });
 }
 
@@ -73,17 +93,16 @@ export function useEngagementPromptState(pathname: string) {
     privacyChosen?: boolean;
     visits?: string[];
     notificationPreference?: string | null;
+    installHandled?: boolean;
   };
   const visitCount = parsed.visits?.length ?? 0;
   const privacyChosen = Boolean(parsed.privacyChosen);
-  const notificationHandled =
-    parsed.notificationPreference === "enabled" ||
-    parsed.notificationPreference === "dismissed";
+  const installHandled = Boolean(parsed.installHandled);
 
   return {
     visitCount,
     privacyChosen,
-    notificationReady: privacyChosen && visitCount >= 3,
-    installReady: privacyChosen && visitCount >= 4 && notificationHandled,
+    installReady: privacyChosen && visitCount >= 3 && !installHandled,
+    notificationReady: privacyChosen && visitCount >= 4 && installHandled,
   };
 }
