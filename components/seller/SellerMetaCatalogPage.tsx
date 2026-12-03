@@ -13,6 +13,7 @@ import {
   saveSellerMetaCatalogProduct,
   saveSellerMicrosoftProduct,
   saveSellerPinterestProduct,
+  searchMetaCatalogCategories,
   type SellerMetaCatalogProduct,
 } from "@/services/metaCatalog";
 
@@ -34,6 +35,58 @@ const ageGroupOptions = [
 function errorText(error: unknown) {
   const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
   return typeof detail === "string" ? detail : "Could not update this product.";
+}
+
+function CategoryInput({
+  id,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [options, setOptions] = useState<string[]>([]);
+
+  useEffect(() => {
+    const query = value.trim();
+    if (query.length < 2) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      searchMetaCatalogCategories(query)
+        .then((items) => {
+          if (active) setOptions(items);
+        })
+        .catch(() => {
+          if (active) setOptions([]);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [value]);
+
+  return (
+    <>
+      <TextInput
+        label="Google / Meta product category"
+        value={value}
+        list={id}
+        autoComplete="off"
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        helperText="Start typing, then pick a suggestion."
+      />
+      <datalist id={id}>
+        {options.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+    </>
+  );
 }
 
 export default function SellerMetaCatalogPage() {
@@ -150,7 +203,7 @@ export default function SellerMetaCatalogPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="flex gap-3">
         <span className="admin-metric-card__icon">
           <Share2 className="size-5" aria-hidden="true" />
@@ -161,11 +214,7 @@ export default function SellerMetaCatalogPage() {
           </p>
           <h1 className="font-heading text-3xl font-bold">Integrations</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-            Choose which products Ayokah submits to its Facebook and Instagram
-            catalog during the next catalog sync. Only active listings are
-            included. You do not need to connect a personal Facebook account.
-            Meta catalog publishing is the only integration available now.
-          </p>
+           Choose active products to include in the next Facebook and Instagram catalog sync. No personal Facebook account required </p>
         </div>
       </header>
 
@@ -263,6 +312,7 @@ export default function SellerMetaCatalogPage() {
                   onChange={(event) =>
                     update(product.listing_id, "brand", event.target.value)
                   }
+                  helperText="Brand name. Defaults to shop name."
                 />
                 <TextInput
                   label="GTIN / EAN / ISBN"
@@ -271,7 +321,7 @@ export default function SellerMetaCatalogPage() {
                   onChange={(event) =>
                     update(product.listing_id, "gtin", event.target.value)
                   }
-                  helperText="Use the barcode, without spaces."
+                  helperText="Barcode number. Optional in Nigeria."
                 />
                 <TextInput
                   label="MPN"
@@ -280,7 +330,7 @@ export default function SellerMetaCatalogPage() {
                   onChange={(event) =>
                     update(product.listing_id, "mpn", event.target.value)
                   }
-                  helperText="Manufacturer part number."
+                  helperText="Model number. Defaults to SKU."
                 />
                 <SelectDropdown
                   label="Condition"
@@ -291,18 +341,17 @@ export default function SellerMetaCatalogPage() {
                     update(product.listing_id, "condition", event.target.value)
                   }
                 />
-                <TextInput
-                  label="Google / Meta product category"
+                <CategoryInput
+                  id={`category-${product.listing_id}`}
                   value={product.google_product_category ?? ""}
                   disabled={savingId === product.listing_id}
-                  onChange={(event) =>
+                  onChange={(value) =>
                     update(
                       product.listing_id,
                       "google_product_category",
-                      event.target.value,
+                      value,
                     )
                   }
-                  helperText="For example: Apparel & Accessories > Clothing."
                 />
                 <SelectDropdown
                   label="Age group"
@@ -377,6 +426,6 @@ export default function SellerMetaCatalogPage() {
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

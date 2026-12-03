@@ -42,6 +42,14 @@ export async function fetchSellerMetaCatalogProducts() {
   return data;
 }
 
+export async function searchMetaCatalogCategories(query: string) {
+  const { data } = await apiClient.get<string[]>(
+    "/shops/me/meta-catalog/categories",
+    { params: { q: query } },
+  );
+  return data;
+}
+
 export async function saveSellerMetaCatalogProduct(
   listingId: number,
   payload: Pick<
