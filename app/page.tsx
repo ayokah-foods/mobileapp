@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { Metadata } from "next";
+import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { HomeCategoryRows } from "@/components/home/HomeCategoryRows";
 
 export const instant = false;
@@ -19,6 +20,9 @@ export default async function Home() {
   return (
     <div className="flex-1 bg-background">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
+        <div className="mb-8">
+          <HeroCarousel />
+        </div>
         <HomeCategoryRows
           context={{
             forwardedFor: requestHeaders.get("x-forwarded-for"),
