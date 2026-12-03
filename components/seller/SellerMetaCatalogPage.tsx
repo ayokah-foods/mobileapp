@@ -252,7 +252,7 @@ export default function SellerMetaCatalogPage() {
                       onChange={(event) =>
                         update(product.listing_id, "gtin", event.target.value)
                       }
-                      helperText="Optional in Nigeria."
+                      helperText="Optional — barcode no from packaging."
                     />
                     <SelectDropdown
                       label="Condition"
