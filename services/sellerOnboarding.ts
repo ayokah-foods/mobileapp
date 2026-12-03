@@ -1,4 +1,8 @@
 import { apiClient } from "@/lib/api";
+import {
+  uploadCloudinaryImage,
+  type CloudinaryUploadResponse,
+} from "@/services/cloudinaryUploads";
 
 export type SellerShopType = "product" | "service";
 export type SellerEntityType = "individual" | "business";
@@ -175,20 +179,6 @@ interface CloudinarySignature {
   type: "authenticated";
 }
 
-interface CloudinaryShopImageSignature {
-  signature: string;
-  timestamp: number;
-  api_key: string;
-  cloud_name: string;
-  folder: string;
-}
-
-interface CloudinaryUploadResponse {
-  secure_url?: unknown;
-  public_id?: unknown;
-  error?: { message?: unknown };
-}
-
 export async function getMySellerProfile(): Promise<SellerProfileResponse> {
   const { data } =
     await apiClient.get<SellerProfileResponse>("/seller_profile/me");
@@ -237,81 +227,22 @@ export async function saveSellerShop(
 export async function uploadSellerShopImage(
   file: File,
 ): Promise<{ url: string; public_id: string }> {
-  const allowedTypes = new Set([
-    "image/jpeg",
-    "image/jpg",
-    "image/png",
-    "image/webp",
-    "image/heic",
-    "image/heif",
-    "image/avif",
-  ]);
-  if (!allowedTypes.has(file.type)) {
-    throw new Error("Choose a JPG, PNG, JPEG, WebP, HEIC, HEIF, or AVIF image.");
-  }
-  if (file.size > 8 * 1024 * 1024) {
-    throw new Error("Shop images must be smaller than 8 MB.");
-  }
-
-  const folder = "ayokah/shops";
-  const { data: signature } = await apiClient.get<CloudinaryShopImageSignature>(
-    "/cloudinary/upload-signature",
-    { params: { folder } },
-  );
-  if (
-    !signature.signature ||
-    !signature.api_key ||
-    !signature.cloud_name ||
-    !Number.isInteger(signature.timestamp) ||
-    signature.timestamp <= 0 ||
-    signature.folder !== folder
-  ) {
-    throw new Error("The image upload service returned invalid credentials.");
-  }
-
-  const body = new FormData();
-  body.append("file", file);
-  body.append("api_key", signature.api_key);
-  body.append("timestamp", String(signature.timestamp));
-  body.append("signature", signature.signature);
-  body.append("folder", signature.folder);
-
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
-    { method: "POST", body },
-  );
-  let result: CloudinaryUploadResponse;
-  try {
-    result = (await response.json()) as CloudinaryUploadResponse;
-  } catch {
-    throw new Error("The image upload returned an invalid response.");
-  }
-  if (typeof result !== "object" || result === null) {
-    throw new Error("The image upload returned an invalid response.");
-  }
-  if (!response.ok) {
-    const message = result.error?.message;
-    throw new Error(
-      typeof message === "string"
-        ? message
-        : `The image upload failed (HTTP ${response.status}).`,
-    );
-  }
-  if (
-    typeof result.secure_url !== "string" ||
-    typeof result.public_id !== "string"
-  ) {
-    throw new Error("The image upload did not return a secure URL and ID.");
-  }
-
-  const secureUrl = new URL(result.secure_url);
-  if (
-    secureUrl.protocol !== "https:" ||
-    secureUrl.hostname !== "res.cloudinary.com"
-  ) {
-    throw new Error("The image was not stored securely.");
-  }
-  return { url: secureUrl.toString(), public_id: result.public_id };
+  return uploadCloudinaryImage(file, {
+    folder: "ayokah/shops",
+    signatureEndpoint: "/cloudinary/upload-signature",
+    allowedMimeTypes: new Set([
+      "image/jpeg",
+      "image/jpg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "image/avif",
+    ]),
+    maxBytes: 8 * 1024 * 1024,
+    invalidTypeMessage: "Choose a JPG, PNG, JPEG, WebP, HEIC, HEIF, or AVIF image.",
+    oversizeMessage: "Shop images must be smaller than 8 MB.",
+  });
 }
 
 export async function submitSellerVerification(

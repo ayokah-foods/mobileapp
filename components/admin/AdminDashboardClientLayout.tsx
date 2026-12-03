@@ -39,7 +39,17 @@ interface AdminNavItem {
 const adminNavigation: AdminNavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
-  { label: "Items", href: "/admin/items", icon: Package },
+  {
+    label: "Catalog",
+    href: "/admin/items",
+    icon: Package,
+    children: [
+      { label: "All items", href: "/admin/items" },
+      { label: "Services", href: "/admin/services" },
+      { label: "Categories", href: "/admin/catalog/categories" },
+      { label: "Attributes", href: "/admin/catalog/attributes" },
+    ],
+  },
   { label: "Shipments", href: "/admin/shipments", icon: Truck },
   { label: "Returns", href: "/admin/returns", icon: Undo2 },
   { label: "Delivery zones", href: "/admin/delivery-zones", icon: MapPin },

@@ -2,12 +2,15 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
+import toast from "react-hot-toast";
 import { formatDate, formatMoney } from "@/components/admin/AdminOrdersPage";
 import { AdminItemsOverview } from "@/components/admin/AdminItemsOverview";
 import { SellerFilterChip } from "@/components/admin/AdminPeopleParts";
 import { StatusPill, humanise } from "@/components/admin/StatusPill";
+import { Button } from "@/components/common/Button";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
@@ -25,6 +28,7 @@ import {
   type ShopRow,
   type ZoneRow,
 } from "@/services/adminPeople";
+import { setAdminServiceStatus } from "@/services/adminCatalog";
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -355,6 +359,80 @@ const itemConfig: ListConfig<ItemRow> = {
   ],
 };
 
+function ServiceStatusToggle({ item }: { item: ItemRow }) {
+  const queryClient = useQueryClient();
+  const isActive = item.status === "ACTIVE";
+  const canToggle = isActive || item.status === "INACTIVE";
+  const update = useMutation({
+    mutationFn: () =>
+      setAdminServiceStatus(item.id, isActive ? "INACTIVE" : "ACTIVE"),
+    onSuccess: async () => {
+      toast.success(isActive ? "Service deactivated." : "Service activated.");
+      await queryClient.invalidateQueries({ queryKey: ["admin-people", "services"] });
+    },
+    onError: (error) => {
+      const detail = axios.isAxiosError(error)
+        ? error.response?.data?.detail
+        : null;
+      toast.error(
+        typeof detail === "string" ? detail : "Could not change service status.",
+      );
+    },
+  });
+
+  if (!canToggle) return <span className="text-muted">—</span>;
+  return (
+    <Button
+      variant={isActive ? "outline" : "primary"}
+      className="min-h-10 px-3 text-sm"
+      loading={update.isPending}
+      onClick={(event) => {
+        event.stopPropagation();
+        update.mutate();
+      }}
+    >
+      {isActive ? "Set inactive" : "Set active"}
+    </Button>
+  );
+}
+
+const serviceConfig: ListConfig<ItemRow> = {
+  endpoint: "services",
+  title: "Services",
+  description: "Review seller services and switch their visibility on or off.",
+  filterLabel: "Service status",
+  filters: [
+    { label: "All services", value: "" },
+    { label: "Active", value: "ACTIVE" },
+    { label: "Inactive", value: "INACTIVE" },
+    { label: "Draft", value: "DRAFT" },
+    { label: "Archived", value: "ARCHIVED" },
+  ],
+  href: (row) => `/admin/items/${row.id}`,
+  getKey: (row) => row.id,
+  columns: [
+    {
+      key: "title",
+      header: "Service",
+      primary: true,
+      cell: (row) => person(row.title, row.shop_name),
+    },
+    { key: "seller", header: "Seller", cell: (row) => row.owner_name },
+    { key: "status", header: "Status", cell: (row) => <StatusPill status={row.status} /> },
+    {
+      key: "price",
+      header: "Price",
+      cell: (row) => formatMoney(row.sales_price ?? row.regular_price, "GBP"),
+    },
+    { key: "added", header: "Added", cell: (row) => formatDate(row.created_at) },
+    {
+      key: "actions",
+      header: "Visibility",
+      cell: (row) => <ServiceStatusToggle item={row} />,
+    },
+  ],
+};
+
 const shipmentConfig: ListConfig<ShipmentListRow> = {
   endpoint: "shipments",
   title: "Shipments",
@@ -525,6 +603,7 @@ export function AdminPayoutsPage() {
 export const AdminItemsPage = ({ sellerId }: { sellerId?: number }) => (
   <PeopleListPage config={itemConfig} sellerId={sellerId} clearHref="/admin/items" />
 );
+export const AdminServicesPage = () => <PeopleListPage config={serviceConfig} />;
 const returnConfig: ListConfig<ReturnRow> = {
   endpoint: "returns",
   title: "Returns & refunds",

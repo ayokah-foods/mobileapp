@@ -218,6 +218,7 @@ export type ListEndpoint =
   | "payout-accounts"
   | "payout-requests"
   | "items"
+  | "services"
   | "shipments"
   | "returns"
   | "delivery-zones";
@@ -230,6 +231,7 @@ const FILTER_PARAM: Record<ListEndpoint, string> = {
   "payout-accounts": "is_verified",
   "payout-requests": "status",
   items: "status",
+  services: "status",
   shipments: "status",
   returns: "status",
   "delivery-zones": "status",
