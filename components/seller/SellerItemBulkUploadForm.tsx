@@ -210,20 +210,39 @@ export default function SellerItemBulkUploadForm() {
           >
             <p className="font-medium text-foreground">
               {result.job_status === "PROCESSING"
-                ? "Import in progress"
+                ? "Importing your items"
                 : result.job_status === "FAILED"
                   ? "Import finished with errors"
                   : result.job_status === "PARTIAL"
                     ? "Import finished with some row errors"
                     : "Import complete"}
             </p>
-            <p className="text-muted">{result.message}</p>
-            <p className="text-muted">
-              {result.total_rows_detected} data rows · {result.success_count} imported
-              {result.job_status === "PROCESSING"
-                ? ""
-                : ` · ${result.failure_count} failed`}
-            </p>
+            {result.job_status === "PROCESSING" ? (
+              <>
+                <p className="text-muted">
+                    Processing {result.total_rows_detected} rows. Row results will
+                    appear when the import finishes.
+                </p>
+                <div
+                    role="progressbar"
+                    aria-label="Bulk listing import progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuetext={`Processing ${result.total_rows_detected} rows`}
+                    className="h-2 overflow-hidden rounded-full bg-primary/15"
+                >
+                    <div className="h-full w-1/3 rounded-full bg-primary motion-safe:animate-[ayokah-bulk-upload-progress_1.5s_ease-in-out_infinite] motion-reduce:animate-none" />
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-muted">{result.message}</p>
+                <p className="text-muted">
+                    {result.total_rows_detected} data rows ·{" "}
+                    {result.success_count} imported · {result.failure_count} failed
+                </p>
+              </>
+            )}
             {result.job_status !== "PROCESSING" && result.success_count > 0 && (
               <p className="font-medium text-foreground">
                 Imported items are inactive. Add an image in Edit before

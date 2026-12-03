@@ -375,6 +375,16 @@
     color: var(--foreground);
   }
 
+  @keyframes ayokah-bulk-upload-progress {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(350%);
+    }
+  }
+
   /* Floating WhatsApp support action */
   .ayokah-wa-fab {
     position: fixed;
