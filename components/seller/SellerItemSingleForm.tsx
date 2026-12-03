@@ -46,6 +46,8 @@ import {
   type ListingSizeUnit,
   type ListingWeightUnit,
   type SellerPricePreview,
+  type SellerListingImageUploadProgress,
+  type UploadedSellerListingImage,
 } from "@/services/listings";
 import type { SellerShopResponse } from "@/services/sellerOnboarding";
 
@@ -58,6 +60,7 @@ interface SellerItemSingleFormProps {
 interface SelectedImage {
   file: File;
   previewUrl: string;
+  uploaded?: UploadedSellerListingImage;
 }
 
 interface ListingFormValues {
@@ -302,6 +305,9 @@ export default function SellerItemSingleForm({
     availableTo: "",
   }));
   const [images, setImages] = useState<SelectedImage[]>([]);
+  const [imageUploadProgress, setImageUploadProgress] =
+    useState<SellerListingImageUploadProgress | null>(null);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
@@ -492,6 +498,7 @@ export default function SellerItemSingleForm({
       return;
     }
 
+    setImageUploadError(null);
     const selectedImages = selectedFiles.map((file) => {
       const previewUrl = URL.createObjectURL(file);
       objectUrls.current.add(previewUrl);
@@ -501,6 +508,7 @@ export default function SellerItemSingleForm({
   }
 
   function removeImage(previewUrl: string) {
+    setImageUploadError(null);
     URL.revokeObjectURL(previewUrl);
     objectUrls.current.delete(previewUrl);
     setImages((current) =>
@@ -574,6 +582,10 @@ export default function SellerItemSingleForm({
   }
 
   function handleMainCategoryChange(slug: string) {
+    if (slug === values.mainCategorySlug) {
+      if (childrenError) retryChildren();
+      return;
+    }
     setChildCategories([]);
     setChildrenError(null);
     setChildrenLoading(slug !== "");
@@ -697,9 +709,30 @@ export default function SellerItemSingleForm({
 
     setIsSubmitting(true);
     try {
-      const uploadedImages = await uploadSellerListingImages(
-        images.map((image) => image.file),
-      );
+      setImageUploadError(null);
+      let uploadedImages: Awaited<ReturnType<typeof uploadSellerListingImages>>;
+      try {
+        uploadedImages = await uploadSellerListingImages(
+          images.map((image) => image.file),
+          {
+            uploadedImages: images.map((image) => image.uploaded ?? null),
+            onImageUploaded: (index, uploaded) => {
+              setImages((current) =>
+                current.map((image, imageIndex) =>
+                  imageIndex === index ? { ...image, uploaded } : image,
+                ),
+              );
+            },
+            onProgress: setImageUploadProgress,
+          },
+        );
+      } catch (uploadError) {
+        const message = getErrorMessage(uploadError);
+        setImageUploadError(message);
+        toast.error(message);
+        return;
+      }
+      setImageUploadProgress(null);
       const selectedAttributes = Object.fromEntries(
         Object.entries(values.attributes).filter(
           ([, selected]) => selected.length > 0,
@@ -774,6 +807,7 @@ export default function SellerItemSingleForm({
       const message = getErrorMessage(error);
       toast.error(message);
     } finally {
+      setImageUploadProgress(null);
       setIsSubmitting(false);
     }
   }
@@ -983,8 +1017,8 @@ export default function SellerItemSingleForm({
           !childrenError &&
           childCategoryOptions.length === 0 && (
             <p role="alert" className="text-sm text-tertiary">
-              This main category has no active subcategories. Choose another
-              main category to continue.
+              This main category has no active subcategories for your shop
+              type. Choose another main category to continue.
             </p>
           )}
         <div className="space-y-3 rounded-xl border border-border bg-surface/50 p-4">
@@ -1556,8 +1590,8 @@ export default function SellerItemSingleForm({
         <div>
           <h2 className="font-semibold text-foreground">Listing images</h2>
           <p className="mt-1 text-sm text-muted">
-            Add 2-7 images. The first image will be the main image.
-          </p>
+  Upload 2–7 images (first is main). Large images auto-compress one by one.
+</p>
         </div>
         <ImagePicker
           label="Choose images"
@@ -1580,6 +1614,58 @@ export default function SellerItemSingleForm({
             ) : null
           }
         />
+        {imageUploadProgress && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="space-y-2 rounded-xl border border-border bg-surface p-3"
+          >
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              <span className="font-medium text-foreground">
+                {imageUploadProgress.stage === "preparing"
+                  ? "Preparing"
+                  : imageUploadProgress.stage === "uploading"
+                    ? "Uploading"
+                    : "Uploaded"}{" "}
+                image {imageUploadProgress.currentImage} of{" "}
+                {imageUploadProgress.totalImages}
+              </span>
+              <span className="text-muted">
+                {imageUploadProgress.completedImages} of{" "}
+                {imageUploadProgress.totalImages} ready
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Listing image upload progress"
+              aria-valuemin={0}
+              aria-valuemax={imageUploadProgress.totalImages}
+              aria-valuenow={imageUploadProgress.completedImages}
+              className="h-2 overflow-hidden rounded-full bg-background"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width]"
+                style={{
+                  width: `${(imageUploadProgress.completedImages / imageUploadProgress.totalImages) * 100}%`,
+                }}
+              />
+            </div>
+            <p className="text-xs leading-5 text-muted">
+              Images upload one at a time to work better on mobile connections.
+              Keep this page open; completed uploads stay ready if you need to
+              retry.
+            </p>
+          </div>
+        )}
+        {imageUploadError && (
+          <p
+            role="alert"
+            className="rounded-xl border border-tertiary/30 bg-background p-3 text-sm text-tertiary"
+          >
+            {imageUploadError} Your selected images are kept. Submit again to
+            retry only the images that have not completed.
+          </p>
+        )}
       </section>
 
       <section id="item-video" tabIndex={-1} className="space-y-4 border-t border-border pt-6">

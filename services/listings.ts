@@ -373,6 +373,28 @@ interface CloudinaryListingUploadSignature {
   folder: string;
 }
 
+export interface UploadedSellerListingImage {
+  url: string;
+  public_id: string;
+  is_primary: boolean;
+}
+
+export interface SellerListingImageUploadProgress {
+  currentImage: number;
+  totalImages: number;
+  completedImages: number;
+  stage: "preparing" | "uploading" | "complete";
+}
+
+export interface SellerListingImageUploadOptions {
+  uploadedImages?: Array<UploadedSellerListingImage | null>;
+  onImageUploaded?: (
+    index: number,
+    image: UploadedSellerListingImage,
+  ) => void;
+  onProgress?: (progress: SellerListingImageUploadProgress) => void;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -398,12 +420,13 @@ export async function generateSellerListingCopy(payload: {
 
 export async function uploadSellerListingImages(
   files: File[],
-): Promise<Array<{ url: string; public_id: string; is_primary: boolean }>> {
+  options?: SellerListingImageUploadOptions,
+): Promise<UploadedSellerListingImage[]> {
   if (files.length < 2 || files.length > 7) {
     throw new Error("Choose between 2 and 7 listing images.");
   }
 
-  const uploadedImages = await uploadSellerListingImageFiles(files);
+  const uploadedImages = await uploadSellerListingImageFiles(files, options);
   return uploadedImages.map((image, index) => ({
     ...image,
     is_primary: index === 0,
@@ -412,7 +435,8 @@ export async function uploadSellerListingImages(
 
 export async function uploadSellerListingImageFiles(
   files: File[],
-): Promise<Array<{ url: string; public_id: string; is_primary: boolean }>> {
+  options?: SellerListingImageUploadOptions,
+): Promise<UploadedSellerListingImage[]> {
   if (files.length < 1 || files.length > 7) {
     throw new Error("Choose between 1 and 7 listing images.");
   }
@@ -420,7 +444,27 @@ export async function uploadSellerListingImageFiles(
     throw new Error("Only image files can be uploaded.");
   }
 
+  const uploadedImages: UploadedSellerListingImage[] = new Array(files.length);
+  let completedImages = 0;
+  const pendingIndexes: number[] = [];
+  files.forEach((_, index) => {
+    const uploaded = options?.uploadedImages?.[index];
+    if (uploaded) {
+      uploadedImages[index] = { ...uploaded, is_primary: false };
+      completedImages += 1;
+    } else {
+      pendingIndexes.push(index);
+    }
+  });
+  if (pendingIndexes.length === 0) return uploadedImages;
+
   const folder = "ayokah/listings";
+  options?.onProgress?.({
+    currentImage: pendingIndexes[0] + 1,
+    totalImages: files.length,
+    completedImages,
+    stage: "preparing",
+  });
   const { data: signature } =
     await apiClient.get<CloudinaryListingUploadSignature>(
       "/cloudinary/upload-signature",
@@ -438,100 +482,108 @@ export async function uploadSellerListingImageFiles(
     throw new Error("The image upload service returned invalid credentials.");
   }
 
-  const optimizedFiles = await Promise.all(files.map(optimizeListingImage));
-  const uploads = await Promise.allSettled(
-    optimizedFiles.map(async (file, index) => {
-      const body = new FormData();
-      body.append("file", file);
-      body.append("api_key", signature.api_key);
-      body.append("timestamp", String(signature.timestamp));
-      body.append("signature", signature.signature);
-      body.append("folder", signature.folder);
+  for (const index of pendingIndexes) {
+    options?.onProgress?.({
+      currentImage: index + 1,
+      totalImages: files.length,
+      completedImages,
+      stage: "preparing",
+    });
+    const file = await optimizeListingImage(files[index]);
+    options?.onProgress?.({
+      currentImage: index + 1,
+      totalImages: files.length,
+      completedImages,
+      stage: "uploading",
+    });
 
-      let response: Response;
-      try {
-        response = await fetch(
-          `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
-          { method: "POST", body },
-        );
-      } catch {
-        throw new Error(
-          "Could not connect to the image service. Check your internet connection and try again.",
-        );
-      }
-      let result: unknown;
-      try {
-        result = await response.json();
-      } catch {
-        throw new Error(
-          `Image ${index + 1} upload returned an invalid response.`,
-        );
-      }
-      if (!isRecord(result)) {
-        throw new Error(
-          `Image ${index + 1} upload returned an invalid response.`,
-        );
-      }
+    const body = new FormData();
+    body.append("file", file);
+    body.append("api_key", signature.api_key);
+    body.append("timestamp", String(signature.timestamp));
+    body.append("signature", signature.signature);
+    body.append("folder", signature.folder);
 
-      if (!response.ok) {
-        const cloudinaryError = isRecord(result.error) ? result.error : null;
-        const message = cloudinaryError?.message;
-        throw new Error(
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
+        { method: "POST", body },
+      );
+    } catch {
+      throw new Error(
+        `Image ${index + 1}: Could not connect to the image service. Check your connection and retry; completed images are kept.`,
+      );
+    }
+    let result: unknown;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(`Image ${index + 1} returned an invalid response.`);
+    }
+    if (!isRecord(result)) {
+      throw new Error(`Image ${index + 1} returned an invalid response.`);
+    }
+
+    if (!response.ok) {
+      const cloudinaryError = isRecord(result.error) ? result.error : null;
+      const message = cloudinaryError?.message;
+      throw new Error(
+        `Image ${index + 1}: ${
           typeof message === "string"
             ? message
-            : `Image ${index + 1} upload failed (HTTP ${response.status}).`,
-        );
-      }
+            : `Upload failed (HTTP ${response.status}).`
+        }`,
+      );
+    }
 
-      if (
-        typeof result.secure_url !== "string" ||
-        typeof result.public_id !== "string"
-      ) {
-        throw new Error(
-          `Image ${index + 1} upload did not return a secure URL and public ID.`,
-        );
-      }
+    if (
+      typeof result.secure_url !== "string" ||
+      typeof result.public_id !== "string"
+    ) {
+      throw new Error(
+        `Image ${index + 1} did not return a secure URL and public ID.`,
+      );
+    }
 
-      const secureUrl = new URL(result.secure_url);
-      if (
-        secureUrl.protocol !== "https:" ||
-        secureUrl.hostname !== "res.cloudinary.com"
-      ) {
-        throw new Error(`Image ${index + 1} was not stored securely.`);
-      }
+    const secureUrl = new URL(result.secure_url);
+    if (
+      secureUrl.protocol !== "https:" ||
+      secureUrl.hostname !== "res.cloudinary.com"
+    ) {
+      throw new Error(`Image ${index + 1} was not stored securely.`);
+    }
 
-      return {
-        url: secureUrl.toString(),
-        public_id: result.public_id,
-        is_primary: false,
-      };
-    }),
-  );
-
-  const failedUploads = uploads.flatMap((result, index) =>
-    result.status === "rejected"
-      ? [
-          `Image ${index + 1}: ${
-            result.reason instanceof Error
-              ? result.reason.message
-              : String(result.reason)
-          }`,
-        ]
-      : [],
-  );
-  if (failedUploads.length > 0) {
-    throw new Error(failedUploads.join(" "));
+    const uploaded = {
+      url: secureUrl.toString(),
+      public_id: result.public_id,
+      is_primary: false,
+    };
+    uploadedImages[index] = uploaded;
+    completedImages += 1;
+    options?.onImageUploaded?.(index, uploaded);
+    options?.onProgress?.({
+      currentImage: index + 1,
+      totalImages: files.length,
+      completedImages,
+      stage: "complete",
+    });
   }
 
-  return uploads.flatMap((result) =>
-    result.status === "fulfilled" ? [result.value] : [],
-  );
+  return uploadedImages;
 }
 
 async function optimizeListingImage(file: File): Promise<File> {
   if (
-    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-    file.size <= 650_000
+    ![
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "image/avif",
+    ].includes(file.type) ||
+    file.size <= 350_000
   ) {
     return file;
   }
@@ -539,7 +591,7 @@ async function optimizeListingImage(file: File): Promise<File> {
   if (!bitmap) return file;
   const scale = Math.min(
     1,
-    1600 / Math.max(bitmap.width, bitmap.height),
+    1280 / Math.max(bitmap.width, bitmap.height),
   );
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -551,11 +603,18 @@ async function optimizeListingImage(file: File): Promise<File> {
   }
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/webp", 0.78),
-  );
-  return blob
-    ? new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, {
+  let smallestBlob: Blob | null = null;
+  for (const quality of [0.76, 0.66, 0.56]) {
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", quality),
+    );
+    if (blob && (!smallestBlob || blob.size < smallestBlob.size)) {
+      smallestBlob = blob;
+    }
+    if (blob && blob.size <= 500_000) break;
+  }
+  return smallestBlob && smallestBlob.size < file.size
+    ? new File([smallestBlob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, {
         type: "image/webp",
       })
     : file;
