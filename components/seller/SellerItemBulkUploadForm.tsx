@@ -137,6 +137,7 @@ export default function SellerItemBulkUploadForm() {
         )}
 
         <Button
+        hidden
           type="submit"
           loading={isUploading}
           disabled={!file || !!error || isUploading}

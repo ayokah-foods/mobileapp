@@ -44,6 +44,7 @@ export interface ShopRow {
   is_verified: boolean;
   city: string | null;
   country: string | null;
+  self_fulfillment_enabled: boolean;
   listings_count: number;
   total_sales_count: number;
   average_rating: number;
@@ -498,6 +499,7 @@ export interface ZoneRow {
   id: number;
   shop_id: number;
   shop_name: string;
+  self_fulfillment_enabled: boolean;
   owner_id: number;
   owner_name: string;
   country_code: string;

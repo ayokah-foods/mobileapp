@@ -113,6 +113,15 @@ const shopConfig: ListConfig<ShopRow> = {
     { key: "owner", header: "Seller", cell: (row) => person(row.owner_name, row.owner_email) },
     { key: "status", header: "Status", cell: (row) => <StatusPill status={row.status} /> },
     { key: "verified", header: "Verified", cell: (row) => yesNo(row.is_verified) },
+    {
+      key: "fulfilment",
+      header: "Self-fulfilment",
+      cell: (row) => row.self_fulfillment_enabled ? (
+          <StatusPill status="offered" tone="good" />
+        ) : (
+          <StatusPill status="not offered" tone="neutral" />
+        ),
+    },
     { key: "listings", header: "Listings", cell: (row) => row.listings_count },
     { key: "sales", header: "Sales", cell: (row) => row.total_sales_count },
     {

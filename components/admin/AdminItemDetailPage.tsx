@@ -265,7 +265,7 @@ export default function AdminItemDetailPage({ id }: { id: number }) {
                     rel="noopener noreferrer"
                     className="break-all underline-offset-2 hover:underline"
                   >
-                    {`ayokah.co.uk/item/${data.slug}`}
+                    Preview item
                   </a>
                 }
               />
