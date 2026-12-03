@@ -97,6 +97,22 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
   const copy = pageCopy[mode];
 
   useEffect(() => {
+    const notice = sessionStorage.getItem("seller-item-create-notice");
+    const noticeType = sessionStorage.getItem(
+      "seller-item-create-notice-type",
+    );
+    if (!notice) return;
+
+    sessionStorage.removeItem("seller-item-create-notice");
+    sessionStorage.removeItem("seller-item-create-notice-type");
+    if (noticeType === "error") {
+      toast.error(notice, { duration: 10000 });
+    } else {
+      toast.success(notice);
+    }
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     void fetchSellerListings(
       {

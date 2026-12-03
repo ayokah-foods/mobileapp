@@ -592,6 +592,12 @@ export default function SellerItemSingleForm({
     setChildrenRetryKey((current) => current + 1);
   }
 
+  function redirectToItems(notice: string, type: "success" | "error") {
+    sessionStorage.setItem("seller-item-create-notice", notice);
+    sessionStorage.setItem("seller-item-create-notice-type", type);
+    window.location.replace("/seller/items");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -755,17 +761,15 @@ export default function SellerItemSingleForm({
             video_public_id: uploadedVideo?.public_id ?? null,
           });
         } catch (error) {
-          toast.error(
+          redirectToItems(
             `Item created, but the video was not saved: ${getErrorMessage(error)}. Add it from the item's media editor.`,
-            { duration: 10000 },
+            "error",
           );
-          router.replace("/seller/items");
           return;
         }
       }
 
-      toast.success("Item created.");
-      router.replace("/seller/items");
+      redirectToItems("Item created.", "success");
     } catch (error) {
       const message = getErrorMessage(error);
       toast.error(message);
