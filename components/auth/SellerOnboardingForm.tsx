@@ -8,6 +8,8 @@ import {
   ArrowRight,
   BadgeCheck,
   Building2,
+  LoaderCircle,
+  LogOut,
   RefreshCw,
   ShieldCheck,
   Store,
@@ -17,6 +19,7 @@ import { Button } from "@/components/common/Button";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
+import { useSignOut } from "@/hooks/useSignOut";
 import { getAuthSession } from "@/services/authSession";
 import { fetchRootCategories, type RootCategory } from "@/services/categories";
 import {
@@ -61,6 +64,7 @@ function getErrorMessage(error: unknown): string {
 
 export function SellerOnboardingForm() {
   const router = useRouter();
+  const { signOut, signingOut } = useSignOut();
   const [step, setStep] = useState<OnboardingStep>("storefront");
   const [shop, setShop] = useState<SellerShopResponse | null>(null);
   const [shopType, setShopType] = useState<SellerShopType>("product");
@@ -74,6 +78,24 @@ export function SellerOnboardingForm() {
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [categoryAttempt, setCategoryAttempt] = useState(0);
+
+  const signOutButton = (
+    <Button
+      type="button"
+      variant="outline"
+      className="min-h-10 shrink-0 px-3 text-sm"
+      onClick={() => void signOut()}
+      disabled={signingOut}
+      aria-busy={signingOut}
+    >
+      {signingOut ? (
+        <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+      ) : (
+        <LogOut size={16} aria-hidden="true" />
+      )}
+      {signingOut ? "Signing out…" : "Sign out"}
+    </Button>
+  );
 
   useEffect(() => {
     let active = true;
@@ -215,7 +237,10 @@ export function SellerOnboardingForm() {
   if (loading) {
     return (
       <section className="space-y-4" aria-live="polite">
-        <p className="text-sm text-muted">Loading your seller setup...</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted">Loading your seller setup...</p>
+          {signOutButton}
+        </div>
         <div className="h-2 w-full animate-pulse rounded-full bg-surface" />
       </section>
     );
@@ -263,6 +288,7 @@ export function SellerOnboardingForm() {
               Sign in again
             </Link>
           )}
+          {signOutButton}
         </div>
       </section>
     );
@@ -273,10 +299,13 @@ export function SellerOnboardingForm() {
   return (
     <div className="space-y-7">
       <header className="space-y-3">
-        <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          <Building2 size={14} aria-hidden="true" />
-          Seller onboarding
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
+            <Building2 size={14} aria-hidden="true" />
+            Seller onboarding
+          </p>
+          {signOutButton}
+        </div>
         <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           Let&apos;s get you ready to sell.
         </h1>
