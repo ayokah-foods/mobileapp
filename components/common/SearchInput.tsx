@@ -42,8 +42,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     },
     ref
   ) => {
+    const [focused, setFocused] = useState(false);
     const [termIndex, setTermIndex] = useState(0);
-    const rotating = value === "" && popularSearches.length > 1;
+    const rotating = value === "" && !focused && popularSearches.length > 1;
     const suggestedTerm =
       popularSearches.length > 0
         ? popularSearches[termIndex % popularSearches.length]
@@ -84,9 +85,18 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
+          {...props}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
           placeholder={
             suggestedTerm ? `Search "${suggestedTerm}"` : placeholder
           }
@@ -99,7 +109,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             rightSlot ? "pr-20" : "pr-11",
             className,
           ].join(" ")}
-          {...props}
         />
 
         <div className="absolute right-2 flex items-center gap-1">
@@ -119,9 +128,11 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           {rightSlot}
         </div>
 
-        {value.trim().length >= 2 &&
+        {focused &&
+          value.trim().length >= 2 &&
           (suggestionsLoading || suggestions.length > 0) && (
             <div
+              onMouseDown={(e) => e.preventDefault()}
               className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-2xl border border-border bg-background p-2 shadow-xl"
               aria-live="polite"
             >
@@ -148,10 +159,13 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             </div>
           )}
 
-        {value.trim() === "" &&
+        {focused &&
+          value.trim() === "" &&
           (recentSearches.length > 0 || popularSearches.length > 0) &&
           onSelectRecentSearch && (
-            <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-border bg-background p-2 shadow-xl">
+            <div
+              onMouseDown={(e) => e.preventDefault()}
+              className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-border bg-background p-2 shadow-xl">
               {recentSearches.length > 0 && (
                 <>
                   <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
