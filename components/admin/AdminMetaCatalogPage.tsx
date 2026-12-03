@@ -60,9 +60,15 @@ export default function AdminMetaCatalogPage() {
     setSyncing(true);
     try {
       const result = await syncAdminMetaCatalog();
-      toast.success(
-        `${result.item_count} products submitted to Meta catalog sync.`,
-      );
+      if (result.error_count > 0) {
+        toast.error(
+          `${result.item_count} catalog entries submitted; Meta reported validation errors for ${result.error_count}. Review the seller product details.`,
+        );
+      } else {
+        toast.success(
+          `${result.item_count} catalog entries submitted to Meta.`,
+        );
+      }
       setSummary(await fetchAdminMetaCatalogSummary());
     } catch (error) {
       toast.error(errorText(error));
@@ -116,19 +122,16 @@ export default function AdminMetaCatalogPage() {
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
             Sales channels
           </p>
-          <h1 className="font-heading text-3xl font-bold">
-            Integrations
-          </h1>
+          <h1 className="font-heading text-3xl font-bold">Meta catalog</h1>
           <p className="mt-2 text-sm text-muted">
-            Preview Meta, Microsoft Shopping, and Pinterest. Connections are
-            coming soon.
+            Review Ayokah&apos;s Facebook and Instagram catalog and sync products
+            that sellers have enabled.
           </p>
-          <span className="navigation-new-badge mt-3">Coming soon</span>
         </div>
         <Button
           type="button"
           loading={syncing}
-          disabled
+          disabled={syncing || !summary?.configured}
           onClick={sync}
         >
           <RefreshCw className="size-4" aria-hidden="true" />

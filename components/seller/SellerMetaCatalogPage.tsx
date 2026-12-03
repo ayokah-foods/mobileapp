@@ -91,7 +91,7 @@ export default function SellerMetaCatalogPage() {
       );
       toast.success(
         saved.meta_enabled
-          ? `${saved.title} is ready for the Meta catalog sync.`
+          ? `${saved.title} is opted in for Ayokah's next Meta catalog sync.`
           : `${saved.title} was removed from future Meta syncs.`,
       );
     } catch (error) {
@@ -161,10 +161,11 @@ export default function SellerMetaCatalogPage() {
           </p>
           <h1 className="font-heading text-3xl font-bold">Integrations</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-            Connect your products to Facebook, Instagram, Microsoft Shopping,
-            and Pinterest. These integrations are coming soon.
+            Choose which products Ayokah submits to its Facebook and Instagram
+            catalog during the next catalog sync. Only active listings are
+            included. You do not need to connect a personal Facebook account.
+            Meta catalog publishing is the only integration available now.
           </p>
-          <span className="navigation-new-badge mt-3">Coming soon</span>
         </div>
       </header>
 
@@ -211,7 +212,7 @@ export default function SellerMetaCatalogPage() {
                   <input
                     type="checkbox"
                     checked={product.meta_enabled}
-                    disabled
+                    disabled={savingId === product.listing_id}
                     onChange={(event) =>
                       update(
                         product.listing_id,
@@ -258,7 +259,7 @@ export default function SellerMetaCatalogPage() {
                 <TextInput
                   label="Brand"
                   value={product.brand ?? ""}
-                  readOnly
+                  disabled={savingId === product.listing_id}
                   onChange={(event) =>
                     update(product.listing_id, "brand", event.target.value)
                   }
@@ -266,7 +267,7 @@ export default function SellerMetaCatalogPage() {
                 <TextInput
                   label="GTIN / EAN / ISBN"
                   value={product.gtin ?? ""}
-                  readOnly
+                  disabled={savingId === product.listing_id}
                   onChange={(event) =>
                     update(product.listing_id, "gtin", event.target.value)
                   }
@@ -275,7 +276,7 @@ export default function SellerMetaCatalogPage() {
                 <TextInput
                   label="MPN"
                   value={product.mpn ?? ""}
-                  readOnly
+                  disabled={savingId === product.listing_id}
                   onChange={(event) =>
                     update(product.listing_id, "mpn", event.target.value)
                   }
@@ -283,7 +284,7 @@ export default function SellerMetaCatalogPage() {
                 />
                 <SelectDropdown
                   label="Condition"
-                  disabled
+                  disabled={savingId === product.listing_id}
                   options={conditionOptions}
                   value={product.condition}
                   onChange={(event) =>
@@ -293,7 +294,7 @@ export default function SellerMetaCatalogPage() {
                 <TextInput
                   label="Google / Meta product category"
                   value={product.google_product_category ?? ""}
-                  readOnly
+                  disabled={savingId === product.listing_id}
                   onChange={(event) =>
                     update(
                       product.listing_id,
@@ -305,7 +306,7 @@ export default function SellerMetaCatalogPage() {
                 />
                 <SelectDropdown
                   label="Age group"
-                  disabled
+                  disabled={savingId === product.listing_id}
                   options={ageGroupOptions}
                   value={product.age_group ?? ""}
                   onChange={(event) =>
@@ -346,12 +347,12 @@ export default function SellerMetaCatalogPage() {
               <div className="mt-4 flex justify-end">
                 <Button
                   type="button"
-                  disabled
+                  disabled={savingId === product.listing_id}
                   loading={savingId === product.listing_id}
                   onClick={() => save(product)}
                 >
                   <Save className="size-4" aria-hidden="true" />
-                  Save channel details
+                  Save Meta settings
                 </Button>
                 <Button
                   type="button"

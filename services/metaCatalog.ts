@@ -107,6 +107,7 @@ export async function syncAdminMetaCatalog() {
     status: string;
     item_count: number;
     handle: string;
+    error_count: number;
   }>("/admin/meta-catalog/sync");
   return data;
 }

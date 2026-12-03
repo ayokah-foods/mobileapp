@@ -153,7 +153,6 @@ const sellerNavigation: SellerNavItem[] = [
         label: "Facebook & Instagram",
         href: "/seller/channels/meta",
         icon: Share2,
-        badge: "Coming soon",
       },
       {
         label: "Microsoft Shopping",
