@@ -34,6 +34,7 @@ interface CategoryProductsProps {
   countryCode?: string | null;
   initialPage: CategoryListingsPage;
   initialListingType?: ListingTypeFilter;
+  initialSearch?: string;
 }
 
 export function CategoryProducts({
@@ -44,9 +45,10 @@ export function CategoryProducts({
   countryCode,
   initialPage,
   initialListingType = "all",
+  initialSearch = "",
 }: CategoryProductsProps) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [listingType, setListingType] = useState<ListingTypeFilter>(initialListingType);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -92,7 +94,7 @@ export function CategoryProducts({
     },
     initialPageParam: 0,
     initialData:
-      !debouncedSearch && listingType === initialListingType
+      debouncedSearch === initialSearch && listingType === initialListingType
         ? { pages: [initialPage], pageParams: [0] }
         : undefined,
     getNextPageParam: (lastPage) => {

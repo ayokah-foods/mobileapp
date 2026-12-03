@@ -85,6 +85,7 @@ export async function generateMetadata({
     return {
       title: listing.title,
       description,
+      ...(listing.keywords?.length ? { keywords: listing.keywords } : {}),
       alternates: { canonical: url },
       openGraph: {
         type: "website",

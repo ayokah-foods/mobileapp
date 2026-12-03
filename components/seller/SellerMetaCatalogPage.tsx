@@ -31,6 +31,33 @@ const ageGroupOptions = [
   { value: "adult", label: "Adult" },
 ];
 
+const statusLabels: Record<string, string> = {
+  submitted: "Sent to Meta",
+  pending_sync: "Waiting to be sent",
+  pending_removal: "Waiting to be removed",
+  failed: "Needs attention",
+};
+
+const editableFields = [
+  "meta_enabled",
+  "brand",
+  "mpn",
+  "gtin",
+  "condition",
+  "google_product_category",
+  "age_group",
+] as const;
+
+function isChanged(
+  product: SellerMetaCatalogProduct,
+  saved: SellerMetaCatalogProduct | undefined,
+) {
+  return (
+    !saved ||
+    editableFields.some((field) => (product[field] ?? "") !== (saved[field] ?? ""))
+  );
+}
+
 function errorText(error: unknown) {
   const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
   return typeof detail === "string" ? detail : "Could not update this product.";
@@ -48,6 +75,7 @@ function CategoryInput({
   onChange: (value: string) => void;
 }) {
   const [options, setOptions] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const query = value.trim();
@@ -68,28 +96,59 @@ function CategoryInput({
     };
   }, [value]);
 
+  const showOptions =
+    open && options.length > 0 && !options.includes(value.trim());
+
   return (
-    <>
+    <div className="relative sm:col-span-2 lg:col-span-3">
       <TextInput
         label="Google / Meta product category"
         value={value}
-        list={id}
         autoComplete="off"
         disabled={disabled}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
         onChange={(event) => onChange(event.target.value)}
-        helperText="Start typing, then pick a suggestion."
+        helperText={
+          value && options.includes(value)
+            ? undefined
+            : "Start typing (e.g. flour, phones), then pick a suggestion."
+        }
       />
-      <datalist id={id}>
-        {options.map((option) => (
-          <option key={option} value={option} />
-        ))}
-      </datalist>
-    </>
+      {value && options.includes(value) && (
+        <p className="mt-1 break-words text-xs text-primary">
+          {value.split(" > ").join("  ›  ")}
+        </p>
+      )}
+      {showOptions && (
+        <ul
+          id={id}
+          className="absolute inset-x-0 z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-border bg-background shadow-lg"
+        >
+          {options.map((option) => (
+            <li key={option}>
+              <button
+                type="button"
+                className="w-full break-words px-3 py-2.5 text-left text-sm hover:bg-surface"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(option);
+                  setOpen(false);
+                }}
+              >
+                {option.split(" > ").join("  ›  ")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
 export default function SellerMetaCatalogPage() {
   const [products, setProducts] = useState<SellerMetaCatalogProduct[]>([]);
+  const [saved, setSaved] = useState<SellerMetaCatalogProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
 
@@ -97,7 +156,10 @@ export default function SellerMetaCatalogPage() {
     let active = true;
     fetchSellerMetaCatalogProducts()
       .then((items) => {
-        if (active) setProducts(items);
+        if (active) {
+          setProducts(items);
+          setSaved(items);
+        }
       })
       .catch((error: unknown) => {
         if (active) toast.error(errorText(error));
@@ -127,7 +189,7 @@ export default function SellerMetaCatalogPage() {
   async function save(product: SellerMetaCatalogProduct) {
     setSavingId(product.listing_id);
     try {
-      const saved = await saveSellerMetaCatalogProduct(product.listing_id, {
+      const savedProduct = await saveSellerMetaCatalogProduct(product.listing_id, {
         meta_enabled: product.meta_enabled,
         brand: product.brand,
         gtin: product.gtin,
@@ -136,15 +198,18 @@ export default function SellerMetaCatalogPage() {
         google_product_category: product.google_product_category,
         age_group: product.age_group,
       });
-      setProducts((current) =>
+      const replace = (current: SellerMetaCatalogProduct[]) =>
         current.map((item) =>
-          item.listing_id === product.listing_id ? saved : item,
-        ),
-      );
+          item.listing_id === product.listing_id ? savedProduct : item,
+        );
+      setProducts(replace);
+      setSaved(replace);
       toast.success(
-        saved.meta_enabled
-          ? `${saved.title} is opted in for Ayokah's next Meta catalog sync.`
-          : `${saved.title} was removed from future Meta syncs.`,
+        savedProduct.meta_enabled
+          ? `${savedProduct.title} is opted in for Ayokah's next Meta catalog sync.`
+          : savedProduct.meta_status === "pending_removal"
+            ? `${savedProduct.title} will be removed from Meta in the next sync. Tick Share again to keep it.`
+            : `${savedProduct.title} is not shared.`,
       );
     } catch (error) {
       toast.error(errorText(error));
@@ -185,6 +250,12 @@ export default function SellerMetaCatalogPage() {
         <ul className="space-y-4">
           {products.map((product) => {
             const busy = savingId === product.listing_id;
+            const changed = isChanged(
+              product,
+              saved.find((item) => item.listing_id === product.listing_id),
+            );
+            const alreadySent =
+              !changed && product.meta_enabled && product.meta_status === "submitted";
             return (
               <li
                 key={product.listing_id}
@@ -207,7 +278,9 @@ export default function SellerMetaCatalogPage() {
                       {product.title}
                     </h2>
                     <p className="text-xs capitalize text-muted">
-                      {product.meta_status.replaceAll("_", " ")}
+                      {product.meta_enabled || product.meta_status === "pending_removal"
+                        ? (statusLabels[product.meta_status] ?? "Not sent yet")
+                        : "Not shared"}
                     </p>
                   </div>
                   <Checkbox
@@ -254,19 +327,6 @@ export default function SellerMetaCatalogPage() {
                       }
                       helperText="Optional — barcode no from packaging."
                     />
-                    <SelectDropdown
-                      label="Condition"
-                      disabled={busy}
-                      options={conditionOptions}
-                      value={product.condition}
-                      onChange={(event) =>
-                        update(
-                          product.listing_id,
-                          "condition",
-                          event.target.value,
-                        )
-                      }
-                    />
                     <CategoryInput
                       id={`category-${product.listing_id}`}
                       value={product.google_product_category ?? ""}
@@ -279,19 +339,34 @@ export default function SellerMetaCatalogPage() {
                         )
                       }
                     />
-                    <SelectDropdown
-                      label="Age group"
-                      disabled={busy}
-                      options={ageGroupOptions}
-                      value={product.age_group ?? ""}
-                      onChange={(event) =>
-                        update(
-                          product.listing_id,
-                          "age_group",
-                          event.target.value || null,
-                        )
-                      }
-                    />
+                    <div className="grid grid-cols-2 gap-4 sm:col-span-2 lg:col-span-3">
+                      <SelectDropdown
+                        label="Condition"
+                        disabled={busy}
+                        options={conditionOptions}
+                        value={product.condition}
+                        onChange={(event) =>
+                          update(
+                            product.listing_id,
+                            "condition",
+                            event.target.value,
+                          )
+                        }
+                      />
+                      <SelectDropdown
+                        label="Age group"
+                        disabled={busy}
+                        options={ageGroupOptions}
+                        value={product.age_group ?? ""}
+                        onChange={(event) =>
+                          update(
+                            product.listing_id,
+                            "age_group",
+                            event.target.value || null,
+                          )
+                        }
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -311,12 +386,12 @@ export default function SellerMetaCatalogPage() {
                 <div className="mt-4 flex justify-end">
                   <Button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || !changed}
                     loading={busy}
                     onClick={() => save(product)}
                   >
                     <Save className="size-4" aria-hidden="true" />
-                    Save
+                    {alreadySent ? "Already sent" : "Save"}
                   </Button>
                 </div>
               </li>

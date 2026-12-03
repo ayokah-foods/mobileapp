@@ -62,6 +62,7 @@ export interface PublicListingDetail extends CategoryListing {
   views: number;
   attributes: Record<string, unknown> | null;
   description_text?: string | null;
+  keywords?: string[] | null;
   pricing_model?: ListingPricingModel | null;
   delivery_method?: string | null;
   estimated_delivery_time?: string | null;

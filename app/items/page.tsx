@@ -24,9 +24,10 @@ export const metadata: Metadata = {
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string | string[] }>;
+  searchParams: Promise<{ type?: string | string[]; search?: string | string[] }>;
 }) {
-  const { type } = await searchParams;
+  const { type, search } = await searchParams;
+  const initialSearch = (Array.isArray(search) ? search[0] : search)?.trim().slice(0, 100) ?? "";
   const requestedType = Array.isArray(type) ? type[0] : type;
   const listingType =
     requestedType === "service" || requestedType === "product"
@@ -39,7 +40,12 @@ export default async function ProductsPage({
     requestHeaders.get("cloudfront-viewer-country") ??
     requestHeaders.get("x-country-code");
   const initialListings = await fetchPublicListings(
-    { limit: 20, offset: 0, listingType },
+    {
+      limit: 20,
+      offset: 0,
+      listingType,
+      search: initialSearch || undefined,
+    },
     undefined,
     {
       forwardedFor: requestHeaders.get("x-forwarded-for"),
@@ -96,11 +102,12 @@ export default async function ProductsPage({
         </header>
 
         <CategoryProducts
-          key={listingType ?? "all"}
+          key={`${listingType ?? "all"}:${initialSearch}`}
           categoryName="all products"
           countryCode={countryCode}
           initialPage={initialListings}
           initialListingType={listingType ?? "all"}
+          initialSearch={initialSearch}
         />
       </div>
     </div>
