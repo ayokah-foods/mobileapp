@@ -116,6 +116,12 @@ export const metadata: Metadata = {
       ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
       : {}),
   },
+  other: process.env.NEXT_PUBLIC_PINTEREST_SITE_VERIFICATION
+    ? {
+        "p:domain_verify":
+          process.env.NEXT_PUBLIC_PINTEREST_SITE_VERIFICATION,
+      }
+    : {},
 };
 
 export const viewport: Viewport = {
