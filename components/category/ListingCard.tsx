@@ -104,13 +104,24 @@ export function ListingCard({
           <h3 className="line-clamp-1 min-h-5 text-sm font-semibold leading-5 text-foreground sm:line-clamp-2 sm:min-h-10">
             {listing.title}
           </h3>
-          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1.5">
-            <p className="font-bold text-primary">
-              {formatCurrency(price, listing.display_currency)}
-            </p>
+          <div className="mt-auto pt-1.5">
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <p className="font-bold text-primary">
+                {formatCurrency(price, listing.display_currency)}
+              </p>
+              {savedAmount > 0 && (
+                <span className="text-xs text-muted line-through">
+                  {formatCurrency(
+                    listing.display_regular_price,
+                    listing.display_currency,
+                  )}
+                </span>
+              )}
+            </div>
             {savedAmount > 0 && (
-              <span className="rounded-full bg-tertiary/10 px-2 py-0.5 text-xs font-semibold text-tertiary">
-                Save {formatCurrency(savedAmount, listing.display_currency)}
+              <span className="mt-1 inline-block rounded-full bg-tertiary/10 px-2 py-0.5 text-xs font-semibold text-tertiary">
+                You save{" "}
+                {formatCurrency(savedAmount, listing.display_currency)}
               </span>
             )}
           </div>
