@@ -448,10 +448,17 @@ export async function uploadSellerListingImageFiles(
       body.append("signature", signature.signature);
       body.append("folder", signature.folder);
 
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
-        { method: "POST", body },
-      );
+      let response: Response;
+      try {
+        response = await fetch(
+          `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloud_name)}/image/upload`,
+          { method: "POST", body },
+        );
+      } catch {
+        throw new Error(
+          "Could not connect to the image service. Check your internet connection and try again.",
+        );
+      }
       let result: unknown;
       try {
         result = await response.json();
@@ -503,7 +510,13 @@ export async function uploadSellerListingImageFiles(
 
   const failedUploads = uploads.flatMap((result, index) =>
     result.status === "rejected"
-      ? [`Image ${index + 1}: ${String(result.reason)}`]
+      ? [
+          `Image ${index + 1}: ${
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason)
+          }`,
+        ]
       : [],
   );
   if (failedUploads.length > 0) {

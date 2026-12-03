@@ -248,37 +248,8 @@ export default function SellerItemCreatePage() {
           </p>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-84">
-          <Button
-            type="button"
-            variant="outline"
-            loading={downloadMode === "template"}
-            disabled={downloadMode !== null}
-            onClick={() => void handleDownloadTemplate()}
-            className="text-sm"
-          >
-            <Download size={17} aria-hidden="true" />
-            Download sample
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            loading={downloadMode === "export"}
-            disabled={downloadMode !== null}
-            onClick={() => void handleDownloadExport()}
-            className="text-sm"
-          >
-            <ArrowDownToLine size={17} aria-hidden="true" />
-            Download items
-          </Button>
-        </div>
       </header>
 
-      {downloadError && (
-        <p role="alert" className="rounded-xl border border-tertiary/30 bg-background p-4 text-sm text-tertiary">
-          {downloadError}
-        </p>
-      )}
       {categoryError && (
         <p role="alert" className="rounded-xl border border-tertiary/30 bg-background p-4 text-sm text-tertiary">
           Categories could not be loaded: {categoryError}
@@ -333,7 +304,54 @@ export default function SellerItemCreatePage() {
           attributes={attributes}
         />
       ) : (
-        <SellerItemBulkUploadForm />
+        <>
+          <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+            <div className="sm:flex sm:items-center sm:justify-between sm:gap-6">
+              <div className="max-w-xl">
+                <h2 className="text-lg font-semibold text-foreground">
+                  Bulk upload tools
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-muted">
+                  Download the sample workbook to prepare multiple items, or
+                  export your current shop listings.
+                </p>
+              </div>
+              <div className="mt-4 grid gap-2 sm:mt-0 sm:min-w-80 sm:grid-cols-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={downloadMode === "template"}
+                  disabled={downloadMode !== null}
+                  onClick={() => void handleDownloadTemplate()}
+                  className="text-sm"
+                >
+                  <Download size={17} aria-hidden="true" />
+                  Download sample
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={downloadMode === "export"}
+                  disabled={downloadMode !== null}
+                  onClick={() => void handleDownloadExport()}
+                  className="text-sm"
+                >
+                  <ArrowDownToLine size={17} aria-hidden="true" />
+                  Export items
+                </Button>
+              </div>
+            </div>
+            {downloadError && (
+              <p
+                role="alert"
+                className="mt-4 rounded-xl border border-tertiary/30 bg-background p-3 text-sm text-tertiary"
+              >
+                {downloadError}
+              </p>
+            )}
+          </section>
+          <SellerItemBulkUploadForm />
+        </>
       )}
     </div>
   );
