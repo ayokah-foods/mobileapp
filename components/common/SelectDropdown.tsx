@@ -420,6 +420,7 @@ export const SelectDropdown = forwardRef<
                     className={[
                       "flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3",
                       "text-[16px] text-foreground outline-none transition-colors",
+                      index % 2 === 0 ? "bg-background" : "bg-surface/50",
                       option.disabled
                         ? "cursor-not-allowed opacity-45"
                         : "hover:bg-surface focus:bg-surface",

@@ -89,7 +89,7 @@ async function fetchSellerFilterOptions(): Promise<FilterOption[]> {
   for (const shop of shops) {
     if (!sellers.has(shop.owner_id)) {
       sellers.set(shop.owner_id, {
-        label: `${shop.owner_name} (${shop.name})`,
+        label: shop.name,
         value: String(shop.owner_id),
       });
     }
