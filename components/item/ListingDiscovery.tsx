@@ -15,6 +15,7 @@ import {
   fetchCategoryListingsBySlug,
   fetchListingRecommendations,
   fetchPublicListingsByShopSlug,
+  fetchRelatedListings,
   fetchRecentlyViewedListings,
   getListingDescription,
   type PublicListingDetail,
@@ -127,6 +128,14 @@ export function ListingDiscovery({
     staleTime: 60_000,
   });
 
+  const relatedQuery = useQuery({
+    queryKey: ["item-related", listing.id, countryCode],
+    queryFn: ({ signal }) =>
+      fetchRelatedListings(listing.id, 6, signal, requestContext),
+    enabled: activeTab === "recommendations",
+    staleTime: 60_000,
+  });
+
   const boughtTogetherQuery = useQuery({
     queryKey: ["item-bought-together", listing.id, countryCode],
     queryFn: ({ signal }) =>
@@ -154,6 +163,7 @@ export function ListingDiscovery({
   const recommendations = (recommendationsQuery.data?.items ?? [])
     .filter((item) => item.id !== listing.id)
     .slice(0, 10);
+  const relatedItems = relatedQuery.data?.items ?? [];
   const recentlyViewed = recentListingsQuery.data?.items ?? [];
   const sellerListings = (sellerListingsQuery.data?.items ?? [])
     .filter((item) => item.id !== listing.id)
@@ -265,6 +275,13 @@ export function ListingDiscovery({
 
           {activeTab === "recommendations" && (
             <>
+              {relatedItems.length > 0 && (
+                <ListingCollection
+                  title="Related items"
+                  items={relatedItems}
+                  layout="horizontal"
+                />
+              )}
               {recommendations.length > 0 && (
                 <ListingCollection
                   title="Recommended for you"

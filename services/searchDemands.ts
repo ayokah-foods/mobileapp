@@ -34,3 +34,11 @@ export async function fetchAdminSearchDemands(
   );
   return data;
 }
+
+export async function fetchKeywordIdeas(signal?: AbortSignal): Promise<string[]> {
+  const { data } = await apiClient.get<string[]>(
+    "/search-demands/keyword-ideas",
+    { signal },
+  );
+  return data;
+}

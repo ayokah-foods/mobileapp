@@ -103,6 +103,16 @@ export async function fetchListingSuggestions(
   return data;
 }
 
+export async function fetchPopularSearchTerms(
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const { data } = await apiClient.get<string[]>(
+    "/search-suggestions/popular",
+    { signal },
+  );
+  return data;
+}
+
 export function getListingDescription(
   listing: PublicListingDetail,
 ): string | null | undefined {
@@ -702,6 +712,23 @@ export async function fetchListingRecommendations(
     "/listings/recommendations",
     {
       params: { limit, exclude_listing_id: excludeListingId },
+      headers: getRequestHeaders(requestContext),
+      signal,
+    },
+  );
+  return data;
+}
+
+export async function fetchRelatedListings(
+  listingId: number,
+  limit = 6,
+  signal?: AbortSignal,
+  requestContext?: CategoryListingsRequestContext,
+): Promise<ListingCollectionResponse> {
+  const { data } = await apiClient.get<ListingCollectionResponse>(
+    `/listings/related/${listingId}`,
+    {
+      params: { limit },
       headers: getRequestHeaders(requestContext),
       signal,
     },

@@ -9,6 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import Image from "next/image";
+import { KeywordIdeas } from "./KeywordIdeas";
 import { Check, ImagePlus, Link2, Star, Trash2, X } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { InputGroup } from "@/components/common/InputGroup";
@@ -1121,6 +1122,11 @@ export default function SellerItemActionDialog({
                   Press Enter or comma to add a keyword. Press Backspace on an
                   empty input to remove the last one.
                 </p>
+                <KeywordIdeas
+                  existing={keywords}
+                  onAdd={(idea) => addKeywordTokens([idea])}
+                  disabled={isSaving}
+                />
               </div>
               {editError && (
                 <p role="alert" className="text-sm text-tertiary">

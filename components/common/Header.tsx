@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Menu,
   X,
-  Search,
   User,
   PackageSearch,
   ShoppingCart,
@@ -29,6 +28,7 @@ import {
 } from "@/services/searchHistory";
 import {
   fetchListingSuggestions,
+  fetchPopularSearchTerms,
   type ListingSuggestion,
 } from "@/services/listings";
 
@@ -63,11 +63,11 @@ export function Header({
   onNavigateCategory,
 }: HeaderProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [popularSearches, setPopularSearches] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<ListingSuggestion[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [categoryScrollState, setCategoryScrollState] = useState({
@@ -75,18 +75,23 @@ export function Header({
     canScrollRight: false,
   });
 
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
   const categoryRailRef = useRef<HTMLDivElement>(null);
   const searchHistoryRevision = useRef(0);
 
   // Touch gesture coordinates
-  const headerTouchStartY = useRef<number | null>(null);
   const drawerTouchStartX = useRef<number | null>(null);
 
   // Keep the quick-access row and drawer focused on 10 categories.
   const quickCategories = categories.slice(0, 10);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPopularSearchTerms(controller.signal)
+      .then(setPopularSearches)
+      .catch(() => setPopularSearches([]));
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -143,14 +148,6 @@ export function Header({
     };
   }, [quickCategories.length]);
 
-  // Auto-focus search input when expanded
-  useEffect(() => {
-    if (searchOpen) {
-      const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
-      return () => clearTimeout(timer);
-    }
-  }, [searchOpen]);
-
   useEffect(() => {
     let active = true;
     const revision = searchHistoryRevision.current;
@@ -170,7 +167,7 @@ export function Header({
     };
   }, []);
 
-  // Close account dropdown & search on outside tap/click
+  // Close account dropdown on outside tap/click
   useEffect(() => {
     const handlePointerDown = (e: PointerEvent) => {
       if (
@@ -179,19 +176,11 @@ export function Header({
       ) {
         setAccountOpen(false);
       }
-      if (
-        searchOpen &&
-        searchQuery.trim() === "" &&
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(e.target as Node)
-      ) {
-        setSearchOpen(false);
-      }
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [searchOpen, searchQuery]);
+  }, []);
 
   // Lock body scroll when mobile category drawer is open
   useEffect(() => {
@@ -201,24 +190,6 @@ export function Header({
     };
   }, [drawerOpen]);
 
-  // Hand gesture on header: swipe down opens search, swipe up collapses it
-  const handleHeaderTouchStart = (e: React.TouchEvent) => {
-    headerTouchStartY.current = e.touches[0].clientY;
-  };
-
-  const handleHeaderTouchEnd = (e: React.TouchEvent) => {
-    if (headerTouchStartY.current === null) return;
-    const deltaY = e.changedTouches[0].clientY - headerTouchStartY.current;
-    if (deltaY > 36) {
-      setSearchOpen(true);
-      setAccountOpen(false);
-    } else if (deltaY < -36 && searchQuery.trim() === "") {
-      setSearchOpen(false);
-    }
-    headerTouchStartY.current = null;
-  };
-
-  // Hand gesture on category drawer: swipe left closes drawer
   const handleDrawerTouchStart = (e: React.TouchEvent) => {
     drawerTouchStartX.current = e.touches[0].clientX;
   };
@@ -277,8 +248,6 @@ export function Header({
     <>
       <header
         className="ayokah-header sticky top-0 z-40 w-full select-none"
-        onTouchStart={handleHeaderTouchStart}
-        onTouchEnd={handleHeaderTouchEnd}
       >
         {/* African woven geometric accent ribbon */}
         <div className="ayokah-kente-strip" aria-hidden="true" />
@@ -314,76 +283,23 @@ export function Header({
 
             {/* Right: Expandable Search Trigger + Account Dropdown */}
             <div
-              ref={searchContainerRef}
-              className="flex items-center justify-end gap-1.5 sm:gap-2.5 md:flex-1 md:max-w-xl"
+              className="flex items-center justify-end gap-1.5 sm:gap-2.5 md:min-w-0 md:flex-1 md:max-w-2xl"
             >
-              {/* Desktop Inline Expandable Search (Hover, Click, or Gesture) */}
-              <div
-                onMouseEnter={() => setSearchOpen(true)}
-                onMouseLeave={() => {
-                  if (
-                    document.activeElement !== searchInputRef.current &&
-                    searchQuery.trim() === ""
-                  ) {
-                    setSearchOpen(false);
-                  }
-                }}
-                className="hidden md:flex items-center justify-end w-full"
-              >
-                {searchOpen ? (
-                  <div className="w-full flex items-center gap-2 transition-all">
-                    <SearchInput
-                      ref={searchInputRef}
+              {/* Desktop search, always visible */}
+              <div className="hidden min-w-0 flex-1 md:block">
+                <SearchInput
                       value={searchQuery}
-                      onChange={setSearchQuery}
-                      onSubmitSearch={handleSearchSubmit}
-                      recentSearches={recentSearches}
-                      onSelectRecentSearch={handleSearchSubmit}
-                      placeholder="Search African groceries, foods & fashion..."
-                      suggestions={suggestions}
-                      suggestionsLoading={suggestionsLoading}
-                      onSelectSuggestion={() => {
-                        setSearchQuery("");
-                        setSearchOpen(false);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      aria-label="Close search"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setSearchOpen(false);
-                      }}
-                      className="w-11 h-11 shrink-0 rounded-xl border border-border bg-surface text-foreground flex items-center justify-center touch-manipulation"
-                    >
-                      <X size={18} />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label="Search products"
-                    onClick={() => setSearchOpen(true)}
-                    className="w-11 h-11 rounded-xl border border-border bg-surface text-foreground hover:border-primary flex items-center justify-center transition-colors touch-manipulation"
-                  >
-                    <Search size={20} />
-                  </button>
-                )}
+                  onChange={setSearchQuery}
+                  onSubmitSearch={handleSearchSubmit}
+                  recentSearches={recentSearches}
+                  popularSearches={popularSearches}
+                  onSelectRecentSearch={handleSearchSubmit}
+                  placeholder="Search African groceries, foods & fashion..."
+                  suggestions={suggestions}
+                  suggestionsLoading={suggestionsLoading}
+                  onSelectSuggestion={() => setSearchQuery("")}
+                />
               </div>
-
-              {/* Mobile Search Toggle Icon */}
-              <button
-                type="button"
-                aria-label={searchOpen ? "Close search" : "Open search"}
-                aria-expanded={searchOpen}
-                onClick={() => {
-                  setSearchOpen((prev) => !prev);
-                  setAccountOpen(false);
-                }}
-                className="md:hidden w-11 h-11 rounded-xl border border-border bg-surface text-foreground flex items-center justify-center active:scale-95 transition-transform touch-manipulation"
-              >
-                {searchOpen ? <X size={20} /> : <Search size={20} />}
-              </button>
 
               <Link
                 href="/wishlist"
@@ -587,26 +503,21 @@ export function Header({
             </div>
           </div>
 
-          {/* Mobile Expanded Search Bar (Tap, Swipe-Down Gesture) */}
-          {searchOpen && (
-            <div className="md:hidden pb-3 pt-1">
-              <SearchInput
-                ref={searchInputRef}
-                value={searchQuery}
-                onChange={setSearchQuery}
-                onSubmitSearch={handleSearchSubmit}
-                recentSearches={recentSearches}
-                onSelectRecentSearch={handleSearchSubmit}
-                placeholder="Search groceries, foods, fashion..."
-                suggestions={suggestions}
-                suggestionsLoading={suggestionsLoading}
-                onSelectSuggestion={() => {
-                  setSearchQuery("");
-                  setSearchOpen(false);
-                }}
-              />
-            </div>
-          )}
+          {/* Mobile search, always visible */}
+          <div className="pb-3 md:hidden">
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onSubmitSearch={handleSearchSubmit}
+              recentSearches={recentSearches}
+              popularSearches={popularSearches}
+              onSelectRecentSearch={handleSearchSubmit}
+              placeholder="Search groceries, foods, fashion..."
+              suggestions={suggestions}
+              suggestionsLoading={suggestionsLoading}
+              onSelectSuggestion={() => setSearchQuery("")}
+            />
+          </div>
 
           {/* Desktop Horizontal Category Browser */}
           {quickCategories.length > 0 && (

@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import { KeywordIdeas } from "./KeywordIdeas";
 import { Check, ChevronDown, Sparkles, Upload, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { AxiosError } from "axios";
@@ -1108,6 +1109,11 @@ export default function SellerItemSingleForm({
             Press Enter or comma to add a keyword. Press Backspace on an empty
             input to remove the last one.
           </p>
+          <KeywordIdeas
+            existing={values.keywords}
+            onAdd={(idea) => addKeywordTokens([idea])}
+            disabled={isSubmitting || isGeneratingDescription}
+          />
         </div>
       </section>
 
