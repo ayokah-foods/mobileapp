@@ -350,9 +350,13 @@ export async function previewSellerPrices(
 }
 
 export interface BulkListingUploadResponse {
+  job_id: number;
   message: string;
   total_rows_detected: number;
-  job_status: string;
+  job_status: "PROCESSING" | "SUCCESS" | "PARTIAL" | "FAILED";
+  success_count: number;
+  failure_count: number;
+  errors: string[];
 }
 
 export interface GeneratedSellerListingCopy {
@@ -578,6 +582,15 @@ export async function uploadBulkSellerListings(
   const { data } = await apiClient.post<BulkListingUploadResponse>(
     "/listings/bulk-upload",
     body,
+  );
+  return data;
+}
+
+export async function fetchBulkSellerListingUpload(
+  jobId: number,
+): Promise<BulkListingUploadResponse> {
+  const { data } = await apiClient.get<BulkListingUploadResponse>(
+    `/listings/bulk-upload/${jobId}`,
   );
   return data;
 }
