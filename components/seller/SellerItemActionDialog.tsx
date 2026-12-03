@@ -34,6 +34,8 @@ import {
   type ListingSizeUnit,
   type ListingVariantPrice,
   type ListingWeightUnit,
+  previewSellerPrices,
+  type SellerPricePreview,
   type SellerListingDetailsPatch,
   type SellerListingStatus,
 } from "@/services/listings";
@@ -241,6 +243,11 @@ export default function SellerItemActionDialog({
       ? ""
       : formatPriceDraft(String(action.listing.sales_price)),
   );
+  const [pricePreview, setPricePreview] = useState<{
+    key: string;
+    data: SellerPricePreview | null;
+    error: string | null;
+  } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [status, setStatus] = useState<SellerListingStatus>(
     action.listing.status,
@@ -327,6 +334,82 @@ export default function SellerItemActionDialog({
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const objectUrls = useRef(new Set<string>());
+  const previewRegularPrice =
+    regularPrice && Number(regularPrice) > 0 ? regularPrice : null;
+  const previewSalesPrice =
+    salesPrice && Number(salesPrice) > 0 ? salesPrice : null;
+  const pricePreviewKey = JSON.stringify([
+    previewRegularPrice,
+    previewSalesPrice,
+  ]);
+
+  useEffect(() => {
+    if (
+      action.type !== "edit" ||
+      (!previewRegularPrice && !previewSalesPrice)
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void previewSellerPrices(
+        {
+          regular_price: previewRegularPrice,
+          sales_price: previewSalesPrice,
+        },
+        controller.signal,
+      )
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setPricePreview({ key: pricePreviewKey, data, error: null });
+          }
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setPricePreview({
+              key: pricePreviewKey,
+              data: null,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Please try again.",
+            });
+          }
+        });
+    }, 400);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    action.type,
+    previewRegularPrice,
+    previewSalesPrice,
+    pricePreviewKey,
+  ]);
+
+  function localPriceHelper(
+    value: string | null,
+    field: "regular_price" | "sales_price",
+  ) {
+    if (!value) return null;
+    if (!pricePreview || pricePreview.key !== pricePreviewKey) {
+      return "Calculating local price...";
+    }
+    if (pricePreview.error || !pricePreview.data) {
+      return `Local price unavailable: ${pricePreview.error ?? "Please try again."}`;
+    }
+    const amount = pricePreview.data[field];
+    if (amount === null) return null;
+    return `Approx. ${new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: pricePreview.data.currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount)}`;
+  }
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -876,7 +959,17 @@ export default function SellerItemActionDialog({
                 Pricing and availability
               </h3>
               <div className="grid gap-4 sm:grid-cols-2">
-                <InputGroup label="Regular price">
+                <InputGroup
+                  label="Regular price"
+                  helperText={
+                    <p className="text-xs text-muted" aria-live="polite">
+                      {localPriceHelper(
+                        previewRegularPrice,
+                        "regular_price",
+                      ) ?? "Enter your price in GBP."}
+                    </p>
+                  }
+                >
                   <span
                     aria-hidden="true"
                     className="flex w-11 flex-none items-center justify-center border-r border-border bg-surface text-sm font-medium text-muted"
@@ -906,8 +999,13 @@ export default function SellerItemActionDialog({
                 <InputGroup
                   label="Sale price"
                   helperText={
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-muted" aria-live="polite">
                       Optional. Must not exceed the regular price.
+                      {localPriceHelper(previewSalesPrice, "sales_price") ? (
+                        <span className="mt-1 block">
+                          {localPriceHelper(previewSalesPrice, "sales_price")}
+                        </span>
+                      ) : null}
                     </p>
                   }
                 >
