@@ -191,6 +191,15 @@ export async function revokeAdminStaffInvitation(id: number): Promise<void> {
   await apiClient.delete(`/admin/platform/invitations/${id}`);
 }
 
+export async function resendAdminStaffInvitation(
+  id: number,
+): Promise<{ id: number; email: string; expires_at: string; detail: string }> {
+  const { data } = await apiClient.post(
+    `/admin/platform/invitations/${id}/resend`,
+  );
+  return data;
+}
+
 export async function updateAdminStaffPermissions(
   id: number,
   permissions: AdminModulePermission[],

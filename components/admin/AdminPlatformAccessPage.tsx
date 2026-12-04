@@ -18,6 +18,7 @@ import {
   fetchAdminModules,
   fetchAdminShippingProviders,
   fetchAdminStaff,
+  resendAdminStaffInvitation,
   revokeAdminStaffInvitation,
   updateAdminCountry,
   updateAdminShippingProviders,
@@ -653,6 +654,9 @@ function AdminStaffPage() {
   const invitePermissions =
     invitePermissionChanges ??
     emptyModulePermissions(modulesQuery.data ?? []);
+  const hasInvitePermission = invitePermissions.some(
+    (permission) => permission.can_view || permission.can_manage,
+  );
 
   const inviteMutation = useMutation({
     mutationFn: () =>
@@ -664,15 +668,21 @@ function AdminStaffPage() {
         permissions: invitePermissions,
       }),
     onSuccess: async () => {
-      toast.success("Staff invitation sent.");
+      toast.success(
+        "Resend accepted the invitation email. Ask the recipient to check their inbox and spam folder.",
+      );
       setInvite({ email: "", first_name: "", last_name: "" });
       setInvitePermissionChanges(null);
       await queryClient.invalidateQueries({
         queryKey: ["admin-platform", "staff"],
       });
     },
-    onError: (error: unknown) =>
-      toast.error(errorText(error, "Could not send staff invitation.")),
+    onError: async (error: unknown) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-platform", "staff"],
+      });
+      toast.error(errorText(error, "Could not send staff invitation."));
+    },
   });
 
   const permissionMutation = useMutation({
@@ -716,6 +726,20 @@ function AdminStaffPage() {
     },
     onError: (error: unknown) =>
       toast.error(errorText(error, "Could not revoke the invitation.")),
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: resendAdminStaffInvitation,
+    onSuccess: async () => {
+      toast.success(
+        "Resend accepted the invitation email. Ask the recipient to check their inbox and spam folder.",
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-platform", "staff"],
+      });
+    },
+    onError: (error: unknown) =>
+      toast.error(errorText(error, "Could not resend the invitation.")),
   });
 
   function submitInvitation(event: FormEvent<HTMLFormElement>) {
@@ -845,6 +869,10 @@ function AdminStaffPage() {
             permissions={invitePermissions}
             onChange={setInvitePermissionChanges}
           />
+          <p className="text-sm text-muted">
+            Select at least one module and grant view or manage access before
+            sending an invitation.
+          </p>
         </div>
         {modulesQuery.error ? (
           <p role="alert" className="text-sm text-tertiary">
@@ -854,7 +882,7 @@ function AdminStaffPage() {
         <Button
           type="submit"
           loading={inviteMutation.isPending}
-          disabled={!modulesQuery.data?.length}
+          disabled={!modulesQuery.data?.length || !hasInvitePermission}
         >
           Send invitation
         </Button>
@@ -906,18 +934,32 @@ function AdminStaffPage() {
               key: "actions",
               header: "Actions",
               cell: (item) => (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-10 px-3 text-sm"
-                  loading={
-                    revokeMutation.isPending &&
-                    revokeMutation.variables === item.id
-                  }
-                  onClick={() => revokeMutation.mutate(item.id)}
-                >
-                  Revoke
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10 px-3 text-sm"
+                    loading={
+                      resendMutation.isPending &&
+                      resendMutation.variables === item.id
+                    }
+                    onClick={() => resendMutation.mutate(item.id)}
+                  >
+                    Resend invitation
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10 px-3 text-sm"
+                    loading={
+                      revokeMutation.isPending &&
+                      revokeMutation.variables === item.id
+                    }
+                    onClick={() => revokeMutation.mutate(item.id)}
+                  >
+                    Revoke
+                  </Button>
+                </div>
               ),
             },
           ]}
