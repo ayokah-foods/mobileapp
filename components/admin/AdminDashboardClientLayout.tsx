@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Search,
   Share2,
+  Sparkles,
   Truck,
   Undo2,
   Users,
@@ -63,6 +64,22 @@ const adminNavigation: AdminNavItem[] = [
       { label: "Quotes", href: "/admin/service/quotes" },
       { label: "Conversations", href: "/admin/service/conversations" },
       { label: "Recovery", href: "/admin/service/recovery" },
+    ],
+  },
+  {
+    label: "Growth & content",
+    href: "/admin/growth/promotions",
+    icon: Sparkles,
+    children: [
+      { label: "Promotions", href: "/admin/growth/promotions" },
+      { label: "Redemptions", href: "/admin/growth/redemptions" },
+      { label: "Reviews", href: "/admin/growth/reviews" },
+      {
+        label: "Announcement banners",
+        href: "/admin/growth/announcement-banners",
+      },
+      { label: "Hero banners", href: "/admin/growth/hero-banners" },
+      { label: "Auth promo slides", href: "/admin/growth/auth-promo-slides" },
     ],
   },
   {

@@ -33,6 +33,7 @@ export interface MediaUploadProgress {
 export interface CloudinaryImageUploadOptions {
   folder: string;
   signatureEndpoint: string;
+  signatureParams?: Record<string, string>;
   allowedMimeTypes: ReadonlySet<string>;
   maxBytes: number;
   invalidTypeMessage: string;
@@ -92,7 +93,7 @@ export async function uploadCloudinaryImage(
 
   const { data: signature } = await apiClient.get<CloudinaryUploadSignature>(
     options.signatureEndpoint,
-    { params: { folder: options.folder } },
+    { params: options.signatureParams ?? { folder: options.folder } },
   );
   if (
     !signature.signature ||

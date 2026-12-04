@@ -3,7 +3,7 @@ import { apiClient } from "@/lib/api";
 export interface AuthPromoSlide {
   id: number;
   title: string;
-  description: string;
+  description: string | null;
   image_alt: string;
   image_url: string;
   image_mobile_url: string | null;

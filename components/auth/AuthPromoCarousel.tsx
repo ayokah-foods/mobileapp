@@ -93,9 +93,11 @@ export function AuthPromoCarousel() {
               <h2 className="mt-4 max-w-xl font-heading text-3xl font-bold leading-tight text-primary-foreground sm:text-4xl lg:text-5xl">
                 {activeSlide.title}
               </h2>
-              <p className="mt-4 max-w-lg text-sm leading-6 text-primary-foreground/90 sm:text-base">
-                {activeSlide.description}
-              </p>
+              {activeSlide.description ? (
+                <p className="mt-4 max-w-lg text-sm leading-6 text-primary-foreground/90 sm:text-base">
+                  {activeSlide.description}
+                </p>
+              ) : null}
             </div>
             {showControls && (
               <div className="auth-promo-panel__controls">

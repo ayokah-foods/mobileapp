@@ -10,7 +10,6 @@ import {
   PackageCheck,
   Receipt,
   RotateCcw,
-  ShoppingBasket,
   type LucideIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
