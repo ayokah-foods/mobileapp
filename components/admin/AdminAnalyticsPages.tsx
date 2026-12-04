@@ -511,21 +511,7 @@ export function AdminCartTrendsPage() {
                       className="flex flex-col gap-4 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex flex-wrap items-center gap-3">
-                        <SelectDropdown
-                          aria-label="Cart listings per page"
-                          value={String(pageSize)}
-                          options={[
-                            { label: "10 per page", value: "10" },
-                            { label: "20 per page", value: "20" },
-                            { label: "50 per page", value: "50" },
-                          ]}
-                          onChange={(event) => {
-                            setPageSize(Number(event.target.value));
-                            setPage(1);
-                          }}
-                          containerClassName="w-36"
-                          className="min-h-12 text-sm"
-                        />
+                        
                         <span className="text-sm text-muted">
                           Showing {pageStart}–{pageEnd} of{" "}
                           {query.data.top_listings_total} listings
