@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   CircleDollarSign,
+  BarChart3,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -16,7 +17,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShoppingBag,
-  Search,
   Share2,
   Settings,
   Sparkles,
@@ -150,10 +150,15 @@ const adminNavigation: AdminNavItem[] = [
     badge: "Coming soon",
   },
   {
-    label: "Search demand",
+    label: "Analytics & privacy",
     href: "/admin/search-demand",
-    icon: Search,
+    icon: BarChart3,
     module: "search_demand",
+    children: [
+      { label: "Search demand", href: "/admin/search-demand" },
+      { label: "Visitor analytics", href: "/admin/analytics/visitors" },
+      { label: "Wishlist trends", href: "/admin/analytics/wishlists" },
+    ],
   },
   {
     label: "Platform & access",

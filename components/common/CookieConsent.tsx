@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiClient } from "@/lib/api";
 import Link from "next/link";
+import { setServerConsentAccepted } from "./visitorConsentSync";
 
 type ConsentChoice = "accepted" | "rejected";
 type SyncStatus = "idle" | "error";
@@ -79,12 +80,16 @@ export function CookieConsent() {
 
     void request
       .then(() => {
-        if (syncRequestId.current === requestId) setSyncStatus("idle");
+        if (syncRequestId.current === requestId) {
+          setSyncStatus("idle");
+          setServerConsentAccepted(choice === "accepted");
+        }
       })
       .catch((error: unknown) => {
         if (syncRequestId.current === requestId) {
           lastSyncedChoice.current = null;
           setSyncStatus("error");
+          setServerConsentAccepted(false);
           console.error(
             "Could not sync analytics consent with the server.",
             error,
@@ -94,6 +99,7 @@ export function CookieConsent() {
   }, [choice, syncAttempt]);
 
   const choose = (nextChoice: ConsentChoice) => {
+    setServerConsentAccepted(false);
     lastSyncedChoice.current = null;
     writeConsentCookie(nextChoice);
     setSettingsOpen(false);
@@ -101,6 +107,7 @@ export function CookieConsent() {
   };
 
   const retrySync = () => {
+    setServerConsentAccepted(false);
     lastSyncedChoice.current = null;
     setSyncAttempt((attempt) => attempt + 1);
   };

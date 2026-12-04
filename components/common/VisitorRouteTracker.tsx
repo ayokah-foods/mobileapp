@@ -3,6 +3,11 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { apiClient } from "@/lib/api";
+import {
+  getServerConsentServerSnapshot,
+  getServerConsentSnapshot,
+  subscribeToServerConsent,
+} from "./visitorConsentSync";
 
 const CONSENT_COOKIE = "ayokah_analytics_consent";
 const CONSENT_CHANGE_EVENT = "ayokah:consent-change";
@@ -36,12 +41,17 @@ export function VisitorRouteTracker() {
     hasAnalyticsConsent,
     () => false,
   );
+  const serverConsented = useSyncExternalStore(
+    subscribeToServerConsent,
+    getServerConsentSnapshot,
+    getServerConsentServerSnapshot,
+  );
   const previousPath = useRef<string | null>(null);
   const activePath = useRef<string | null>(null);
   const enteredAt = useRef(0);
 
   useEffect(() => {
-    if (!consented || isLikelyAutomation()) return;
+    if (!consented || !serverConsented || isLikelyAutomation()) return;
 
     activePath.current = pathname;
     enteredAt.current = performance.now();
@@ -86,7 +96,11 @@ export function VisitorRouteTracker() {
         3_600_000,
         Math.max(0, Math.round(performance.now() - enteredAt.current)),
       );
-      if (activePath.current && duration > 0) {
+      if (
+        getServerConsentSnapshot() &&
+        activePath.current &&
+        duration > 0
+      ) {
         void apiClient.post(
           "/visitors/page-view",
           {
@@ -100,7 +114,7 @@ export function VisitorRouteTracker() {
       previousPath.current = pathname;
       activePath.current = null;
     };
-  }, [consented, pathname]);
+  }, [consented, pathname, serverConsented]);
 
   return null;
 }
