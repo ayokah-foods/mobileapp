@@ -26,7 +26,7 @@ export function RequireRole({
   promoteCustomerToSeller = false,
   children,
 }: Readonly<{
-  role: AuthRole;
+  role: AuthRole | readonly AuthRole[];
   promoteCustomerToSeller?: boolean;
   children: ReactNode;
 }>) {
@@ -105,7 +105,8 @@ export function RequireRole({
           return;
         }
 
-        if (accountRole !== role) {
+        const allowedRoles = Array.isArray(role) ? role : [role];
+        if (!allowedRoles.includes(accountRole as AuthRole)) {
           router.replace(getRoleHomePath(accountRole) ?? "/");
           return;
         }

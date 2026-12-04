@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Search,
   Share2,
+  Settings,
   Sparkles,
   Truck,
   Undo2,
@@ -27,6 +28,10 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Logo } from "@/components/common/Logo";
+import {
+  fetchAdminMyPermissions,
+  type AdminModuleKey,
+} from "@/services/adminPlatform";
 import { logout } from "@/services/auth";
 import { clearAuthSession, getAuthSession } from "@/services/authSession";
 
@@ -34,17 +39,29 @@ interface AdminNavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  module: AdminModuleKey;
   badge?: string;
   children?: { label: string; href: string }[];
 }
 
 const adminNavigation: AdminNavItem[] = [
-  { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+  {
+    label: "Dashboard",
+    href: "/admin",
+    icon: LayoutDashboard,
+    module: "dashboard",
+  },
+  {
+    label: "Orders",
+    href: "/admin/orders",
+    icon: ShoppingBag,
+    module: "orders",
+  },
   {
     label: "Catalog",
     href: "/admin/items",
     icon: Package,
+    module: "catalog",
     children: [
       { label: "All items", href: "/admin/items" },
       { label: "Service listings", href: "/admin/services" },
@@ -52,13 +69,29 @@ const adminNavigation: AdminNavItem[] = [
       { label: "Attributes", href: "/admin/catalog/attributes" },
     ],
   },
-  { label: "Shipments", href: "/admin/shipments", icon: Truck },
-  { label: "Returns", href: "/admin/returns", icon: Undo2 },
-  { label: "Delivery zones", href: "/admin/delivery-zones", icon: MapPin },
+  {
+    label: "Shipments",
+    href: "/admin/shipments",
+    icon: Truck,
+    module: "shipments",
+  },
+  {
+    label: "Returns",
+    href: "/admin/returns",
+    icon: Undo2,
+    module: "shipments",
+  },
+  {
+    label: "Delivery zones",
+    href: "/admin/delivery-zones",
+    icon: MapPin,
+    module: "shipments",
+  },
   {
     label: "Service",
     href: "/admin/service/bookings",
     icon: LifeBuoy,
+    module: "service",
     children: [
       { label: "Bookings", href: "/admin/service/bookings" },
       { label: "Quotes", href: "/admin/service/quotes" },
@@ -70,6 +103,7 @@ const adminNavigation: AdminNavItem[] = [
     label: "Growth & content",
     href: "/admin/growth/promotions",
     icon: Sparkles,
+    module: "growth",
     children: [
       { label: "Promotions", href: "/admin/growth/promotions" },
       { label: "Redemptions", href: "/admin/growth/redemptions" },
@@ -86,6 +120,7 @@ const adminNavigation: AdminNavItem[] = [
     label: "Finance",
     href: "/admin/finance/payment-transactions",
     icon: CircleDollarSign,
+    module: "finance",
     children: [
       { label: "Payment transactions", href: "/admin/finance/payment-transactions" },
       { label: "Wallets", href: "/admin/finance/wallets" },
@@ -98,6 +133,7 @@ const adminNavigation: AdminNavItem[] = [
     label: "People & sellers",
     href: "/admin/people",
     icon: Users,
+    module: "people",
     children: [
       { label: "Customers", href: "/admin/people/customers" },
       { label: "Sellers & shops", href: "/admin/people/shops" },
@@ -110,12 +146,29 @@ const adminNavigation: AdminNavItem[] = [
     label: "Integrations",
     href: "/admin/channels/meta",
     icon: Share2,
+    module: "integrations",
     badge: "Coming soon",
   },
   {
     label: "Search demand",
     href: "/admin/search-demand",
     icon: Search,
+    module: "search_demand",
+  },
+  {
+    label: "Platform & access",
+    href: "/admin/platform/countries",
+    icon: Settings,
+    module: "platform",
+    children: [
+      { label: "Countries", href: "/admin/platform/countries" },
+      {
+        label: "Shipping providers",
+        href: "/admin/platform/shipping-providers",
+      },
+      { label: "Staff & permissions", href: "/admin/platform/staff" },
+      { label: "Activity log", href: "/admin/platform/activity" },
+    ],
   },
 ];
 
@@ -143,31 +196,75 @@ export default function AdminDashboardClientLayout({
   const router = useRouter();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [admin, setAdmin] = useState<{ name: string; email: string } | null>(
-    null,
-  );
+  const [admin, setAdmin] = useState<{
+    name: string;
+    email: string;
+    role: string;
+  } | null>(null);
+  const [moduleAccess, setModuleAccess] = useState<
+    Partial<Record<AdminModuleKey, { can_view: boolean; can_manage: boolean }>>
+  >({});
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getAuthSession()
-      .then((session) => {
-        if (active && session?.user?.role === "admin") {
-          setAdmin({ name: session.user.name, email: session.user.email });
+    void (async () => {
+      try {
+        const [session, access] = await Promise.all([
+          getAuthSession(),
+          fetchAdminMyPermissions(),
+        ]);
+        if (!active) return;
+        if (session?.user) {
+          setAdmin({
+            name: session.user.name,
+            email: session.user.email,
+            role: access.role,
+          });
         }
-      })
-      .catch((error: unknown) => {
-        console.error("Could not load the admin account.", error);
-        toast.error("Could not load your administrator account.");
-      });
+        setModuleAccess(
+          Object.fromEntries(
+            access.permissions.map((permission) => [
+              permission.module,
+              {
+                can_view: permission.can_view,
+                can_manage: permission.can_manage,
+              },
+            ]),
+          ),
+        );
+      } catch (error: unknown) {
+        console.error("Could not load admin module permissions.", error);
+        toast.error("Could not load your admin access.");
+      }
+    })();
     return () => {
       active = false;
     };
   }, []);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const visibleNavigation = adminNavigation
+    .filter(
+      (item) =>
+        admin?.role === "admin" ||
+        moduleAccess[item.module]?.can_view ||
+        moduleAccess[item.module]?.can_manage,
+    )
+    .map((item) =>
+      item.module === "platform" && admin?.role !== "admin"
+        ? {
+            ...item,
+            children: item.children?.filter(
+              (child) =>
+                child.href !== "/admin/platform/staff" &&
+                child.href !== "/admin/platform/activity",
+            ),
+          }
+        : item,
+    );
   const activeTitle =
-    adminNavigation
+    visibleNavigation
       .flatMap((item) => [item, ...(item.children ?? [])])
       .sort((a, b) => b.href.length - a.href.length)
       .find((item) => routeMatches(pathname, item.href))?.label ?? "Dashboard";
@@ -242,7 +339,7 @@ export default function AdminDashboardClientLayout({
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {adminNavigation.map((item) => {
+          {visibleNavigation.map((item) => {
             const Icon = item.icon;
             const childActive = item.children?.some((child) =>
               routeMatches(pathname, child.href),

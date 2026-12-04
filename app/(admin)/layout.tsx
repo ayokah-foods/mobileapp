@@ -12,7 +12,7 @@ export default function AdminRoleLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <RequireRole role="admin">
+    <RequireRole role={["admin", "staff"]}>
       <AdminDashboardClientLayout>{children}</AdminDashboardClientLayout>
     </RequireRole>
   );
