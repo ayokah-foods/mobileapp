@@ -8,6 +8,7 @@ import {
   ChevronDown,
   CircleDollarSign,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   MapPin,
   Package,
@@ -45,7 +46,7 @@ const adminNavigation: AdminNavItem[] = [
     icon: Package,
     children: [
       { label: "All items", href: "/admin/items" },
-      { label: "Services", href: "/admin/services" },
+      { label: "Service listings", href: "/admin/services" },
       { label: "Categories", href: "/admin/catalog/categories" },
       { label: "Attributes", href: "/admin/catalog/attributes" },
     ],
@@ -53,6 +54,17 @@ const adminNavigation: AdminNavItem[] = [
   { label: "Shipments", href: "/admin/shipments", icon: Truck },
   { label: "Returns", href: "/admin/returns", icon: Undo2 },
   { label: "Delivery zones", href: "/admin/delivery-zones", icon: MapPin },
+  {
+    label: "Service",
+    href: "/admin/service/bookings",
+    icon: LifeBuoy,
+    children: [
+      { label: "Bookings", href: "/admin/service/bookings" },
+      { label: "Quotes", href: "/admin/service/quotes" },
+      { label: "Conversations", href: "/admin/service/conversations" },
+      { label: "Recovery", href: "/admin/service/recovery" },
+    ],
+  },
   {
     label: "Finance",
     href: "/admin/finance/payment-transactions",
