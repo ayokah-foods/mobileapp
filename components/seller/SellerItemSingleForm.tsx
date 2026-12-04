@@ -131,6 +131,9 @@ const sizeUnitOptions = [
   { label: "Feet (ft)", value: "FT" },
 ];
 
+const AI_GENERATION_USED_MESSAGE =
+  "You only get one AI content generation attempt, and it has already been used.";
+
 const shippingPresetKeys = ["small", "medium", "large"] as const;
 type ShippingPresetKey = (typeof shippingPresetKeys)[number];
 const shippingPresets: Record<
@@ -288,7 +291,7 @@ export default function SellerItemSingleForm({
     status: "ACTIVE",
     regularPrice: "",
     salesPrice: "",
-    stockQuantity: "0",
+    stockQuantity: "",
     keywords: [],
     notifyUser: false,
     weight: "",
@@ -320,6 +323,7 @@ export default function SellerItemSingleForm({
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
+  const [hasUsedAiGeneration, setHasUsedAiGeneration] = useState(false);
   const [isVariationOptionsOpen, setIsVariationOptionsOpen] = useState(false);
   const [selectedShippingPreset, setSelectedShippingPreset] = useState<
     ShippingPresetKey | ""
@@ -331,6 +335,7 @@ export default function SellerItemSingleForm({
   const [confirmDescriptionReplacement, setConfirmDescriptionReplacement] =
     useState(false);
   const objectUrls = useRef(new Set<string>());
+  const aiGenerationAttempted = useRef(false);
   const isProduct = shop.shop_type === "product";
   const youtubePreviewId = youtubeVideoId(videoUrl);
   const previewRegularPrice =
@@ -689,6 +694,10 @@ export default function SellerItemSingleForm({
       return;
     }
 
+    if (isProduct && !values.stockQuantity.trim()) {
+      showValidationError("Enter the product's stock quantity.", "#item-stock");
+      return;
+    }
     const stockQuantity = isProduct ? Number(values.stockQuantity) : 0;
     if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
       showValidationError(
@@ -879,13 +888,18 @@ export default function SellerItemSingleForm({
     !!selectedMainCategory &&
     !!selectedChildCategory &&
     !childrenLoading &&
-    !isSubmitting;
+    !isSubmitting &&
+    !hasUsedAiGeneration;
   const hasExistingAiContent =
     hasRichTextContent(values.description) ||
     values.keywords.length > 0 ||
     keywordDraft.trim().length > 0;
 
   async function generateListingCopy() {
+    if (aiGenerationAttempted.current) {
+      toast.error(AI_GENERATION_USED_MESSAGE);
+      return;
+    }
     if (
       !canGenerateDescription ||
       !selectedMainCategory ||
@@ -897,6 +911,8 @@ export default function SellerItemSingleForm({
       return;
     }
 
+    aiGenerationAttempted.current = true;
+    setHasUsedAiGeneration(true);
     setIsGeneratingDescription(true);
     setDescriptionGenerationError(null);
     setConfirmDescriptionReplacement(false);
@@ -940,7 +956,9 @@ export default function SellerItemSingleForm({
         mergeKeywords(values.keywords, [keywordDraft], generatedKeywords),
       );
       setKeywordDraft("");
-      toast.success("AI title, description, and SEO keywords generated.");
+      toast.success(
+        "AI title, description, and SEO keywords generated. Your one attempt has been used.",
+      );
     } catch (error) {
       const message = getErrorMessage(error);
       setDescriptionGenerationError(message);
@@ -1095,9 +1113,10 @@ export default function SellerItemSingleForm({
                 : "Generate AI content"}
             </Button>
           </div>
-          <p className="text-xs text-muted">
-            Enter at least 3 characters in the item name and select a main
-            category and subcategory to enable generation.
+          <p className="text-xs text-muted" role={hasUsedAiGeneration ? "status" : undefined}>
+            {hasUsedAiGeneration
+              ? "Your one AI content generation attempt has been used. You can still edit the item manually."
+              : "Enter at least 3 characters in the item name and select a main category and subcategory to enable generation."}
           </p>
           {confirmDescriptionReplacement && (
             <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1117,7 +1136,7 @@ export default function SellerItemSingleForm({
                 <Button
                   type="button"
                   loading={isGeneratingDescription}
-                  disabled={isGeneratingDescription}
+                  disabled={isGeneratingDescription || hasUsedAiGeneration}
                   onClick={() => void generateListingCopy()}
                 >
                   Apply AI draft
