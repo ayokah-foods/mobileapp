@@ -2,75 +2,22 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { StatCard } from "@/components/admin/AdminPeopleParts";
+import { Button } from "@/components/common/Button";
+import { SelectDropdown } from "@/components/common/SelectDropdown";
 import {
   AnalyticsBreakdown,
-  AnalyticsPrivacyNote,
+  AnalyticsReportHeader,
+  AnalyticsReportSection,
   AnalyticsTrendChart,
 } from "@/components/admin/AdminAnalyticsParts";
 import {
+  fetchAdminCartAnalytics,
   fetchAdminVisitorAnalytics,
   fetchAdminWishlistAnalytics,
   type AnalyticsDays,
 } from "@/services/adminAnalytics";
-
-function AnalyticsHeader({
-  title,
-  description,
-  days,
-  onDaysChange,
-  isFetching,
-  onRefresh,
-}: {
-  title: string;
-  description: string;
-  days: AnalyticsDays;
-  onDaysChange: (days: AnalyticsDays) => void;
-  isFetching: boolean;
-  onRefresh: () => void;
-}) {
-  return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
-          Analytics & privacy
-        </p>
-        <h2 className="mt-2 font-heading text-2xl font-bold">{title}</h2>
-        <p className="mt-1 max-w-3xl text-sm text-muted">{description}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <label className="sr-only" htmlFor="analytics-days">
-          Reporting period
-        </label>
-        <select
-          id="analytics-days"
-          value={days}
-          onChange={(event) =>
-            onDaysChange(Number(event.target.value) as AnalyticsDays)
-          }
-          className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
-        >
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-          <option value={90}>Last 90 days</option>
-        </select>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={isFetching}
-          aria-label={`Refresh ${title.toLowerCase()}`}
-          className="inline-flex size-10 items-center justify-center rounded-xl border border-border text-foreground transition-colors hover:bg-surface disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`size-4 ${isFetching ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-        </button>
-      </div>
-    </header>
-  );
-}
 
 function ReportState({
   isPending,
@@ -97,89 +44,230 @@ function ReportState({
         className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger"
       >
         <p>This analytics report could not be loaded.</p>
-        <button
+        <Button
           type="button"
           onClick={onRetry}
-          className="mt-2 font-semibold underline underline-offset-2"
+          variant="ghost"
+          className="mt-2 min-h-10 px-3 text-sm font-semibold underline underline-offset-2"
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
   return children;
 }
 
+function formatTrackedDuration(durationMs: number) {
+  const totalSeconds = Math.floor(durationMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
 export function AdminVisitorAnalyticsPage() {
   const [days, setDays] = useState<AnalyticsDays>(30);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const query = useQuery({
-    queryKey: ["admin-analytics", "visitors", days],
+    queryKey: ["admin-analytics", "visitors", days, pageSize, page],
     queryFn: async () => {
       try {
-        return await fetchAdminVisitorAnalytics(days);
+        return await fetchAdminVisitorAnalytics(
+          days,
+          pageSize,
+          (page - 1) * pageSize,
+        );
       } catch (error) {
         console.error("Could not load visitor analytics.", error);
         throw error;
       }
     },
   });
+  const totalPages = Math.max(
+    1,
+    Math.ceil((query.data?.top_pages_total ?? 0) / pageSize),
+  );
+  const pageStart =
+    query.data?.top_pages_total && query.data.top_pages_total > 0
+      ? (page - 1) * pageSize + 1
+      : 0;
+  const pageEnd = Math.min(
+    page * pageSize,
+    query.data?.top_pages_total ?? 0,
+  );
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl space-y-6 p-4 sm:p-6">
-      <AnalyticsHeader
-        title="Visitor analytics"
-        description="Understand consented visitor activity and broad device and country patterns."
-        days={days}
-        onDaysChange={setDays}
-        isFetching={query.isFetching}
-        onRefresh={() => void query.refetch()}
-      />
-      <AnalyticsPrivacyNote>
-        Only aggregate counts from visitors who granted analytics consent are
-        shown. Visitor IDs, page paths, contact details, addresses, and cart
-        contents are not available in this report. Small device and country
-        groups are combined for privacy. Use this information for broad service
-        improvements, not to identify or contact a visitor.
-      </AnalyticsPrivacyNote>
-      <ReportState
-        isPending={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      >
-        {query.data ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <StatCard
-                label={`New consented visitors · ${days} days`}
-                value={query.data.new_visitors}
-              />
-              <StatCard
-                label={`Active consented visitors · ${days} days`}
-                value={query.data.active_visitors}
-              />
-            </div>
-            <AnalyticsTrendChart
-              title="New analytics consents by day"
-              points={query.data.daily_consents}
-            />
-            <div className="grid gap-5 lg:grid-cols-2">
-              <AnalyticsBreakdown
-                title="Device types"
-                rows={query.data.devices}
-              />
-              <AnalyticsBreakdown
-                title="Countries"
-                rows={query.data.countries}
-              />
-            </div>
-            <p className="text-xs text-muted">
-              New visitors are counted by consent date. Active visitors were
-              last seen during the selected period. Analytics records are
-              automatically deleted after 365 days.
-            </p>
-          </>
-        ) : null}
-      </ReportState>
+    <div className="mx-auto w-full max-w-screen-2xl p-4 sm:p-6">
+      <AnalyticsReportSection>
+        <AnalyticsReportHeader
+          eyebrow="Analytics & privacy"
+          title="Visitor analytics"
+          description="Understand consented visitor activity and broad device and country patterns."
+          days={days}
+          onDaysChange={(nextDays) => {
+            setDays(nextDays);
+            setPage(1);
+          }}
+          isFetching={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+        <div className="mt-4">
+          <ReportState
+            isPending={query.isPending}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          >
+            {query.data ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <StatCard
+                    label={`New consented visitors · ${days} days`}
+                    value={query.data.new_visitors}
+                  />
+                  <StatCard
+                    label={`Active consented visitors · ${days} days`}
+                    value={query.data.active_visitors}
+                  />
+                </div>
+                <AnalyticsTrendChart
+                  title="New analytics consents by day"
+                  points={query.data.daily_consents}
+                />
+                <section className="rounded-2xl border border-border bg-background p-5">
+                  <h3 className="font-heading text-lg font-bold">
+                    Most-viewed pages
+                  </h3>
+                  <p className="mt-1 text-sm text-muted">
+                    Visit totals include visitor/page records first recorded
+                    during the selected period; older records keep cumulative
+                    counts that cannot be split by date.
+                  </p>
+                  {query.data.top_pages_total === 0 ? (
+                    <p className="mt-4 rounded-xl bg-surface p-4 text-sm text-muted">
+                      No page-view records were first recorded during this
+                      period.
+                    </p>
+                  ) : (
+                    <ul className="mt-4 divide-y divide-border">
+                      {query.data.top_pages.map((pageEntry) => (
+                        <li
+                          key={pageEntry.path}
+                          className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <p className="break-words font-semibold">
+                              {pageEntry.page_title || pageEntry.path}
+                            </p>
+                            <p className="mt-1 break-all font-mono text-xs text-muted">
+                              {pageEntry.path}
+                            </p>
+                          </div>
+                          <div className="grid shrink-0 grid-cols-3 gap-4 text-sm sm:text-right">
+                            <div>
+                              <p className="font-semibold">
+                                {pageEntry.visits}
+                              </p>
+                              <p className="text-xs text-muted">visits</p>
+                            </div>
+                            <div>
+                              <p className="font-semibold">
+                                {pageEntry.consented_visitors}
+                              </p>
+                              <p className="text-xs text-muted">visitors</p>
+                            </div>
+                            <div>
+                              <p className="font-semibold">
+                                {formatTrackedDuration(
+                                  pageEntry.total_duration_ms,
+                                )}
+                              </p>
+                              <p className="text-xs text-muted">tracked time</p>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {query.data.top_pages_total > 0 ? (
+                    <nav
+                      aria-label="Visitor page analytics pagination"
+                      className="mt-4 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <SelectDropdown
+                          aria-label="Page results per page"
+                          value={String(pageSize)}
+                          options={[
+                            { label: "10 per page", value: "10" },
+                            { label: "20 per page", value: "20" },
+                            { label: "50 per page", value: "50" },
+                          ]}
+                          onChange={(event) => {
+                            setPageSize(Number(event.target.value));
+                            setPage(1);
+                          }}
+                          containerClassName="w-36"
+                          className="min-h-12 text-sm"
+                        />
+                        <span className="text-sm text-muted">
+                          Showing {pageStart}–{pageEnd} of{" "}
+                          {query.data.top_pages_total} page paths
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 sm:justify-end">
+                        <span className="text-sm text-muted">
+                          Page {page} of {totalPages}
+                        </span>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label="Previous page"
+                            disabled={page <= 1 || query.isFetching}
+                            onClick={() => setPage((current) => current - 1)}
+                            className="size-12 min-h-12 p-0"
+                          >
+                            <ChevronLeft size={18} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label="Next page"
+                            disabled={page >= totalPages || query.isFetching}
+                            onClick={() => setPage((current) => current + 1)}
+                            className="size-12 min-h-12 p-0"
+                          >
+                            <ChevronRight size={18} aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    </nav>
+                  ) : null}
+                </section>
+                <div className="grid gap-5 lg:grid-cols-2">
+                  <AnalyticsBreakdown
+                    title="Device types"
+                    rows={query.data.devices}
+                  />
+                  <AnalyticsBreakdown
+                    title="Countries"
+                    rows={query.data.countries}
+                  />
+                </div>
+                <p className="text-xs text-muted">
+                  New visitors are counted by consent date. Active visitors were
+                  last seen during the selected period. Analytics records are
+                  automatically deleted after 365 days.
+                </p>
+              </>
+            ) : null}
+          </ReportState>
+        </div>
+      </AnalyticsReportSection>
     </div>
   );
 }
@@ -199,88 +287,290 @@ export function AdminWishlistTrendsPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl space-y-6 p-4 sm:p-6">
-      <AnalyticsHeader
-        title="Wishlist trends"
-        description="Use saved-item patterns to inform merchandising and improve catalog coverage."
-        days={days}
-        onDaysChange={setDays}
-        isFetching={query.isFetching}
-        onRefresh={() => void query.refetch()}
-      />
-      <AnalyticsPrivacyNote>
-        This is a read-only aggregate report. It never shows who saved an item,
-        customer addresses, or cart contents. Wishlist saves indicate interest,
-        not a purchase commitment. Addition history only includes saved items
-        that still exist in customer wishlists; removed items are not retained
-        for historical reporting.
-      </AnalyticsPrivacyNote>
-      <ReportState
-        isPending={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      >
-        {query.data ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <StatCard
-                label="Current saved items"
-                value={query.data.current_saved_items}
-              />
-              <StatCard
-                label="Customers with saved items"
-                value={query.data.current_wishlist_owners}
-              />
-              <StatCard
-                label={`Retained additions · ${days} days`}
-                value={query.data.retained_additions_in_period}
-              />
-            </div>
-            <AnalyticsTrendChart
-              title="Retained wishlist additions by day"
-              points={query.data.daily_additions}
-            />
-            <section className="overflow-hidden rounded-2xl border border-border bg-background">
-              <div className="border-b border-border p-5">
-                <h3 className="font-heading text-lg font-bold">
-                  Most-saved listings
-                </h3>
-                <p className="mt-1 text-sm text-muted">
-                  Current saved-item counts; customer identities are never
-                  shown.
-                </p>
-              </div>
-              {query.data.top_listings.length ? (
-                <ol className="divide-y divide-border">
-                  {query.data.top_listings.map((listing) => (
-                    <li
-                      key={listing.listing_id}
-                      className="flex items-start justify-between gap-4 p-4"
+    <div className="mx-auto w-full max-w-screen-2xl p-4 sm:p-6">
+      <AnalyticsReportSection>
+        <AnalyticsReportHeader
+          eyebrow="Analytics & privacy"
+          title="Wishlist trends"
+          description="Use saved-item patterns to inform merchandising and improve catalog coverage."
+          days={days}
+          onDaysChange={setDays}
+          isFetching={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+        <div className="mt-4 space-y-6">
+          <ReportState
+            isPending={query.isPending}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          >
+            {query.data ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <StatCard
+                    label="Current saved items"
+                    value={query.data.current_saved_items}
+                  />
+                  <StatCard
+                    label="Customers with saved items"
+                    value={query.data.current_wishlist_owners}
+                  />
+                  <StatCard
+                    label={`Retained additions · ${days} days`}
+                    value={query.data.retained_additions_in_period}
+                  />
+                </div>
+                <AnalyticsTrendChart
+                  title="Retained wishlist additions by day"
+                  points={query.data.daily_additions}
+                />
+                <section className="overflow-hidden rounded-2xl border border-border bg-background">
+                  <div className="border-b border-border p-5">
+                    <h3 className="font-heading text-lg font-bold">
+                      Most-saved listings
+                    </h3>
+                    <p className="mt-1 text-sm text-muted">
+                      Current saved-item counts; customer identities are never
+                      shown.
+                    </p>
+                  </div>
+                  {query.data.top_listings.length ? (
+                    <ol className="divide-y divide-border">
+                      {query.data.top_listings.map((listing) => (
+                        <li
+                          key={listing.listing_id}
+                          className="flex items-start justify-between gap-4 p-4"
+                        >
+                          <div className="min-w-0">
+                            <p className="break-words text-sm font-semibold">
+                              {listing.title}
+                            </p>
+                            <p className="mt-1 text-xs text-muted">
+                              {listing.shop_name}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                            {listing.wishlist_count}{" "}
+                            {listing.wishlist_count === 1 ? "save" : "saves"}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="p-5 text-sm text-muted">
+                      No saved listings are available yet.
+                    </p>
+                  )}
+                </section>
+              </>
+            ) : null}
+          </ReportState>
+        </div>
+      </AnalyticsReportSection>
+    </div>
+  );
+}
+
+export function AdminCartTrendsPage() {
+  const [days, setDays] = useState<AnalyticsDays>(30);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const query = useQuery({
+    queryKey: ["admin-analytics", "carts", days, pageSize, page],
+    queryFn: async () => {
+      try {
+        return await fetchAdminCartAnalytics(
+          days,
+          pageSize,
+          (page - 1) * pageSize,
+        );
+      } catch (error) {
+        console.error("Could not load cart trends.", error);
+        throw error;
+      }
+    },
+  });
+  const totalPages = Math.max(
+    1,
+    Math.ceil((query.data?.top_listings_total ?? 0) / pageSize),
+  );
+  const pageStart =
+    query.data?.top_listings_total && query.data.top_listings_total > 0
+      ? (page - 1) * pageSize + 1
+      : 0;
+  const pageEnd = Math.min(
+    page * pageSize,
+    query.data?.top_listings_total ?? 0,
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-screen-2xl p-4 sm:p-6">
+      <AnalyticsReportSection>
+        <AnalyticsReportHeader
+          eyebrow="Analytics & privacy"
+          title="Cart trends"
+          description="Review recently active carts and the listings shoppers are adding."
+          days={days}
+          onDaysChange={(nextDays) => {
+            setDays(nextDays);
+            setPage(1);
+          }}
+          isFetching={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+        <div className="mt-4 space-y-6">
+          <ReportState
+            isPending={query.isPending}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          >
+            {query.data ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard
+                    label={`New carts · ${days} days`}
+                    value={query.data.new_carts}
+                  />
+                  <StatCard
+                    label={`Active carts · ${days} days`}
+                    value={query.data.active_carts}
+                  />
+                  <StatCard
+                    label={`Cart item records updated · ${days} days`}
+                    value={query.data.cart_items_updated}
+                  />
+                  <StatCard
+                    label="Units in recently updated items"
+                    value={query.data.units_in_recently_updated_items}
+                  />
+                </div>
+                <AnalyticsTrendChart
+                  title="New carts by day"
+                  points={query.data.daily_cart_creations}
+                />
+                <section className="overflow-hidden rounded-2xl border border-border bg-background">
+                  <div className="border-b border-border p-5">
+                    <h3 className="font-heading text-lg font-bold">
+                      Listings in recently active carts
+                    </h3>
+                    <p className="mt-1 text-sm text-muted">
+                      Quantities reflect current values for cart items updated
+                      during the selected period. Cart and shopper identifiers
+                      and selected options are not shown.
+                    </p>
+                  </div>
+                  {query.data.top_listings.length ? (
+                    <ol className="divide-y divide-border">
+                      {query.data.top_listings.map((listing) => (
+                        <li
+                          key={listing.listing_id}
+                          className="flex items-start justify-between gap-4 p-4"
+                        >
+                          <div className="min-w-0">
+                            <p className="break-words text-sm font-semibold">
+                              {listing.title}
+                            </p>
+                            <p className="mt-1 text-xs text-muted">
+                              {listing.shop_name}
+                            </p>
+                          </div>
+                          <div className="grid shrink-0 grid-cols-2 gap-4 text-right text-sm">
+                            <div>
+                              <p className="font-semibold">
+                                {listing.carts_with_listing}
+                              </p>
+                              <p className="text-xs text-muted">
+                                {listing.carts_with_listing === 1
+                                  ? "cart"
+                                  : "carts"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="font-semibold">
+                                {listing.units_in_carts}
+                              </p>
+                              <p className="text-xs text-muted">
+                                {listing.units_in_carts === 1
+                                  ? "unit"
+                                  : "units"}
+                              </p>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="p-5 text-sm text-muted">
+                      No recently updated cart items were recorded during this
+                      period.
+                    </p>
+                  )}
+                  {query.data.top_listings_total > 0 ? (
+                    <nav
+                      aria-label="Cart listing analytics pagination"
+                      className="flex flex-col gap-4 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold">
-                          {listing.title}
-                        </p>
-                        <p className="mt-1 text-xs text-muted">
-                          {listing.shop_name}
-                        </p>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <SelectDropdown
+                          aria-label="Cart listings per page"
+                          value={String(pageSize)}
+                          options={[
+                            { label: "10 per page", value: "10" },
+                            { label: "20 per page", value: "20" },
+                            { label: "50 per page", value: "50" },
+                          ]}
+                          onChange={(event) => {
+                            setPageSize(Number(event.target.value));
+                            setPage(1);
+                          }}
+                          containerClassName="w-36"
+                          className="min-h-12 text-sm"
+                        />
+                        <span className="text-sm text-muted">
+                          Showing {pageStart}–{pageEnd} of{" "}
+                          {query.data.top_listings_total} listings
+                        </span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                        {listing.wishlist_count}{" "}
-                        {listing.wishlist_count === 1 ? "save" : "saves"}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="p-5 text-sm text-muted">
-                  No saved listings are available yet.
+                      <div className="flex items-center justify-between gap-3 sm:justify-end">
+                        <span className="text-sm text-muted">
+                          Page {page} of {totalPages}
+                        </span>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label="Previous page"
+                            disabled={page <= 1 || query.isFetching}
+                            onClick={() => setPage((current) => current - 1)}
+                            className="size-12 min-h-12 p-0"
+                          >
+                            <ChevronLeft size={18} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label="Next page"
+                            disabled={page >= totalPages || query.isFetching}
+                            onClick={() => setPage((current) => current + 1)}
+                            className="size-12 min-h-12 p-0"
+                          >
+                            <ChevronRight size={18} aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    </nav>
+                  ) : null}
+                </section>
+                <p className="text-xs text-muted">
+                  Active carts include carts created during this period or
+                  containing an item updated during it. Cart status is not
+                  stored, so this report does not classify abandoned carts.
                 </p>
-              )}
-            </section>
-          </>
-        ) : null}
-      </ReportState>
+              </>
+            ) : null}
+          </ReportState>
+        </div>
+      </AnalyticsReportSection>
     </div>
   );
 }

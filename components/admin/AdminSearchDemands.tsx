@@ -2,20 +2,28 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Mail, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Mail,
+  Search,
+} from "lucide-react";
 import { StatCard } from "@/components/admin/AdminPeopleParts";
 import {
-  AnalyticsPrivacyNote,
+  AnalyticsReportHeader,
+  AnalyticsReportSection,
   AnalyticsTrendChart,
 } from "@/components/admin/AdminAnalyticsParts";
 import { Button } from "@/components/common/Button";
-import { SelectDropdown } from "@/components/common/SelectDropdown";
 import {
   fetchAdminSearchDemandAnalytics,
   notifyAdminSearchDemandSeller,
   type AdminSearchDemandSeller,
   type AnalyticsDays,
 } from "@/services/adminAnalytics";
+
+const SEARCH_TERMS_PAGE_SIZE = 5;
 
 function SearchDemandSellerCard({
   term,
@@ -121,7 +129,7 @@ function SearchDemandSellerCard({
         </ul>
       ) : (
         <p className="mt-3 rounded-xl bg-surface p-3 text-sm text-muted">
-          Older demand records did not retain item-level click details.
+          No item-level clicks were recorded for this seller in this period.
         </p>
       )}
 
@@ -141,11 +149,16 @@ function SearchDemandSellerCard({
 
 export function AdminSearchDemands() {
   const [days, setDays] = useState<AnalyticsDays>(30);
+  const [termPage, setTermPage] = useState(1);
   const analytics = useQuery({
-    queryKey: ["admin-analytics", "search-demand", days],
+    queryKey: ["admin-analytics", "search-demand", days, termPage],
     queryFn: async () => {
       try {
-        return await fetchAdminSearchDemandAnalytics(days);
+        return await fetchAdminSearchDemandAnalytics(
+          days,
+          SEARCH_TERMS_PAGE_SIZE,
+          (termPage - 1) * SEARCH_TERMS_PAGE_SIZE,
+        );
       } catch (loadError) {
         console.error(
           "Could not load search demand analytics for administration.",
@@ -157,63 +170,20 @@ export function AdminSearchDemands() {
   });
 
   return (
-    <section className="mt-8 rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-primary">
-            <Search size={18} aria-hidden="true" />
-            <p className="text-xs font-bold uppercase tracking-[0.14em]">
-              Search demand
-            </p>
-          </div>
-          <h2 className="mt-2 font-heading text-xl font-bold text-foreground">
-            What buyers are looking for
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            See repeated search terms, which listings buyers opened, and where
-            catalog coverage may be missing.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <SelectDropdown
-            label=""
-            aria-label="Trend period"
-            value={String(days)}
-            options={[
-              { label: "7 days", value: "7" },
-              { label: "30 days", value: "30" },
-              { label: "90 days", value: "90" },
-            ]}
-            onChange={(event) =>
-              setDays(Number(event.target.value) as AnalyticsDays)
-            }
-            containerClassName="w-full sm:w-36"
-            className="min-h-10 text-sm"
-          />
-          <Button
-            type="button"
-            onClick={() => void analytics.refetch()}
-            disabled={analytics.isFetching}
-            aria-label="Refresh search demand"
-            variant="outline"
-            className="h-10 min-h-10 w-10 p-0"
-          >
-            <RefreshCw
-              size={17}
-              className={analytics.isFetching ? "animate-spin" : ""}
-              aria-hidden="true"
-            />
-          </Button>
-        </div>
-      </div>
-
-      <AnalyticsPrivacyNote>
-        Search text can contain sensitive information. Visitor totals include
-        only consented analytics and are hidden below five people. Seller
-        notices require repeated demand and include aggregated counts and
-        clicked listings only—never visitor identities.
-      </AnalyticsPrivacyNote>
+    <AnalyticsReportSection>
+      <AnalyticsReportHeader
+        eyebrow="Search demand"
+        icon={<Search size={18} aria-hidden="true" />}
+        title="What buyers are looking for"
+        description="See repeated search terms, which listings buyers opened, and where catalog coverage may be missing."
+        days={days}
+        onDaysChange={(nextDays) => {
+          setDays(nextDays);
+          setTermPage(1);
+        }}
+        isFetching={analytics.isFetching}
+        onRefresh={() => void analytics.refetch()}
+      />
 
       {analytics.error ? (
         <div
@@ -259,12 +229,7 @@ export function AdminSearchDemands() {
             />
           </div>
 
-          <div className="mt-4 rounded-2xl border border-border bg-surface/40 p-4 text-sm text-muted">
-            <strong className="text-foreground">How to read this:</strong>{" "}
-            searches count submitted queries; listing clicks count searches
-            that opened an item. Visitor totals are anonymous aggregates, and
-            small groups are suppressed.
-          </div>
+       
 
           <div className="mt-5">
             <AnalyticsTrendChart
@@ -280,8 +245,8 @@ export function AdminSearchDemands() {
                   Most-requested search terms
                 </h3>
                 <p className="mt-1 text-sm text-muted">
-                  Open a term to see clicked items and optionally notify their
-                  sellers.
+                  Open a term to see recorded clicks, current title/keyword
+                  matches, and seller context.
                 </p>
               </div>
               <p className="text-xs text-muted">
@@ -296,11 +261,13 @@ export function AdminSearchDemands() {
                     ? Math.round((term.listing_clicks / term.searches) * 100)
                     : 0;
                   const matchStatus =
-                    term.unmatched_searches === term.searches
-                      ? "No listing opened"
-                      : term.unmatched_searches > 0
-                        ? "Some searches unmatched"
-                        : "Matched";
+                    term.listing_clicks > 0
+                      ? "Listing opened"
+                      : term.unmatched_searches === term.searches
+                        ? "No result attributed"
+                        : term.unmatched_searches > 0
+                          ? "Some searches unlinked"
+                          : "Seller attributed · no click";
 
                   return (
                     <details
@@ -349,6 +316,64 @@ export function AdminSearchDemands() {
                             catalog coverage.
                           </p>
                         )}
+
+                        <section className="mt-4">
+                          <h4 className="font-semibold text-foreground">
+                            Current catalog matches
+                          </h4>
+                          <p className="mt-1 text-xs text-muted">
+                            Active listings matching words from this search in
+                            their title or keywords. These are suggestions, not
+                            recorded clicks.
+                          </p>
+                          {term.catalog_matches.length ? (
+                            <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
+                              {term.catalog_matches.map((listing) => (
+                                <li
+                                  key={listing.listing_id}
+                                  className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                  <div className="min-w-0">
+                                    <a
+                                      href={`/item/${encodeURIComponent(listing.slug)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1 font-medium text-foreground underline decoration-border underline-offset-4 hover:text-primary"
+                                    >
+                                      <span className="break-words">
+                                        {listing.title}
+                                      </span>
+                                      <ArrowUpRight
+                                        size={14}
+                                        aria-hidden="true"
+                                      />
+                                    </a>
+                                    <p className="mt-1 text-xs text-muted">
+                                      {listing.seller_shop_name}
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 gap-1.5">
+                                    {listing.match_fields.map((field) => (
+                                      <span
+                                        key={field}
+                                        className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted"
+                                      >
+                                        {field === "keywords"
+                                          ? "Keyword"
+                                          : "Title"}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="mt-3 rounded-xl bg-surface p-3 text-sm text-muted">
+                              No active listing currently matches this term in
+                              its title or keywords.
+                            </p>
+                          )}
+                        </section>
                       </div>
                     </details>
                   );
@@ -359,9 +384,51 @@ export function AdminSearchDemands() {
                 No searches were recorded during this period.
               </p>
             )}
+            {analytics.data.unique_terms > SEARCH_TERMS_PAGE_SIZE ? (
+              <nav
+                aria-label="Search terms pagination"
+                className="mt-4 flex items-center justify-between gap-3 text-sm"
+              >
+                <span className="text-muted">
+                  Page {termPage} of{" "}
+                  {Math.ceil(
+                    analytics.data.unique_terms / SEARCH_TERMS_PAGE_SIZE,
+                  )}{" "}
+                  · {analytics.data.unique_terms} total terms
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={termPage <= 1 || analytics.isFetching}
+                    onClick={() => setTermPage((page) => page - 1)}
+                    className="min-h-10 px-3 text-sm"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      termPage >=
+                        Math.ceil(
+                          analytics.data.unique_terms /
+                            SEARCH_TERMS_PAGE_SIZE,
+                        ) || analytics.isFetching
+                    }
+                    onClick={() => setTermPage((page) => page + 1)}
+                    className="min-h-10 px-3 text-sm"
+                  >
+                    Next
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Button>
+                </div>
+              </nav>
+            ) : null}
           </section>
         </>
       ) : null}
-    </section>
+    </AnalyticsReportSection>
   );
 }

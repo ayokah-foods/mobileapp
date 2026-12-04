@@ -14,7 +14,7 @@ const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
   secondary: "bg-secondary text-secondary-foreground active:opacity-90",
   tertiary: "bg-tertiary text-tertiary-foreground active:opacity-90",
   outline:
-    "border border-border bg-background text-foreground active:bg-surface",
+    "border border-border bg-surface text-foreground active:bg-background",
   ghost: "bg-transparent text-foreground active:bg-surface",
 };
 

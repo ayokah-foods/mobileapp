@@ -105,6 +105,22 @@ export interface AdminAuditLogPage {
   offset: number;
 }
 
+export interface AdminUserActivityLog {
+  id: number;
+  user_name: string | null;
+  user_email: string | null;
+  activity_type: string;
+  status: string;
+  created_at: string;
+}
+
+export interface AdminUserActivityLogPage {
+  items: AdminUserActivityLog[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export async function fetchAdminMyPermissions(): Promise<AdminMyPermissions> {
   const { data } = await apiClient.get<AdminMyPermissions>(
     "/admin/platform/me/permissions",
@@ -226,6 +242,17 @@ export async function fetchAdminActivity(
 ): Promise<AdminAuditLogPage> {
   const { data } = await apiClient.get<AdminAuditLogPage>(
     "/admin/platform/activity",
+    { params: { limit, offset } },
+  );
+  return data;
+}
+
+export async function fetchAdminUserActivity(
+  limit = 50,
+  offset = 0,
+): Promise<AdminUserActivityLogPage> {
+  const { data } = await apiClient.get<AdminUserActivityLogPage>(
+    "/admin/platform/activity/user-events",
     { params: { limit, offset } },
   );
   return data;

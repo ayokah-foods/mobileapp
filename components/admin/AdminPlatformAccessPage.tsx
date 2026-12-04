@@ -18,6 +18,7 @@ import {
   fetchAdminModules,
   fetchAdminShippingProviders,
   fetchAdminStaff,
+  fetchAdminUserActivity,
   resendAdminStaffInvitation,
   revokeAdminStaffInvitation,
   updateAdminCountry,
@@ -31,6 +32,7 @@ import {
   type AdminModulePermission,
   type AdminShippingProvider,
   type AdminStaff,
+  type AdminUserActivityLog,
 } from "@/services/adminPlatform";
 
 type PlatformSection = "countries" | "shipping" | "staff" | "activity";
@@ -981,10 +983,15 @@ function AdminStaffPage() {
 
 function AdminActivityPage() {
   const [page, setPage] = useState(1);
+  const [userPage, setUserPage] = useState(1);
   const limit = 50;
   const activityQuery = useQuery({
     queryKey: ["admin-platform", "activity", page],
     queryFn: () => fetchAdminActivity(limit, (page - 1) * limit),
+  });
+  const userActivityQuery = useQuery({
+    queryKey: ["admin-platform", "user-activity", userPage],
+    queryFn: () => fetchAdminUserActivity(limit, (userPage - 1) * limit),
   });
 
   const columns: DataTableColumn<AdminAuditLog>[] = [
@@ -1020,31 +1027,88 @@ function AdminActivityPage() {
     },
   ];
 
+  const userActivityColumns: DataTableColumn<AdminUserActivityLog>[] = [
+    {
+      key: "user",
+      header: "User",
+      primary: true,
+      cell: (entry) => (
+        <div>
+          <p className="font-semibold">{entry.user_name || "Unavailable"}</p>
+          <p className="text-xs text-muted">
+            {entry.user_email || "Account unavailable"}
+          </p>
+        </div>
+      ),
+    },
+    { key: "activity", header: "Activity", cell: (entry) => entry.activity_type },
+    { key: "status", header: "Status", cell: (entry) => entry.status },
+    {
+      key: "date",
+      header: "Time",
+      cell: (entry) => dateText(entry.created_at),
+    },
+  ];
+
   return (
     <PlatformFrame
-      title="Admin activity"
-      description="A durable audit trail of admin write requests, including the actor, area, endpoint, response status, and timestamp. Request bodies and secrets are never recorded."
+      title="Activity logs"
+      description="Review admin changes and authenticated user activity. User activity shows identity, event, status, and time only; IP and device details are excluded."
     >
-      <DataTable
-        caption="Admin activity log"
-        columns={columns}
-        rows={activityQuery.data?.items ?? []}
-        getRowKey={(entry) => entry.id}
-        isLoading={activityQuery.isLoading}
-        error={
-          activityQuery.error
-            ? errorText(activityQuery.error, "Could not load admin activity.")
-            : null
-        }
-        onRetry={() => void activityQuery.refetch()}
-        emptyMessage="No admin write activity has been recorded yet."
-        pagination={{
-          page,
-          limit,
-          total: activityQuery.data?.total ?? 0,
-          onPageChange: setPage,
-        }}
-      />
+      <div className="space-y-8">
+        <section className="space-y-3">
+          <h3 className="font-heading text-lg font-bold">Admin changes</h3>
+          <DataTable
+            caption="Admin activity log"
+            columns={columns}
+            rows={activityQuery.data?.items ?? []}
+            getRowKey={(entry) => entry.id}
+            isLoading={activityQuery.isLoading}
+            error={
+              activityQuery.error
+                ? errorText(
+                    activityQuery.error,
+                    "Could not load admin activity.",
+                  )
+                : null
+            }
+            onRetry={() => void activityQuery.refetch()}
+            emptyMessage="No admin write activity has been recorded yet."
+            pagination={{
+              page,
+              limit,
+              total: activityQuery.data?.total ?? 0,
+              onPageChange: setPage,
+            }}
+          />
+        </section>
+        <section className="space-y-3">
+          <h3 className="font-heading text-lg font-bold">User activity</h3>
+          <DataTable
+            caption="User activity log"
+            columns={userActivityColumns}
+            rows={userActivityQuery.data?.items ?? []}
+            getRowKey={(entry) => entry.id}
+            isLoading={userActivityQuery.isLoading}
+            error={
+              userActivityQuery.error
+                ? errorText(
+                    userActivityQuery.error,
+                    "Could not load user activity.",
+                  )
+                : null
+            }
+            onRetry={() => void userActivityQuery.refetch()}
+            emptyMessage="No user activity has been recorded yet."
+            pagination={{
+              page: userPage,
+              limit,
+              total: userActivityQuery.data?.total ?? 0,
+              onPageChange: setUserPage,
+            }}
+          />
+        </section>
+      </div>
     </PlatformFrame>
   );
 }

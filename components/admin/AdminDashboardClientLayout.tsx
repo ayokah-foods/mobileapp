@@ -143,7 +143,7 @@ const adminNavigation: AdminNavItem[] = [
     ],
   },
   {
-    label: "Integrations",
+    label: "Feeds",
     href: "/admin/channels/meta",
     icon: Share2,
     module: "integrations",
@@ -151,13 +151,14 @@ const adminNavigation: AdminNavItem[] = [
   },
   {
     label: "Analytics & privacy",
-    href: "/admin/search-demand",
+    href: "/admin/analytics/search-demand",
     icon: BarChart3,
     module: "search_demand",
     children: [
-      { label: "Search demand", href: "/admin/search-demand" },
+      { label: "Search demand", href: "/admin/analytics/search-demand" },
       { label: "Visitor analytics", href: "/admin/analytics/visitors" },
       { label: "Wishlist trends", href: "/admin/analytics/wishlists" },
+      { label: "Carts trends", href: "/admin/analytics/carts" },
     ],
   },
   {

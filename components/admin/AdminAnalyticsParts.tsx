@@ -1,10 +1,90 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/common/Button";
+import { SelectDropdown } from "@/components/common/SelectDropdown";
 import type {
   AnalyticsBreakdown as AnalyticsBreakdownRow,
   AnalyticsDayPoint,
+  AnalyticsDays,
 } from "@/services/adminAnalytics";
+
+export function AnalyticsReportSection({ children }: { children: ReactNode }) {
+  return (
+    <section className="mt-8 rounded-3xl border border-border bg-background p-5 shadow-sm sm:p-6">
+      {children}
+    </section>
+  );
+}
+
+export function AnalyticsReportHeader({
+  eyebrow,
+  icon,
+  title,
+  description,
+  days,
+  onDaysChange,
+  isFetching,
+  onRefresh,
+}: {
+  eyebrow: string;
+  icon?: ReactNode;
+  title: string;
+  description: string;
+  days: AnalyticsDays;
+  onDaysChange: (days: AnalyticsDays) => void;
+  isFetching: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <div className="flex items-center gap-2 text-primary">
+          {icon}
+          <p className="text-xs font-bold uppercase tracking-[0.14em]">
+            {eyebrow}
+          </p>
+        </div>
+        <h2 className="mt-2 font-heading text-xl font-bold text-foreground">
+          {title}
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <SelectDropdown
+          aria-label="Reporting period"
+          value={String(days)}
+          options={[
+            { label: "7 days", value: "7" },
+            { label: "30 days", value: "30" },
+            { label: "90 days", value: "90" },
+          ]}
+          onChange={(event) =>
+            onDaysChange(Number(event.target.value) as AnalyticsDays)
+          }
+          containerClassName="w-full sm:w-36"
+          className="min-h-12 text-sm"
+        />
+        <Button
+          type="button"
+          onClick={onRefresh}
+          disabled={isFetching}
+          aria-label={`Refresh ${title.toLowerCase()}`}
+          variant="outline"
+          className="size-12 min-h-12 p-0"
+        >
+          <RefreshCw
+            size={24}
+            strokeWidth={2.25}
+            className={isFetching ? "animate-spin" : ""}
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
+    </header>
+  );
+}
 
 export function AnalyticsPrivacyNote({ children }: { children: ReactNode }) {
   return (

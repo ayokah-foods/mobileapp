@@ -19,6 +19,16 @@ export interface AdminSearchTermTrend {
   listing_clicks: number;
   consented_visitors: number | null;
   sellers: AdminSearchDemandSeller[];
+  catalog_matches: AdminSearchDemandCatalogMatch[];
+}
+
+export interface AdminSearchDemandCatalogMatch {
+  listing_id: number;
+  title: string;
+  slug: string;
+  seller_shop_id: number;
+  seller_shop_name: string;
+  match_fields: ("title" | "keywords")[];
 }
 
 export interface AdminSearchDemandListing {
@@ -61,8 +71,18 @@ export interface AdminVisitorAnalytics {
   daily_consents: AnalyticsDayPoint[];
   devices: AnalyticsBreakdown[];
   countries: AnalyticsBreakdown[];
+  top_pages: AdminVisitorPageTrend[];
+  top_pages_total: number;
   suppressed_device_visitors: number;
   suppressed_country_visitors: number;
+}
+
+export interface AdminVisitorPageTrend {
+  path: string;
+  page_title: string | null;
+  visits: number;
+  consented_visitors: number;
+  total_duration_ms: number;
 }
 
 export interface AdminWishlistListingTrend {
@@ -81,12 +101,33 @@ export interface AdminWishlistAnalytics {
   top_listings: AdminWishlistListingTrend[];
 }
 
+export interface AdminCartListingTrend {
+  listing_id: number;
+  title: string;
+  shop_name: string;
+  carts_with_listing: number;
+  units_in_carts: number;
+}
+
+export interface AdminCartAnalytics {
+  days: AnalyticsDays;
+  new_carts: number;
+  active_carts: number;
+  cart_items_updated: number;
+  units_in_recently_updated_items: number;
+  daily_cart_creations: AnalyticsDayPoint[];
+  top_listings: AdminCartListingTrend[];
+  top_listings_total: number;
+}
+
 export async function fetchAdminSearchDemandAnalytics(
   days: AnalyticsDays,
+  limit = 10,
+  offset = 0,
 ): Promise<AdminSearchDemandAnalytics> {
   const { data } = await apiClient.get<AdminSearchDemandAnalytics>(
     "/admin/analytics/search-demand",
-    { params: { days } },
+    { params: { days, limit, offset } },
   );
   return data;
 }
@@ -105,10 +146,12 @@ export async function notifyAdminSearchDemandSeller(
 
 export async function fetchAdminVisitorAnalytics(
   days: AnalyticsDays,
+  limit = 10,
+  offset = 0,
 ): Promise<AdminVisitorAnalytics> {
   const { data } = await apiClient.get<AdminVisitorAnalytics>(
     "/admin/analytics/visitors",
-    { params: { days } },
+    { params: { days, limit, offset } },
   );
   return data;
 }
@@ -119,6 +162,18 @@ export async function fetchAdminWishlistAnalytics(
   const { data } = await apiClient.get<AdminWishlistAnalytics>(
     "/admin/analytics/wishlists",
     { params: { days } },
+  );
+  return data;
+}
+
+export async function fetchAdminCartAnalytics(
+  days: AnalyticsDays,
+  limit = 10,
+  offset = 0,
+): Promise<AdminCartAnalytics> {
+  const { data } = await apiClient.get<AdminCartAnalytics>(
+    "/admin/analytics/carts",
+    { params: { days, limit, offset } },
   );
   return data;
 }
