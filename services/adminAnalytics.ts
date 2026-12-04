@@ -16,6 +16,31 @@ export interface AdminSearchTermTrend {
   term: string;
   searches: number;
   unmatched_searches: number;
+  listing_clicks: number;
+  consented_visitors: number | null;
+  sellers: AdminSearchDemandSeller[];
+}
+
+export interface AdminSearchDemandListing {
+  listing_id: number;
+  title: string;
+  slug: string;
+  clicks: number;
+  is_active: boolean;
+}
+
+export interface AdminSearchDemandSeller {
+  seller_shop_id: number;
+  seller_shop_name: string;
+  searches: number;
+  listing_clicks: number;
+  listings: AdminSearchDemandListing[];
+}
+
+export interface AdminSearchDemandSellerNotificationResponse {
+  seller_shop_name: string;
+  searches: number;
+  listing_clicks: number;
 }
 
 export interface AdminSearchDemandAnalytics {
@@ -23,6 +48,8 @@ export interface AdminSearchDemandAnalytics {
   total_searches: number;
   unmatched_searches: number;
   unique_terms: number;
+  listing_clicks: number;
+  consented_visitors: number | null;
   daily_searches: AnalyticsDayPoint[];
   top_terms: AdminSearchTermTrend[];
 }
@@ -60,6 +87,18 @@ export async function fetchAdminSearchDemandAnalytics(
   const { data } = await apiClient.get<AdminSearchDemandAnalytics>(
     "/admin/analytics/search-demand",
     { params: { days } },
+  );
+  return data;
+}
+
+export async function notifyAdminSearchDemandSeller(
+  term: string,
+  sellerShopId: number,
+  days: AnalyticsDays,
+): Promise<AdminSearchDemandSellerNotificationResponse> {
+  const { data } = await apiClient.post<AdminSearchDemandSellerNotificationResponse>(
+    "/admin/search-demands/notify-seller",
+    { term, seller_shop_id: sellerShopId, days },
   );
   return data;
 }
