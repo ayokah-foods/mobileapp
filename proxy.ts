@@ -1,6 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const DEFAULT_ADMIN_HOST = "admin.ayokah.co.uk";
+const SHARED_AUTH_PATHS = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/confirm-otp",
+  "/callback",
+  "/become-a-seller",
+  "/seller-fees",
+  "/onboarding",
+];
 
 function requestHost(request: NextRequest) {
   return (
@@ -21,7 +32,11 @@ export function proxy(request: NextRequest) {
   if (requestHost(request) !== adminHost) return NextResponse.next();
 
   const { pathname } = request.nextUrl;
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isSharedAuthPath = SHARED_AUTH_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+  if (isAdminPath || isSharedAuthPath) {
     return NextResponse.next();
   }
 
