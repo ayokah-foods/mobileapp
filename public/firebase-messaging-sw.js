@@ -19,6 +19,7 @@ self.firebase.messaging().onBackgroundMessage((payload) => {
   self.registration.showNotification(notification.title || "Àyòkáh", {
     body: notification.body || "",
     icon: "/android-chrome-192x192.png",
+    image: notification.image,
     data: payload.data || {},
   });
 });

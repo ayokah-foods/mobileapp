@@ -1,21 +1,24 @@
 "use client";
 
 import axios from "axios";
+import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { TextArea } from "@/components/common/TextArea";
 import { TextInput } from "@/components/common/TextInput";
 import {
+  ADMIN_NOTIFICATION_IMAGE_MAX_BYTES,
   fetchAdminNotificationDevices,
   sendAdminNotification,
+  uploadAdminNotificationImage,
   type AdminNotificationBroadcastResult,
   type AdminNotificationDevice,
 } from "@/services/adminPlatform";
 
-const DEVICE_PAGE_SIZE = 50;
+const DEVICE_PAGE_SIZE = 25;
 
 function errorText(error: unknown, fallback: string) {
   const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null;
@@ -26,6 +29,28 @@ function errorText(error: unknown, fallback: string) {
 function dateText(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function readImageDimensions(
+  file: File,
+): Promise<{ width: number; height: number }> {
+  const imageUrl = URL.createObjectURL(file);
+  return new Promise((resolve, reject) => {
+    const image = new window.Image();
+    image.onload = () => {
+      URL.revokeObjectURL(imageUrl);
+      if (!image.naturalWidth || !image.naturalHeight) {
+        reject(new Error("Could not read the image dimensions."));
+        return;
+      }
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(imageUrl);
+      reject(new Error("Could not read this image. Choose a JPG or PNG file."));
+    };
+    image.src = imageUrl;
+  });
 }
 
 function deviceName(deviceType: AdminNotificationDevice["device_type"]) {
@@ -44,6 +69,13 @@ export function AdminNotificationsPage() {
   const [offset, setOffset] = useState(0);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageDimensions, setImageDimensions] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState("");
   const [sendResult, setSendResult] =
     useState<AdminNotificationBroadcastResult | null>(null);
   const devicesQuery = useQuery({
@@ -51,7 +83,12 @@ export function AdminNotificationsPage() {
     queryFn: () => fetchAdminNotificationDevices(DEVICE_PAGE_SIZE, offset),
   });
   const sendNotification = useMutation({
-    mutationFn: () => sendAdminNotification({ title: title.trim(), body: body.trim() }),
+    mutationFn: () =>
+      sendAdminNotification({
+        title: title.trim(),
+        body: body.trim(),
+        ...(imageUrl ? { image_url: imageUrl } : {}),
+      }),
     onSuccess: async (result) => {
       setSendResult(result);
       if (result.targeted === 0) {
@@ -75,6 +112,42 @@ export function AdminNotificationsPage() {
     event.preventDefault();
     setSendResult(null);
     sendNotification.mutate();
+  }
+
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (file.size > ADMIN_NOTIFICATION_IMAGE_MAX_BYTES) {
+      const message = "Notification images must be no larger than 1 MB.";
+      setImageUploadError(message);
+      toast.error(message);
+      return;
+    }
+
+    setImageUrl(null);
+    setImageDimensions(null);
+    setImageUploadError("");
+    setImageUploading(true);
+    try {
+      const dimensions = await readImageDimensions(file);
+      const uploaded = await uploadAdminNotificationImage(file);
+      setImageUrl(uploaded.url);
+      setImageDimensions(dimensions);
+      toast.success("Image added to the notification.");
+    } catch (error) {
+      const message = errorText(error, "Could not upload this image.");
+      setImageUploadError(message);
+      toast.error(message);
+    } finally {
+      setImageUploading(false);
+    }
+  }
+
+  function removeImage() {
+    setImageUrl(null);
+    setImageDimensions(null);
+    setImageUploadError("");
   }
 
   const columns: DataTableColumn<AdminNotificationDevice>[] = [
@@ -138,6 +211,64 @@ export function AdminNotificationsPage() {
             showCount
             required
           />
+          <div className="space-y-2">
+            <label
+              htmlFor="notification-image"
+              className="block text-sm font-medium text-foreground"
+            >
+              Image (optional)
+            </label>
+            <input
+              id="notification-image"
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              disabled={imageUploading || sendNotification.isPending}
+              className="block w-full max-w-xl rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold file:text-foreground disabled:opacity-60"
+            />
+            <p className="text-xs text-muted">
+              Choose an image up to 1 MB. Image dimensions will be checked
+              and shown before you send.
+            </p>
+            {imageUploading && (
+              <p role="status" className="text-sm text-muted">
+                Checking and uploading image...
+              </p>
+            )}
+            {imageUploadError && (
+              <p role="alert" className="text-sm text-tertiary">
+                {imageUploadError}
+              </p>
+            )}
+            {imageUrl && imageDimensions && (
+              <div className="flex flex-wrap items-start gap-4 rounded-xl border border-border p-3">
+                <div className="relative h-36 w-56 overflow-hidden rounded-lg bg-surface">
+                  <Image
+                    src={imageUrl}
+                    alt="Notification image preview"
+                    fill
+                    sizes="224px"
+                    unoptimized
+                    className="object-contain"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-foreground">
+                    Image size: {imageDimensions.width} ×{" "}
+                    {imageDimensions.height} px
+                  </p>
+                  <button
+                    type="button"
+                    onClick={removeImage}
+                    disabled={sendNotification.isPending}
+                    className="text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:opacity-60"
+                  >
+                    Remove image
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
           {sendNotification.isError && (
             <p role="alert" className="text-sm text-tertiary">
               {errorText(
@@ -149,7 +280,7 @@ export function AdminNotificationsPage() {
           <Button
             type="submit"
             loading={sendNotification.isPending}
-            disabled={!title.trim() || !body.trim()}
+            disabled={!title.trim() || !body.trim() || imageUploading}
           >
             {sendNotification.isPending ? "Sending..." : "Send to all devices"}
           </Button>

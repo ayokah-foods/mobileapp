@@ -1,4 +1,8 @@
 import { apiClient } from "@/lib/api";
+import {
+  uploadCloudinaryImage,
+  type UploadTransferProgress,
+} from "@/services/cloudinaryUploads";
 
 export type AdminModuleKey =
   | "dashboard"
@@ -163,12 +167,31 @@ export async function fetchAdminNotificationDevices(
 export async function sendAdminNotification(payload: {
   title: string;
   body: string;
+  image_url?: string;
 }): Promise<AdminNotificationBroadcastResult> {
   const { data } = await apiClient.post<AdminNotificationBroadcastResult>(
     "/notifications/broadcast",
     payload,
   );
   return data;
+}
+
+export const ADMIN_NOTIFICATION_IMAGE_MAX_BYTES = 1024 * 1024;
+const NOTIFICATION_IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
+
+export async function uploadAdminNotificationImage(
+  file: File,
+  onProgress?: (progress: UploadTransferProgress) => void,
+): Promise<{ url: string; public_id: string }> {
+  return uploadCloudinaryImage(file, {
+    folder: "ayokah/notifications",
+    signatureEndpoint: "/cloudinary/admin-notification-upload-signature",
+    allowedMimeTypes: NOTIFICATION_IMAGE_TYPES,
+    maxBytes: ADMIN_NOTIFICATION_IMAGE_MAX_BYTES,
+    invalidTypeMessage: "Choose a JPG or PNG image.",
+    oversizeMessage: "Notification images must be no larger than 1 MB.",
+    onUploadProgress: onProgress,
+  });
 }
 
 export async function fetchAdminModules(): Promise<AdminModule[]> {
