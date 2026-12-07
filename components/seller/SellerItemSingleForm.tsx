@@ -1783,7 +1783,7 @@ export default function SellerItemSingleForm({
       <section className="border-t border-border pt-6">
         <Checkbox
           label="Notify interested buyers"
-          description="Allow the marketplace to notify interested buyers about this listing."
+          description="Send an email and push notification when this item is published."
           checked={values.notifyUser}
           onChange={(event) => updateField("notifyUser", event.target.checked)}
           disabled={isSubmitting}
