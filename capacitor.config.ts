@@ -12,6 +12,13 @@ const config: CapacitorConfig = {
     url: serverUrl,
     cleartext: serverUrl.startsWith("http://"),
   },
+  plugins: {
+    SplashScreen: {
+      launchAutoHide: false,
+      backgroundColor: "#FFFFFF",
+      showSpinner: false,
+    },
+  },
   ios: {
     contentInset: "automatic",
   },

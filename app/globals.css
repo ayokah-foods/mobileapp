@@ -244,6 +244,33 @@
     pointer-events: none;
   }
 
+  .ayokah-startup-preview {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    background: #fff;
+    animation: ayokah-startup-preview-exit 280ms ease 900ms forwards;
+  }
+
+  .ayokah-startup-preview__logo {
+    width: min(82vw, 22rem);
+    height: auto;
+  }
+
+  @keyframes ayokah-startup-preview-exit {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ayokah-startup-preview {
+      animation-duration: 1ms;
+    }
+  }
+
   h1,
   h2,
   h3,

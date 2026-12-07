@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { Capacitor } from "@capacitor/core";
+import { SplashScreen } from "@capacitor/splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
@@ -464,10 +467,58 @@ export function AppShell({
   cartCount = 0,
   wishlistCount = 0,
 }: AppShellProps) {
+  const [showStartupPreview, setShowStartupPreview] = useState(false);
   const pathname = usePathname();
   const isStandalonePage = MARKETPLACE_SHELL_EXCLUDED_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const frame = window.requestAnimationFrame(() =>
+      setShowStartupPreview(true),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!showStartupPreview) return;
+
+    let active = true;
+    let removeTimer: number | undefined;
+
+    void (async () => {
+      const logo = document.getElementById(
+        "ayokah-startup-preview-logo",
+      );
+      if (logo instanceof HTMLImageElement) {
+        try {
+          await logo.decode();
+        } catch (error) {
+          console.error("Could not load the startup logo.", error);
+        }
+      }
+
+      try {
+        await SplashScreen.hide();
+      } catch (error) {
+        console.error("Could not hide the native launch screen.", error);
+      }
+
+      if (active) {
+        removeTimer = window.setTimeout(
+          () => setShowStartupPreview(false),
+          1200,
+        );
+      }
+    })();
+
+    return () => {
+      active = false;
+      if (removeTimer !== undefined) window.clearTimeout(removeTimer);
+    };
+  }, [showStartupPreview]);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -483,6 +534,24 @@ export function AppShell({
   return (
     <QueryClientProvider client={queryClient}>
       <MarketplaceCommerceProvider>
+        {showStartupPreview && (
+          <div
+            className="ayokah-startup-preview"
+            role="status"
+            aria-label="Opening Àyòkáh"
+          >
+            <Image
+              id="ayokah-startup-preview-logo"
+              src="/logo.png"
+              alt="Àyòkáh"
+              width={1343}
+              height={292}
+              priority
+              unoptimized
+              className="ayokah-startup-preview__logo"
+            />
+          </div>
+        )}
         <MarketplaceLayout
           isStandalonePage={isStandalonePage}
           pathname={pathname}
