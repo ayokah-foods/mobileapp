@@ -176,7 +176,7 @@ export default function AdminDashboardPage() {
         role="region"
         aria-label="Key metrics"
         tabIndex={0}
-        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 pt-2 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-primary"
+        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 pt-2 focus-visible:outline-2 focus-visible:outline-primary"
       >
 
         <MetricCard

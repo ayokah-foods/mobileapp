@@ -7,6 +7,7 @@ const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ["latin"],
   variable: "--font-bricolage",
   display: "swap",
+  fallback: ["Arial", "Helvetica", "sans-serif"],
 });
 
 const elmsSans = Elms_Sans({
@@ -14,7 +15,7 @@ const elmsSans = Elms_Sans({
   variable: "--font-elms-sans",
   display: "swap",
   adjustFontFallback: false,
-  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+  fallback: ["Arial", "Helvetica", "sans-serif"],
 });
 
 const SITE_URL = "https://ayokah.co.uk";
