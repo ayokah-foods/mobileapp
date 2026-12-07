@@ -121,9 +121,52 @@ export interface AdminUserActivityLogPage {
   offset: number;
 }
 
+export interface AdminNotificationDevice {
+  id: string;
+  device_type: string;
+  registered_at: string | null;
+  last_seen_at: string | null;
+}
+
+export interface AdminNotificationDevicePage {
+  items: AdminNotificationDevice[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AdminNotificationBroadcastResult {
+  targeted: number;
+  sent: number;
+  failed: number;
+  removed_invalid_tokens: number;
+}
+
 export async function fetchAdminMyPermissions(): Promise<AdminMyPermissions> {
   const { data } = await apiClient.get<AdminMyPermissions>(
     "/admin/platform/me/permissions",
+  );
+  return data;
+}
+
+export async function fetchAdminNotificationDevices(
+  limit = 50,
+  offset = 0,
+): Promise<AdminNotificationDevicePage> {
+  const { data } = await apiClient.get<AdminNotificationDevicePage>(
+    "/notifications/admin/devices",
+    { params: { limit, offset } },
+  );
+  return data;
+}
+
+export async function sendAdminNotification(payload: {
+  title: string;
+  body: string;
+}): Promise<AdminNotificationBroadcastResult> {
+  const { data } = await apiClient.post<AdminNotificationBroadcastResult>(
+    "/notifications/broadcast",
+    payload,
   );
   return data;
 }

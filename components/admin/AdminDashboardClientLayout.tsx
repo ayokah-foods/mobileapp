@@ -46,7 +46,7 @@ interface AdminNavItem {
 
 const adminNavigation: AdminNavItem[] = [
   {
-    label: "Dashboard",
+    label: "Overview",
     href: "/admin",
     icon: LayoutDashboard,
     module: "dashboard",
@@ -58,15 +58,15 @@ const adminNavigation: AdminNavItem[] = [
     module: "orders",
   },
   {
-    label: "Catalog",
+    label: "Products & services",
     href: "/admin/items",
     icon: Package,
     module: "catalog",
     children: [
-      { label: "All items", href: "/admin/items" },
-      { label: "Service listings", href: "/admin/services" },
+      { label: "Products", href: "/admin/items" },
+      { label: "Services", href: "/admin/services" },
       { label: "Categories", href: "/admin/catalog/categories" },
-      { label: "Attributes", href: "/admin/catalog/attributes" },
+      { label: "Item options", href: "/admin/catalog/attributes" },
     ],
   },
   {
@@ -82,98 +82,99 @@ const adminNavigation: AdminNavItem[] = [
     module: "shipments",
   },
   {
-    label: "Delivery zones",
+    label: "Delivery areas",
     href: "/admin/delivery-zones",
     icon: MapPin,
     module: "shipments",
   },
   {
-    label: "Service",
+    label: "Bookings & services",
     href: "/admin/service/bookings",
     icon: LifeBuoy,
     module: "service",
     children: [
       { label: "Bookings", href: "/admin/service/bookings" },
-      { label: "Quotes", href: "/admin/service/quotes" },
-      { label: "Conversations", href: "/admin/service/conversations" },
-      { label: "Recovery", href: "/admin/service/recovery" },
+      { label: "Price requests", href: "/admin/service/quotes" },
+      { label: "Messages", href: "/admin/service/conversations" },
+      { label: "Follow-ups", href: "/admin/service/recovery" },
     ],
   },
   {
-    label: "Growth & content",
+    label: "Promotions & updates",
     href: "/admin/growth/promotions",
     icon: Sparkles,
     module: "growth",
     children: [
       { label: "Promotions", href: "/admin/growth/promotions" },
-      { label: "Redemptions", href: "/admin/growth/redemptions" },
+      { label: "Discount use", href: "/admin/growth/redemptions" },
       { label: "Reviews", href: "/admin/growth/reviews" },
       {
-        label: "Announcement banners",
+        label: "Announcements",
         href: "/admin/growth/announcement-banners",
       },
-      { label: "Hero banners", href: "/admin/growth/hero-banners" },
-      { label: "Auth promo slides", href: "/admin/growth/auth-promo-slides" },
+      { label: "Home page banners", href: "/admin/growth/hero-banners" },
+      { label: "Sign-in banners", href: "/admin/growth/auth-promo-slides" },
     ],
   },
   {
-    label: "Finance",
+    label: "Payments & payouts",
     href: "/admin/finance/payment-transactions",
     icon: CircleDollarSign,
     module: "finance",
     children: [
-      { label: "Payment transactions", href: "/admin/finance/payment-transactions" },
-      { label: "Wallets", href: "/admin/finance/wallets" },
-      { label: "Wallet transactions", href: "/admin/finance/wallet-transactions" },
-      { label: "Commissions", href: "/admin/finance/commissions" },
-      { label: "Payout requests", href: "/admin/finance/payout-requests" },
+      { label: "Payments", href: "/admin/finance/payment-transactions" },
+      { label: "Balances", href: "/admin/finance/wallets" },
+      { label: "Balance history", href: "/admin/finance/wallet-transactions" },
+      { label: "Service fees", href: "/admin/finance/commissions" },
+      { label: "Payouts", href: "/admin/finance/payout-requests" },
     ],
   },
   {
-    label: "People & sellers",
+    label: "Customers & sellers",
     href: "/admin/people",
     icon: Users,
     module: "people",
     children: [
       { label: "Customers", href: "/admin/people/customers" },
       { label: "Sellers & shops", href: "/admin/people/shops" },
-      { label: "Seller profiles", href: "/admin/people/seller-profiles" },
-      { label: "Identity / KYC", href: "/admin/people/kyc" },
-      { label: "Payout accounts", href: "/admin/people/payout-accounts" },
+      { label: "Seller information", href: "/admin/people/seller-profiles" },
+      { label: "Identity checks", href: "/admin/people/kyc" },
+      { label: "Bank accounts", href: "/admin/people/payout-accounts" },
     ],
   },
   {
-    label: "Feeds",
+    label: "Facebook & Instagram",
     href: "/admin/channels/meta",
     icon: Share2,
     module: "integrations",
     badge: "Coming soon",
   },
   {
-    label: "Analytics & privacy",
+    label: "Reports",
     href: "/admin/analytics/search-demand",
     icon: BarChart3,
     module: "search_demand",
     children: [
-      { label: "Search demand", href: "/admin/analytics/search-demand" },
-      { label: "Visitor analytics", href: "/admin/analytics/visitors" },
-      { label: "Wishlist trends", href: "/admin/analytics/wishlists" },
-      { label: "Carts trends", href: "/admin/analytics/carts" },
+      { label: "Popular searches", href: "/admin/analytics/search-demand" },
+      { label: "Website visitors", href: "/admin/analytics/visitors" },
+      { label: "Saved items", href: "/admin/analytics/wishlists" },
+      { label: "Shopping carts", href: "/admin/analytics/carts" },
     ],
   },
   {
-    label: "Platform & access",
+    label: "Business settings",
     href: "/admin/platform/countries",
     icon: Settings,
     module: "platform",
     children: [
       { label: "Countries", href: "/admin/platform/countries" },
       {
-        label: "Shipping providers",
+        label: "Delivery companies",
         href: "/admin/platform/shipping-providers",
       },
-      { label: "Staff & permissions", href: "/admin/platform/staff" },
-      { label: "Activity log", href: "/admin/platform/activity" },
+      { label: "Notifications", href: "/admin/platform/notifications" },
+      { label: "Staff access", href: "/admin/platform/staff" },
+      { label: "Staff activity", href: "/admin/platform/activity" },
     ],
   },
 ];
@@ -273,7 +274,7 @@ export default function AdminDashboardClientLayout({
     visibleNavigation
       .flatMap((item) => [item, ...(item.children ?? [])])
       .sort((a, b) => b.href.length - a.href.length)
-      .find((item) => routeMatches(pathname, item.href))?.label ?? "Dashboard";
+      .find((item) => routeMatches(pathname, item.href))?.label ?? "Overview";
   const adminName = admin?.name.trim() || admin?.email || "Administrator";
 
   async function handleLogout() {
