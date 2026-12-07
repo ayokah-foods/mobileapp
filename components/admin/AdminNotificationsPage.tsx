@@ -174,7 +174,7 @@ export function AdminNotificationsPage() {
   ];
 
   return (
-    <section className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-5 p-4 sm:p-6">
       <header className="space-y-2">
         <p className="text-sm font-semibold text-primary">Business settings</p>
         <h2 className="font-heading text-2xl font-bold text-foreground">
@@ -349,6 +349,6 @@ export function AdminNotificationsPage() {
           }
         />
       </section>
-    </section>
+    </div>
   );
 }
