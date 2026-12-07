@@ -12,6 +12,7 @@ export interface ListParams {
   offset: number;
   search?: string;
   filter?: string;
+  channel?: string;
   sellerId?: number;
 }
 
@@ -266,6 +267,7 @@ export async function fetchPeople<T>(path: string, params: ListParams, filterPar
       limit: params.limit,
       offset: params.offset,
       search: params.search || undefined,
+      channel: params.channel || undefined,
       seller_id: params.sellerId,
       ...(filterParam && params.filter ? { [filterParam]: params.filter } : {}),
     },

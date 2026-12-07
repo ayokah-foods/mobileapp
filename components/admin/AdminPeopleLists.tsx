@@ -53,6 +53,7 @@ interface ListConfig<T> {
   description: string;
   filterLabel: string;
   filters: FilterOption[];
+  channelFilter?: boolean;
   columns: DataTableColumn<T>[];
   href: (row: T) => string;
   getKey: (row: T) => number;
@@ -335,6 +336,11 @@ const payoutRequestConfig: ListConfig<PayoutRequestRow> = {
 };
 
 const STOCK_REASONS = new Set(["Low stock", "Out of stock"]);
+const ITEM_CHANNEL_FILTERS: FilterOption[] = [
+  { label: "All channels", value: "" },
+  { label: "Facebook & Instagram", value: "meta" },
+  { label: "Pinterest", value: "pinterest" },
+];
 
 const itemConfig: ListConfig<ItemRow> = {
   endpoint: "items",
@@ -349,6 +355,7 @@ const itemConfig: ListConfig<ItemRow> = {
     { label: "Inactive", value: "INACTIVE" },
     { label: "Archived", value: "ARCHIVED" },
   ],
+  channelFilter: true,
   href: (row) => `/admin/items/${row.id}`,
   getKey: (row) => row.id,
   overview: (sellerId) => <AdminItemsOverview sellerId={sellerId} />,
@@ -392,7 +399,11 @@ const itemConfig: ListConfig<ItemRow> = {
         );
       },
     },
-    { key: "meta", header: "Meta", cell: (l) => <StatusPill status={l.meta_status} /> },
+    {
+      key: "meta",
+      header: "Facebook & Instagram",
+      cell: (l) => <StatusPill status={l.meta_status} />,
+    },
     {
       key: "pinterest",
       header: "Pinterest",
@@ -447,10 +458,12 @@ const serviceConfig: ListConfig<ItemRow> = {
   filters: [
     { label: "All services", value: "" },
     { label: "Active", value: "ACTIVE" },
+    { label: "Needs attention", value: "ATTENTION" },
     { label: "Inactive", value: "INACTIVE" },
     { label: "Draft", value: "DRAFT" },
     { label: "Archived", value: "ARCHIVED" },
   ],
+  channelFilter: true,
   href: (row) => `/admin/items/${row.id}`,
   getKey: (row) => row.id,
   columns: [
@@ -466,6 +479,16 @@ const serviceConfig: ListConfig<ItemRow> = {
       key: "price",
       header: "Price",
       cell: (row) => formatMoney(row.sales_price ?? row.regular_price, "GBP"),
+    },
+    {
+      key: "meta",
+      header: "Facebook & Instagram",
+      cell: (row) => <StatusPill status={row.meta_status} />,
+    },
+    {
+      key: "pinterest",
+      header: "Pinterest",
+      cell: (row) => <StatusPill status={row.pinterest_status} />,
     },
     { key: "added", header: "Added", cell: (row) => formatDate(row.created_at) },
     {
@@ -520,6 +543,7 @@ function PeopleListPage<T>({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
+  const [channelFilter, setChannelFilter] = useState("");
   const [sellerSelection, setSellerSelection] = useState<{
     routeSellerId: number | undefined;
     value: string;
@@ -562,6 +586,7 @@ function PeopleListPage<T>({
       pageSize,
       search,
       filter,
+      channelFilter,
       effectiveSellerId,
     ],
     queryFn: () =>
@@ -570,6 +595,7 @@ function PeopleListPage<T>({
         offset: (page - 1) * pageSize,
         search,
         filter,
+        channel: channelFilter || undefined,
         sellerId: effectiveSellerId,
       }),
     placeholderData: (previous) => previous,
@@ -593,9 +619,11 @@ function PeopleListPage<T>({
 
       <div
         className={
-          config.sellerFilter
-            ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_14rem_12rem_9rem]"
-            : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]"
+          config.channelFilter
+            ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem_9rem]"
+            : config.sellerFilter
+              ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_14rem_12rem_9rem]"
+              : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]"
         }
       >
         <TextInput
@@ -629,6 +657,17 @@ function PeopleListPage<T>({
                 ? "Seller list could not be loaded."
                 : undefined
             }
+          />
+        ) : null}
+        {config.channelFilter ? (
+          <SelectDropdown
+            aria-label="Filter by sales channel"
+            value={channelFilter}
+            onChange={(event) => {
+              setChannelFilter(event.target.value);
+              setPage(1);
+            }}
+            options={ITEM_CHANNEL_FILTERS}
           />
         ) : null}
         <SelectDropdown

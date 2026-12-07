@@ -95,9 +95,8 @@ export default function AdminMetaCatalogPage() {
   }
 
   const setupNeeded = summary !== null && !summary.configured;
-
   return (
-    <section className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-5 p-4 sm:p-6">
       <header className="space-y-2">
         <p className="text-sm font-semibold text-primary">Sales channels</p>
         <h1 className="font-heading text-3xl font-bold">
@@ -226,6 +225,6 @@ export default function AdminMetaCatalogPage() {
           </section>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }
