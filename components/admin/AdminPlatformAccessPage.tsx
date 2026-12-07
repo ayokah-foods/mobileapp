@@ -68,7 +68,7 @@ function PlatformFrame({
   children: ReactNode;
 }) {
   return (
-    <section className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-5 p-4 sm:p-6">
       <header className="space-y-2">
         <p className="text-sm font-semibold text-primary">Platform & access</p>
         <h2 className="font-heading text-2xl font-bold text-foreground">
@@ -77,7 +77,7 @@ function PlatformFrame({
         <p className="max-w-3xl text-sm leading-6 text-muted">{description}</p>
       </header>
       {children}
-    </section>
+    </div>
   );
 }
 
@@ -1143,7 +1143,7 @@ export function AdminInvitationAcceptancePage({ token }: { token: string }) {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-surface p-4">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-5 p-4 sm:p-6">
       <form
         onSubmit={submit}
         className="w-full max-w-md space-y-5 rounded-3xl border border-border bg-background p-6 shadow-sm sm:p-8"
@@ -1191,6 +1191,6 @@ export function AdminInvitationAcceptancePage({ token }: { token: string }) {
           Return to sign in
         </a>
       </form>
-    </main>
+    </div>
   );
 }
