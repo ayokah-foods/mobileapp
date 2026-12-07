@@ -685,7 +685,7 @@ export default function SellerDashboardClientLayout({
         />
       )}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        <header className="ayokah-header sticky top-0 z-30 w-full">
+        <header className="ayokah-header sticky z-30 w-full">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
             <button
               type="button"

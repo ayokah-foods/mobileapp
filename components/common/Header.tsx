@@ -247,7 +247,7 @@ export function Header({
   return (
     <>
       <header
-        className="ayokah-header sticky top-0 z-40 w-full select-none"
+        className="ayokah-header sticky z-40 w-full select-none"
       >
         {/* African woven geometric accent ribbon */}
         <div className="ayokah-kente-strip" aria-hidden="true" />

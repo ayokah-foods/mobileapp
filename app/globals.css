@@ -227,6 +227,7 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    padding-top: env(safe-area-inset-top, 0px);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -446,9 +447,9 @@
       transition: none;
     }
   }
-  /* Safe-area aware sticky header */
+  /* Keep the page and sticky headers below Android/iOS system bars. */
   .ayokah-header {
-    padding-top: env(safe-area-inset-top);
+    top: env(safe-area-inset-top, 0px);
     background-color: var(--background);
     border-bottom: 1px solid var(--border);
   }
