@@ -27,6 +27,54 @@ const ORGANIZATION_JSON_LD = JSON.stringify({
       name: "Àyòkáh",
       url: SITE_URL,
       logo: `${SITE_URL}/android-chrome-512x512.png`,
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        "@id": `${SITE_URL}/#merchant-return-policy`,
+        applicableCountry: "GB",
+        returnPolicyCategory:
+          "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 7,
+        returnPolicyUrl: `${SITE_URL}/returns`,
+        description:
+          "Eligible non-perishable items may be returned within 7 days of delivery. Perishable or damaged items must be reported within 24 hours. Exceptions apply; see the full return policy.",
+      },
+      hasShippingService: {
+        "@type": "ShippingService",
+        "@id": `${SITE_URL}/#uk-shipping`,
+        name: "UK standard shipping",
+        description: "Flat £4 delivery per product shipment within the UK.",
+        fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
+        shippingConditions: [
+          {
+            "@type": "ShippingConditions",
+            shippingDestination: {
+              "@type": "DefinedRegion",
+              addressCountry: "GB",
+            },
+            shippingRate: {
+              "@type": "MonetaryAmount",
+              value: 4,
+              currency: "GBP",
+            },
+            transitTime: {
+              "@type": "ServicePeriod",
+              duration: {
+                "@type": "QuantitativeValue",
+                minValue: 1,
+                maxValue: 3,
+                unitCode: "DAY",
+              },
+              businessDays: [
+                "https://schema.org/Monday",
+                "https://schema.org/Tuesday",
+                "https://schema.org/Wednesday",
+                "https://schema.org/Thursday",
+                "https://schema.org/Friday",
+              ],
+            },
+          },
+        ],
+      },
     },
     {
       "@type": "WebSite",

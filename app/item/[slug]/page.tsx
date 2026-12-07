@@ -175,6 +175,13 @@ export default async function ListingDetailPage({
                 ? "https://schema.org/InStock"
                 : "https://schema.org/OutOfStock",
             itemCondition: "https://schema.org/NewCondition",
+            hasMerchantReturnPolicy: {
+              "@id": `${SITE_URL}/#merchant-return-policy`,
+            },
+            shippingDetails: {
+              "@type": "OfferShippingDetails",
+              hasShippingService: { "@id": `${SITE_URL}/#uk-shipping` },
+            },
           }
         : {}),
     },

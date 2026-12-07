@@ -19,7 +19,7 @@ import {
 export const metadata: Metadata = {
   title: "Shipping & Delivery Policy",
   description:
-    "Delivery timelines, dispatch cutoffs, local rider zones, domestic courier shipping, and international diaspora delivery rules on Àyòkáh Marketplace.",
+    "Delivery timelines, dispatch cutoffs, flat-rate UK product shipping, local rider zones, domestic courier shipping, and international diaspora delivery rules on Àyòkáh Marketplace.",
   alternates: {
     canonical: "/shipping",
   },
@@ -44,9 +44,9 @@ const SHIPPING_TIERS = [
     timeline: "1 – 3 Working Days",
     badge: "Tracked",
     description:
-      "Reliable tracked parcel delivery across the UK and domestic regions through vetted courier partners.",
+      "Reliable tracked parcel delivery across the UK through vetted courier partners. Standard UK product shipping is £4 per shipment.",
     points: [
-      "Calculated automatically at checkout by destination zone and total parcel weight.",
+      "The flat £4 UK product shipping rate applies per shipment.",
       "Full tracking reference provided as soon as the merchant hands over your parcel.",
     ],
     Icon: PackageCheck,
@@ -114,8 +114,8 @@ export default function ShippingPage() {
           </h1>
 
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
-            Transparent delivery windows, weight-based rates, and reliable
-            rider and courier networks—from local neighborhood stores to
+            Transparent delivery windows, flat-rate UK product shipping, and
+            reliable rider and courier networks—from local neighborhood stores to
             nationwide and diaspora doorsteps.
           </p>
 
@@ -156,8 +156,9 @@ export default function ShippingPage() {
             Estimated delivery timelines
           </h2>
           <p className="mt-2 text-sm text-muted">
-            Exact shipping options and costs are calculated automatically at
-            checkout based on your confirmed address and item weight.
+            Standard product shipping within the UK is £4 per shipment.
+            International delivery options and costs are shown at checkout
+            based on your confirmed address and parcel details.
           </p>
         </div>
 
