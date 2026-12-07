@@ -35,6 +35,15 @@ export const apiClient = axios.create({
 
 let refreshInFlight: Promise<AuthSession> | null = null;
 
+export function shouldBypassSessionAuth(url: string | undefined): boolean {
+  return (
+    url?.startsWith("/auth/") === true &&
+    url !== "/auth/session" &&
+    url !== "/auth/refresh-token/chat-device" &&
+    url !== "/auth/become-seller"
+  );
+}
+
 export function getDeviceCountryCode(): string | undefined {
   if (typeof navigator === "undefined") return undefined;
   for (const language of navigator.languages ?? [navigator.language]) {
@@ -55,13 +64,7 @@ apiClient.interceptors.request.use(async (config) => {
     config.headers.set("X-Auth-Transport", "cookie");
   }
 
-  if (
-    config.url?.startsWith("/auth/") &&
-    config.url !== "/auth/session" &&
-    config.url !== "/auth/refresh-token/chat-device"
-  ) {
-    return config;
-  }
+  if (shouldBypassSessionAuth(config.url)) return config;
 
   if (!config.headers.has("X-Country-Code")) {
     let session: AuthSession | null = null;
@@ -93,9 +96,9 @@ apiClient.interceptors.response.use(
       error.response?.status !== 401 ||
       !error.config ||
       error.config._authRetried ||
-      (error.config.url?.startsWith("/auth/") &&
-        error.config.url !== "/auth/session" &&
-        error.config.url !== "/auth/refresh-token/chat-device")
+      shouldBypassSessionAuth(error.config.url) ||
+      error.config.url === "/auth/refresh-token" ||
+      error.config.url === "/auth/refresh-token/chat-device"
     ) {
       return Promise.reject(error);
     }
