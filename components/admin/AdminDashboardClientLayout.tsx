@@ -143,11 +143,15 @@ const adminNavigation: AdminNavItem[] = [
     ],
   },
   {
-    label: "Facebook & Instagram",
+    label: "Sales channels",
     href: "/admin/channels/meta",
     icon: Share2,
     module: "integrations",
-    badge: "Coming soon",
+    children: [
+      { label: "Facebook & Instagram", href: "/admin/channels/meta" },
+      { label: "Microsoft Shopping", href: "/admin/channels/microsoft" },
+      { label: "Pinterest", href: "/admin/channels/pinterest" },
+    ],
   },
   {
     label: "Reports",
