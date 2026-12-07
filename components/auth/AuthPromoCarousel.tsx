@@ -87,14 +87,12 @@ export function AuthPromoCarousel() {
           <div className="auth-promo-panel__shade" aria-hidden="true" />
           <div className="auth-promo-panel__content">
             <div className="auth-promo-panel__copy">
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary-foreground/80">
-                Made for makers and merchants
-              </p>
-              <h2 className="mt-4 max-w-xl font-heading text-3xl font-bold leading-tight text-primary-foreground sm:text-4xl lg:text-5xl">
+
+              <h2 hidden className="mt-4 max-w-xl font-heading text-3xl font-bold leading-tight text-primary-foreground sm:text-4xl lg:text-5xl">
                 {activeSlide.title}
               </h2>
               {activeSlide.description ? (
-                <p className="mt-4 max-w-lg text-sm leading-6 text-primary-foreground/90 sm:text-base">
+                <p hidden className="mt-4 max-w-lg text-sm leading-6 text-primary-foreground/90 sm:text-base">
                   {activeSlide.description}
                 </p>
               ) : null}
