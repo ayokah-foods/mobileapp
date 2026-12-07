@@ -25,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
           "/verify-email",
           "/verify-otp",
           "/wishlist",
+          "/v2/auth"
         ],
       },
     ],
