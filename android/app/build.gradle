@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+def releaseSigningProperties = [
+    'AYOKAH_RELEASE_STORE_FILE'    : providers.gradleProperty('AYOKAH_RELEASE_STORE_FILE').orNull,
+    'AYOKAH_RELEASE_STORE_PASSWORD': providers.gradleProperty('AYOKAH_RELEASE_STORE_PASSWORD').orNull,
+    'AYOKAH_RELEASE_KEY_ALIAS'     : providers.gradleProperty('AYOKAH_RELEASE_KEY_ALIAS').orNull,
+    'AYOKAH_RELEASE_KEY_PASSWORD'  : providers.gradleProperty('AYOKAH_RELEASE_KEY_PASSWORD').orNull,
+]
+def releaseSigningConfigured = releaseSigningProperties.values().every { it?.trim() }
+
 android {
     namespace = "co.uk.ayokah.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +15,8 @@ android {
         applicationId "co.uk.ayokah.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,11 +24,47 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            release {
+               storeFile file(releaseSigningProperties['AYOKAH_RELEASE_STORE_FILE'])
+               storePassword releaseSigningProperties['AYOKAH_RELEASE_STORE_PASSWORD']
+               keyAlias releaseSigningProperties['AYOKAH_RELEASE_KEY_ALIAS']
+               keyPassword releaseSigningProperties['AYOKAH_RELEASE_KEY_PASSWORD']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigningConfigured) {
+               signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+def validateReleaseSigningTask = tasks.register("validateReleaseSigning") {
+    doLast {
+        def missingProperties = releaseSigningProperties.findAll { name, value ->
+            !value?.trim()
+        }.keySet()
+        if (!missingProperties.isEmpty()) {
+            throw new GradleException(
+               "Release signing is not configured. Add ${missingProperties.join(', ')} to ~/.gradle/gradle.properties."
+            )
+        }
+        def keystore = file(releaseSigningProperties['AYOKAH_RELEASE_STORE_FILE'])
+        if (!keystore.isFile()) {
+            throw new GradleException("Release keystore not found: ${keystore}")
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        dependsOn(validateReleaseSigningTask)
     }
 }
 

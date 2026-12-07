@@ -18,6 +18,8 @@ export async function GET() {
             components: [
               { "/": "/callback/google" },
               { "/": "/callback/linkedin" },
+              { "/": "/auth/google/callback" },
+              { "/": "/auth/linkedin/callback" },
             ],
           },
         ],

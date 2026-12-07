@@ -8,6 +8,8 @@ import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 const OAUTH_CALLBACK_PATHS = new Set([
   "/callback/google",
   "/callback/linkedin",
+  "/auth/google/callback",
+  "/auth/linkedin/callback",
 ]);
 
 export function NativeOAuthRedirectHandler() {
