@@ -8,7 +8,7 @@ import {
 } from "@/services/listings";
 import type { RootCategory } from "@/services/categories";
 
-const ROW_SIZE = 10;
+const ROW_SIZE = 6;
 
 interface CategoryRow {
   category: RootCategory;

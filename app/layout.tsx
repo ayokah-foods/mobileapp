@@ -196,6 +196,7 @@ export default async function RootLayout({
       className={`${elmsSans.variable} ${bricolageGrotesque.variable} h-full antialiased`}
     >
       <head>
+        <link rel="preconnect" href="https://res.cloudinary.com" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: ORGANIZATION_JSON_LD }}
