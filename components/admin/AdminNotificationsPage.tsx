@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import Link from "next/link";
 import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ChangeEvent, type FormEvent } from "react";
@@ -62,6 +63,17 @@ function deviceName(deviceType: AdminNotificationDevice["device_type"]) {
       unknown: "Other device",
     }[deviceType] ?? "Other device"
   );
+}
+
+function userProfileHref(device: AdminNotificationDevice) {
+  if (device.user_id == null) return null;
+  if (device.user_role === "seller") {
+    return `/admin/people/sellers/${device.user_id}`;
+  }
+  if (device.user_role === "customer") {
+    return `/admin/people/customers/${device.user_id}`;
+  }
+  return null;
 }
 
 export function AdminNotificationsPage() {
@@ -151,6 +163,24 @@ export function AdminNotificationsPage() {
   }
 
   const columns: DataTableColumn<AdminNotificationDevice>[] = [
+    {
+      key: "user",
+      header: "User",
+      cell: (device) => {
+        const href = userProfileHref(device);
+        const name = device.user_name ?? "Not linked to an account";
+        return href ? (
+          <Link
+            href={href}
+            className="font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            {name}
+          </Link>
+        ) : (
+          <span>{name}</span>
+        );
+      },
+    },
     {
       key: "device",
       header: "Device",

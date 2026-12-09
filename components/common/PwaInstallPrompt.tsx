@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { markPwaInstallPromptHandled } from "@/hooks/useEngagementPromptState";
+import { isIosDevice, isStandalonePwa } from "@/lib/pwaSupport";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -13,14 +14,6 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISSED_KEY = "ayokah:pwa-install-dismissed";
 const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-
-function isStandalone() {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    ("standalone" in navigator &&
-      Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
-  );
-}
 
 function wasRecentlyDismissed() {
   const value = window.localStorage.getItem(DISMISSED_KEY);
@@ -40,7 +33,7 @@ export function PwaInstallPrompt({
   useEffect(() => {
     if (
       Capacitor.isNativePlatform() ||
-      isStandalone()
+      isStandalonePwa()
     ) {
       markPwaInstallPromptHandled();
       return;
@@ -68,10 +61,7 @@ export function PwaInstallPrompt({
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
     window.addEventListener("appinstalled", handleInstalled);
 
-    const isIos =
-      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const iosTimer = isIos
+    const iosTimer = isIosDevice()
       ? window.setTimeout(() => setShowIosInstructions(true), 0)
       : null;
 

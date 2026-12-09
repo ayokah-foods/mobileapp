@@ -130,6 +130,9 @@ export interface AdminNotificationDevice {
   device_type: string;
   registered_at: string | null;
   last_seen_at: string | null;
+  user_id: number | null;
+  user_name: string | null;
+  user_role: string | null;
 }
 
 export interface AdminNotificationDevicePage {

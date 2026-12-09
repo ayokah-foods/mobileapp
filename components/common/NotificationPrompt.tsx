@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
+import {
+  isIosHomeScreenApp,
+  requiresIosHomeScreenInstall,
+} from "@/lib/pwaSupport";
 import { AUTH_SESSION_UPDATED_EVENT } from "@/services/authSession";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import {
@@ -134,6 +138,12 @@ async function registerNativeDevice(requestPermission: boolean, userId?: number,
 }
 
 async function registerWebDevice(requestPermission: boolean, userId?: number, intent?: string) {
+  if (requiresIosHomeScreenInstall()) {
+    throw new Error(
+      "On iPhone and iPad, add Àyòkáh to your Home Screen and open the installed app to enable notifications (iOS/iPadOS 16.4 or later).",
+    );
+  }
+
   if (!("Notification" in window) || !("serviceWorker" in navigator)) {
     throw new Error("Push notifications are not supported by this browser.");
   }
@@ -229,16 +239,25 @@ export function NotificationPrompt({
     readPreference,
     () => null,
   );
+  const isNativeApp = Capacitor.isNativePlatform();
+  const needsIosHomeScreenInstall =
+    !isNativeApp && requiresIosHomeScreenInstall();
+  const isInstalledIosApp = !isNativeApp && isIosHomeScreenApp();
+  const notificationPromptReady = autoPromptReady || isInstalledIosApp;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState<PromptStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const automaticRegistrationStarted = useRef(false);
   const isOpen =
-    (preference === null && autoPromptReady) || settingsOpen;
+    (preference === null && notificationPromptReady) || settingsOpen;
   const hasSavedToken = hydrated && Boolean(window.localStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
-    if (preference !== "enabled" || automaticRegistrationStarted.current) {
+    if (
+      needsIosHomeScreenInstall ||
+      preference !== "enabled" ||
+      automaticRegistrationStarted.current
+    ) {
       return;
     }
 
@@ -249,10 +268,11 @@ export function NotificationPrompt({
       setStatus("error");
       setSettingsOpen(true);
     });
-  }, [preference, currentUser?.id]);
+  }, [needsIosHomeScreenInstall, preference, currentUser?.id]);
 
   useEffect(() => {
     const onSessionUpdated = () => {
+      if (needsIosHomeScreenInstall) return;
       const token = window.localStorage.getItem(TOKEN_KEY);
       if (readPreference() !== "enabled" || !token) return;
       const deviceType = Capacitor.isNativePlatform()
@@ -270,11 +290,16 @@ export function NotificationPrompt({
     };
     window.addEventListener(AUTH_SESSION_UPDATED_EVENT, onSessionUpdated);
     return () => window.removeEventListener(AUTH_SESSION_UPDATED_EVENT, onSessionUpdated);
-  }, []);
+  }, [needsIosHomeScreenInstall]);
 
   useEffect(() => {
     const token = window.localStorage.getItem(TOKEN_KEY);
-    if (preference !== "enabled" || !token || !currentUser?.id) return;
+    if (
+      needsIosHomeScreenInstall ||
+      preference !== "enabled" ||
+      !token ||
+      !currentUser?.id
+    ) return;
     const deviceType = Capacitor.isNativePlatform()
       ? Capacitor.getPlatform()
       : "web";
@@ -287,7 +312,7 @@ export function NotificationPrompt({
       setStatus("error");
       setSettingsOpen(true);
     });
-  }, [currentUser?.id, preference]);
+  }, [currentUser?.id, needsIosHomeScreenInstall, preference]);
 
   const enableNotifications = async () => {
     setStatus("working");
@@ -333,9 +358,9 @@ export function NotificationPrompt({
     setErrorMessage("");
   };
 
-  if (!hydrated) return null;
+  if (!hydrated || needsIosHomeScreenInstall) return null;
   if (preference === "enabled" && !settingsOpen) return null;
-  if (preference === null && !autoPromptReady) return null;
+  if (preference === null && !notificationPromptReady) return null;
 
   return (
     <>
