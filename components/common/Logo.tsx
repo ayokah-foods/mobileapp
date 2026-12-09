@@ -32,7 +32,7 @@ export function Logo({
         className="shrink-0 bg-background flex items-center justify-center overflow-hidden"
       >
         <Image
-          src="/apple-touch-icon.png"
+          src="/brand-icon-112.webp"
           alt="Àyòkáh"
           width={s.icon}
           height={s.icon}

@@ -16,7 +16,7 @@ import {
 
 const ROTATION_INTERVAL_MS = 5000;
 const SWIPE_THRESHOLD_PX = 50;
-const HERO_IMAGE_WIDTHS = [640, 960, 1280, 1440] as const;
+const HERO_IMAGE_WIDTHS = [320, 480, 640, 720, 800, 960, 1280, 1440] as const;
 const HERO_IMAGE_SIZES =
   "(min-width: 1280px) 1232px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)";
 
@@ -39,6 +39,18 @@ export function HeroCarousel({
 
   const count = slides.length;
   const current = count ? activeIndex % count : 0;
+  const firstSlide = slides[0];
+  const firstMobileImageUrl = firstSlide
+    ? firstSlide.image_mobile_url ?? firstSlide.image_url
+    : undefined;
+  const firstMobileSrcSet = cloudinaryResponsiveSrcSet(
+    firstMobileImageUrl,
+    HERO_IMAGE_WIDTHS,
+  );
+  const firstDesktopSrcSet = cloudinaryResponsiveSrcSet(
+    firstSlide?.image_url,
+    HERO_IMAGE_WIDTHS,
+  );
   const go = useCallback(
     (index: number) => {
       if (count) setActiveIndex((index + count) % count);
@@ -109,6 +121,34 @@ export function HeroCarousel({
       onMouseLeave={() => !drag.current && setPaused(false)}
       onKeyDown={onKeyDown}
     >
+      {firstSlide && firstMobileImageUrl && (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            href={
+              cloudinaryThumbnail(firstMobileImageUrl, 1280) ??
+              firstMobileImageUrl
+            }
+            imageSrcSet={firstMobileSrcSet}
+            imageSizes={HERO_IMAGE_SIZES}
+            media="(max-width: 639px)"
+            fetchPriority="high"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={
+              cloudinaryThumbnail(firstSlide.image_url, 1280) ??
+              firstSlide.image_url
+            }
+            imageSrcSet={firstDesktopSrcSet}
+            imageSizes={HERO_IMAGE_SIZES}
+            media="(min-width: 640px)"
+            fetchPriority="high"
+          />
+        </>
+      )}
       <div
         ref={viewport}
         className="overflow-hidden rounded-2xl bg-surface touch-pan-y"
