@@ -222,6 +222,8 @@ export interface SellerListing {
   description: string | null;
   type: "product" | "service";
   status: SellerListingStatus;
+  google_enabled: boolean;
+  google_status: string;
   regular_price: number;
   sales_price: number | null;
   currency: string;

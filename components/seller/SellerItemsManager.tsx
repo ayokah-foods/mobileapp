@@ -10,6 +10,7 @@ import type { MediaUploadProgress } from "@/services/cloudinaryUploads";
 import SellerItemsTable, {
   type SellerItemAction,
 } from "@/components/seller/SellerItemsTable";
+import { saveSellerGoogleProduct } from "@/services/googleMerchant";
 import {
   deleteSellerListing,
   fetchGlobalAttributes,
@@ -91,6 +92,7 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const [activeAction, setActiveAction] = useState<SellerItemAction | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [googleSavingId, setGoogleSavingId] = useState<number | null>(null);
   const [uploadProgress, setUploadProgress] =
     useState<MediaUploadProgress | null>(null);
   const [uploadedMediaImages, setUploadedMediaImages] = useState<
@@ -277,6 +279,48 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
     }
   }
 
+  async function toggleGoogleProduct(listingId: number, enabled: boolean) {
+    setGoogleSavingId(listingId);
+    try {
+      const updated = await saveSellerGoogleProduct(listingId, {
+        google_enabled: enabled,
+      });
+      setItems((current) =>
+        current.map((item) =>
+          item.id === listingId
+            ? {
+                ...item,
+                google_enabled: updated.google_enabled,
+                google_status: updated.google_status,
+              }
+            : item,
+        ),
+      );
+      setActiveAction((current) =>
+        current?.listing.id === listingId
+          ? {
+              ...current,
+              listing: {
+                ...current.listing,
+                google_enabled: updated.google_enabled,
+                google_status: updated.google_status,
+              },
+            }
+          : current,
+      );
+      toast.success(
+        enabled
+          ? "Item selected for Ayokah’s next Google Merchant sync."
+          : "Item removed from Ayokah’s next Google Merchant sync.",
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      throw error;
+    } finally {
+      setGoogleSavingId(null);
+    }
+  }
+
   return (
     <>
       <SellerItemsTable
@@ -317,6 +361,8 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
           setReloadKey((current) => current + 1);
         }}
         onAction={openAction}
+        googleSavingId={googleSavingId}
+        onGoogleToggle={toggleGoogleProduct}
       />
       {activeAction && (
         <SellerItemActionDialog
@@ -329,6 +375,8 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
           uploadProgress={uploadProgress}
           onClose={closeAction}
           onSubmit={submitAction}
+          googleSaving={googleSavingId === activeAction.listing.id}
+          onGoogleToggle={toggleGoogleProduct}
         />
       )}
     </>

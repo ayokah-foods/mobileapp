@@ -50,6 +50,8 @@ interface SellerItemsTableProps {
   onPageChange: (page: number) => void;
   onRetry: () => void;
   onAction: (action: SellerItemAction) => void;
+  googleSavingId: number | null;
+  onGoogleToggle: (listingId: number, enabled: boolean) => Promise<void>;
 }
 
 const statusOptions = [
@@ -156,6 +158,8 @@ export default function SellerItemsTable({
   onPageChange,
   onRetry,
   onAction,
+  googleSavingId,
+  onGoogleToggle,
 }: SellerItemsTableProps) {
   const isOverview = mode === "overview";
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -226,19 +230,20 @@ export default function SellerItemsTable({
               <th scope="col" className="px-4 py-3">Price</th>
               <th scope="col" className="px-4 py-3">Stock</th>
               <th scope="col" className="px-4 py-3">Variations</th>
+              <th scope="col" className="px-4 py-3">Google</th>
               <th scope="col" className="px-4 py-3 text-right sm:px-5">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {isLoading ? (
               <tr>
-                <td colSpan={7} className="px-5 py-12 text-center text-muted">
+                <td colSpan={8} className="px-5 py-12 text-center text-muted">
                   Loading your items…
                 </td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan={7} className="px-5 py-10 text-center">
+                <td colSpan={8} className="px-5 py-10 text-center">
                   <p role="alert" className="text-sm text-tertiary">{error}</p>
                   <button
                     type="button"
@@ -251,7 +256,7 @@ export default function SellerItemsTable({
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-5 py-12 text-center">
+                <td colSpan={8} className="px-5 py-12 text-center">
                   <Package size={28} className="mx-auto text-muted" aria-hidden="true" />
                   <p className="mt-3 font-medium text-foreground">
                     {isOverview ? "No items yet" : "No items found"}
@@ -385,6 +390,35 @@ export default function SellerItemsTable({
                     </td>
                     <td className="max-w-52 px-4 py-3 text-xs text-muted">
                       <span className="line-clamp-2">{getVariationSummary(item)}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.type === "product" ? (
+                        <div className="space-y-1">
+                          <button
+                            type="button"
+                            disabled={googleSavingId === item.id}
+                            aria-pressed={item.google_enabled}
+                            onClick={() =>
+                              void onGoogleToggle(item.id, !item.google_enabled)
+                                .catch(() => undefined)
+                            }
+                            className="inline-flex min-h-9 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-foreground hover:bg-surface disabled:opacity-50"
+                          >
+                            {googleSavingId === item.id
+                              ? "Saving…"
+                              : item.google_enabled
+                                ? "Selected"
+                                : "Send to Google"}
+                          </button>
+                          {item.google_enabled && (
+                            <p className="text-[11px] capitalize text-muted">
+                              {item.google_status.replaceAll("_", " ")}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted">Products only</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 sm:px-5">
                       <div className="flex justify-end gap-1.5">

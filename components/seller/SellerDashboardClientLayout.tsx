@@ -166,6 +166,11 @@ const sellerNavigation: SellerNavItem[] = [
         icon: Share2,
         badge: "Coming soon",
       },
+      {
+        label: "Google Shopping",
+        href: "/seller/channels/google",
+        icon: Share2,
+      },
     ],
   },
    {

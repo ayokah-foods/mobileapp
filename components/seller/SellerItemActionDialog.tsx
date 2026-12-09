@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
+import { Checkbox } from "@/components/common/Checkbox";
 import { InputGroup } from "@/components/common/InputGroup";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
@@ -81,8 +82,10 @@ interface SellerItemActionDialogProps {
   attributesError: string | null;
   isSaving: boolean;
   uploadProgress: MediaUploadProgress | null;
+  googleSaving: boolean;
   onClose: () => void;
   onSubmit: (submission: SellerItemActionSubmission) => void;
+  onGoogleToggle: (listingId: number, enabled: boolean) => Promise<void>;
 }
 
 const listingStatusOptions = [
@@ -283,9 +286,14 @@ export default function SellerItemActionDialog({
   attributesError,
   isSaving,
   uploadProgress,
+  googleSaving,
   onClose,
   onSubmit,
+  onGoogleToggle,
 }: SellerItemActionDialogProps) {
+  const [googleEnabled, setGoogleEnabled] = useState(
+    action.listing.google_enabled,
+  );
   const [title, setTitle] = useState(action.listing.title);
   const [regularPrice, setRegularPrice] = useState(
     formatPriceDraft(String(action.listing.regular_price)),
@@ -1450,6 +1458,28 @@ export default function SellerItemActionDialog({
                 />
                 Notify interested buyers about this listing
               </label>
+              {listing.type === "product" && (
+                <section className="space-y-2 rounded-xl border border-border bg-surface/50 p-4">
+                  <h3 className="font-semibold text-foreground">
+                    Google Merchant Center
+                  </h3>
+                  <Checkbox
+                    label="Send this product to Google"
+                    description="Ayokah’s administrator sends selected products to the Ayokah Merchant Center account."
+                    checked={googleEnabled}
+                    disabled={googleSaving || isSaving}
+                    onChange={(event) => {
+                      const enabled = event.target.checked;
+                      void onGoogleToggle(listing.id, enabled)
+                        .then(() => setGoogleEnabled(enabled))
+                        .catch(() => undefined);
+                    }}
+                  />
+                  <p className="text-xs capitalize text-muted">
+                    Status: {listing.google_status.replaceAll("_", " ")}
+                  </p>
+                </section>
+              )}
             </section>
 
             <div className="flex justify-end gap-3 border-t border-border pt-4">
