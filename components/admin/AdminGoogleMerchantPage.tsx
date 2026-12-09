@@ -59,7 +59,7 @@ export default function AdminGoogleMerchantPage() {
       const result = await syncAdminGoogleMerchant();
       const message =
         result.error_count > 0
-          ? `${result.error_count} products need attention. Check each seller’s Google product settings and try again.`
+          ? `${result.error_count} products failed to sync. See the error details below and ask the seller to review their Google product settings.`
           : result.item_count === 0
             ? "No selected product changes needed to be sent."
             : `${result.item_count} product inputs were sent to Google Merchant Center. Google may take several minutes to process them.`;
@@ -164,6 +164,51 @@ export default function AdminGoogleMerchantPage() {
               </p>
             </article>
           </section>
+
+          {summary.error_items.length > 0 && (
+            <section
+              className="space-y-3 rounded-2xl border border-tertiary/30 bg-tertiary/5 p-5"
+              aria-labelledby="google-merchant-errors-heading"
+            >
+              <div>
+                <h2
+                  id="google-merchant-errors-heading"
+                  className="font-heading text-lg font-bold"
+                >
+                  Products that need attention
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  These are the latest errors returned while building or
+                  sending product data. Sellers can review the same reason in
+                  their Google product settings.
+                </p>
+              </div>
+              <ul className="space-y-3">
+                {summary.error_items.map((item) => (
+                  <li
+                    key={item.listing_id}
+                    className="rounded-xl border border-border bg-background p-4"
+                  >
+                    <p className="font-semibold">
+                      {item.title} <span className="text-muted">#{item.listing_id}</span>
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Seller: {item.seller_name ?? "Unknown"}
+                    </p>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-tertiary">
+                      {item.error}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              {summary.error_items_truncated && (
+                <p className="text-sm text-muted">
+                  Showing the 100 most recent errors of{" "}
+                  {summary.items_with_errors}.
+                </p>
+              )}
+            </section>
+          )}
 
           <section className="space-y-4 rounded-2xl border border-border bg-background p-5 sm:p-6">
             <div>

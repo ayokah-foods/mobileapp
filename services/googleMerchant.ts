@@ -42,6 +42,15 @@ export interface GoogleMerchantSummary {
   ready_items: number;
   items_with_errors: number;
   last_sync_at: string | null;
+  error_items: GoogleMerchantProductError[];
+  error_items_truncated: boolean;
+}
+
+export interface GoogleMerchantProductError {
+  listing_id: number;
+  title: string;
+  seller_name: string | null;
+  error: string;
 }
 
 export async function fetchSellerGoogleProducts(
