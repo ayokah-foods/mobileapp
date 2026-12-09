@@ -97,6 +97,26 @@ test("token rotation unbinds the old guest token before binding the new one", as
   ]);
 });
 
+test("authenticated notification devices are linked to their user", async () => {
+  await clearAuthSession();
+  browser.localStorage.clear();
+  browser.localStorage.setItem("ayokah_push_preference", "enabled");
+  const requests = [];
+  apiClient.defaults.adapter = async (config) => {
+    requests.push({ method: config.method, url: config.url, body: JSON.parse(config.data) });
+    return response(config);
+  };
+
+  await saveDeviceToken("account-token", "android", 42);
+
+  assert.deepEqual(
+    requests
+      .filter(({ url }) => url === "/auth/push-subscriptions")
+      .map(({ method, body }) => [method, body.fcm_token]),
+    [["post", "account-token"]],
+  );
+});
+
 test("opting out during token refresh removes the new subscription without rebinding", async () => {
   await clearAuthSession();
   browser.localStorage.clear();

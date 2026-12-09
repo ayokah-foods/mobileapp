@@ -6,11 +6,29 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import { getWebMessaging } from "@/components/common/NotificationPrompt";
-import { serviceChatEnabled } from "@/services/serviceChat";
 import { PUSH_CHANGE_EVENT, PUSH_PREFERENCE_KEY, saveDeviceToken } from "@/services/serviceChatNotifications";
 
-function isChatNotification(data: unknown): boolean {
-  return typeof data === "object" && data !== null && "type" in data && data.type === "service_chat";
+function notificationPath(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null || !("type" in data)) {
+    return undefined;
+  }
+  if (data.type === "service_chat") return "/chat";
+  if (
+    data.type === "wishlist_recommendation" &&
+    "url" in data &&
+    typeof data.url === "string" &&
+    data.url.startsWith("/item/") &&
+    !data.url.startsWith("//")
+  ) {
+    return data.url;
+  }
+  return undefined;
+}
+
+function notificationPayload(path: string) {
+  return path === "/chat"
+    ? { type: "service_chat" }
+    : { type: "wishlist_recommendation", url: path };
 }
 
 export function NativeChatNotifications() {
@@ -18,7 +36,6 @@ export function NativeChatNotifications() {
   const { currentUser } = useMarketplaceCommerce();
 
   useEffect(() => {
-    if (!serviceChatEnabled) return;
     let active = true;
     const listeners: PluginListenerHandle[] = [];
     let stopWeb: (() => void) | undefined;
@@ -34,18 +51,28 @@ export function NativeChatNotifications() {
       const messaging = await getWebMessaging();
       if (!active || generation !== webGeneration) return;
       stopWeb = onMessage(messaging, (payload) => {
-        if (!isChatNotification(payload.data) ||
-            window.localStorage.getItem(PUSH_PREFERENCE_KEY) !== "enabled") return;
+        const path = notificationPath(payload.data);
+        if (
+          !path ||
+          window.localStorage.getItem(PUSH_PREFERENCE_KEY) !== "enabled"
+        ) return;
         void navigator.serviceWorker.getRegistration("/").then(async (registration) => {
           if (!registration) throw new Error("Notification service worker is unavailable.");
-          await registration.showNotification("New service message", {
-            body: "You have a new message. Open Àyòkáh to view it.",
-            icon: "/android-chrome-192x192.png",
-            data: { type: "service_chat" },
-          });
+          const isChat = path === "/chat";
+          await registration.showNotification(
+            isChat ? "New service message" : payload.notification?.title || "Wishlist reminder",
+            {
+              body: isChat
+                ? "You have a new message. Open Àyòkáh to view it."
+                : payload.notification?.body ||
+                  "Take another look at an item in your wishlist.",
+              icon: "/android-chrome-192x192.png",
+              data: { ...payload.data, url: path },
+            },
+          );
         }).catch((error: unknown) => {
-          console.error("Could not display a chat notification.", error);
-          toast.error("Could not display a chat notification.");
+          console.error("Could not display a notification.", error);
+          toast.error("Could not display a notification.");
         });
       });
     }
@@ -56,7 +83,8 @@ export function NativeChatNotifications() {
       }
       const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
       const action = await FirebaseMessaging.addListener("notificationActionPerformed", ({ notification }) => {
-        if (isChatNotification(notification.data)) router.push("/chat");
+        const path = notificationPath(notification.data);
+        if (path) router.push(path);
       });
       if (!active) {
         await action.remove();
@@ -78,7 +106,8 @@ export function NativeChatNotifications() {
       if (Capacitor.getPlatform() === "android") {
         const { LocalNotifications } = await import("@capacitor/local-notifications");
         const localAction = await LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
-          if (isChatNotification(notification.extra)) router.push("/chat");
+          const path = notificationPath(notification.extra);
+          if (path) router.push(path);
         });
         if (!active) {
           await localAction.remove();
@@ -86,7 +115,8 @@ export function NativeChatNotifications() {
         }
         listeners.push(localAction);
         const received = await FirebaseMessaging.addListener("notificationReceived", ({ notification }) => {
-          if (!isChatNotification(notification.data) ||
+          const path = notificationPath(notification.data);
+          if (!path ||
               document.visibilityState !== "visible" ||
               window.localStorage.getItem(PUSH_PREFERENCE_KEY) !== "enabled") return;
           void (async () => {
@@ -95,11 +125,16 @@ export function NativeChatNotifications() {
               throw new Error("Notification permission is not granted.");
             }
             const id = crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
+            const isChat = path === "/chat";
             await LocalNotifications.schedule({ notifications: [{
               id,
-              title: "New service message",
-              body: "You have a new message. Open Àyòkáh to view it.",
-              extra: { type: "service_chat" },
+              title: isChat
+                ? "New service message"
+                : notification.title || "Wishlist reminder",
+              body: isChat
+                ? "You have a new message. Open Àyòkáh to view it."
+                : notification.body || "Take another look at an item in your wishlist.",
+              extra: notificationPayload(path),
               isExactNotification: false,
             }] });
           })().catch((error: unknown) => {
@@ -115,14 +150,14 @@ export function NativeChatNotifications() {
       }
     }
     void setup().catch((error: unknown) => {
-      console.error("Could not listen for chat notifications.", error);
-      toast.error("Chat notification handling is unavailable.");
+      console.error("Could not listen for notifications.", error);
+      toast.error("Notification handling is unavailable.");
     });
     const preferenceChanged = () => {
       if (Capacitor.isNativePlatform()) return;
       void setupWeb().catch((error: unknown) => {
-        console.error("Could not listen for chat notifications.", error);
-        toast.error("Chat notification handling is unavailable.");
+        console.error("Could not listen for notifications.", error);
+        toast.error("Notification handling is unavailable.");
       });
     };
     window.addEventListener(PUSH_CHANGE_EVENT, preferenceChanged);

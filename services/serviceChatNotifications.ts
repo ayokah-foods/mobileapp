@@ -157,6 +157,23 @@ export function newNotificationIntent() {
   return intent;
 }
 
+export async function bindWishlistPushAccount(
+  token: string,
+  deviceType: string,
+  knownUserId?: number,
+) {
+  const session = await getAuthSession();
+  if (!(knownUserId ?? session?.user?.id)) return;
+  await apiClient.post("/auth/push-subscriptions", {
+    fcm_token: token,
+    device_type: deviceType,
+    device_meta: {
+      platform: deviceType,
+      language: navigator.language.slice(0, 100),
+    },
+  });
+}
+
 export async function saveDeviceToken(token: string, deviceType: string, userId?: number, intent?: string) {
   await withChatDeviceLock(async ({ unbindDevices, bindAccount, bindGuest }) => {
     if (intent ? window.localStorage.getItem(INTENT_KEY) !== intent :
@@ -178,6 +195,7 @@ export async function saveDeviceToken(token: string, deviceType: string, userId?
       device_type: deviceType,
       device_meta: { platform: deviceType, language: navigator.language.slice(0, 100) },
     });
+    await bindWishlistPushAccount(token, deviceType, userId);
     window.localStorage.setItem(PUSH_TOKEN_KEY, token);
     if (intent) {
       if (window.localStorage.getItem(INTENT_KEY) !== intent) {

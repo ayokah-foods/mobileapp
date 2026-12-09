@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { AUTH_SESSION_UPDATED_EVENT } from "@/services/authSession";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import {
+  bindWishlistPushAccount,
   bindChatAccount,
   disableNotificationDelivery,
   newNotificationIntent,
@@ -254,9 +255,15 @@ export function NotificationPrompt({
     const onSessionUpdated = () => {
       const token = window.localStorage.getItem(TOKEN_KEY);
       if (readPreference() !== "enabled" || !token) return;
-      void bindChatAccount(token).catch((error: unknown) => {
-        console.error("Could not enable chat notifications.", error);
-        setErrorMessage("Could not enable chat notifications for this account.");
+      const deviceType = Capacitor.isNativePlatform()
+        ? Capacitor.getPlatform()
+        : "web";
+      void Promise.all([
+        bindWishlistPushAccount(token, deviceType),
+        bindChatAccount(token),
+      ]).catch((error: unknown) => {
+        console.error("Could not link notifications to this account.", error);
+        setErrorMessage("Could not enable notifications for this account.");
         setStatus("error");
         setSettingsOpen(true);
       });
@@ -268,9 +275,15 @@ export function NotificationPrompt({
   useEffect(() => {
     const token = window.localStorage.getItem(TOKEN_KEY);
     if (preference !== "enabled" || !token || !currentUser?.id) return;
-    void bindChatAccount(token, currentUser.id).catch((error: unknown) => {
-      console.error("Could not enable chat notifications.", error);
-      setErrorMessage("Could not enable chat notifications for this account.");
+    const deviceType = Capacitor.isNativePlatform()
+      ? Capacitor.getPlatform()
+      : "web";
+    void Promise.all([
+      bindWishlistPushAccount(token, deviceType, currentUser.id),
+      bindChatAccount(token, currentUser.id),
+    ]).catch((error: unknown) => {
+      console.error("Could not link notifications to this account.", error);
+      setErrorMessage("Could not enable notifications for this account.");
       setStatus("error");
       setSettingsOpen(true);
     });
