@@ -58,6 +58,11 @@ export interface LoginCredentials {
   password: string;
 }
 
+export interface OAuthRegistrationPhone {
+  phone: string;
+  country_iso: string;
+}
+
 export interface LoginResponse extends AuthSession {
   user: {
     id: number;
@@ -275,10 +280,12 @@ export async function getLinkedInOAuthConfig(): Promise<LinkedInOAuthConfig> {
 
 export async function loginWithLinkedIn(
   code: string,
+  registrationPhone?: OAuthRegistrationPhone,
 ): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>("/auth/linkedin", {
     code,
     role: "customer",
+    ...registrationPhone,
   });
   return data;
 }
@@ -288,10 +295,14 @@ export async function getGoogleOAuthConfig(): Promise<GoogleOAuthConfig> {
   return data;
 }
 
-export async function loginWithGoogle(token: string): Promise<LoginResponse> {
+export async function loginWithGoogle(
+  token: string,
+  registrationPhone?: OAuthRegistrationPhone,
+): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>("/auth/google", {
     token,
     role: "customer",
+    ...registrationPhone,
   });
   return data;
 }
@@ -300,12 +311,14 @@ export async function loginWithGoogleCode(
   code: string,
   codeVerifier: string,
   nonce: string,
+  registrationPhone?: OAuthRegistrationPhone,
 ): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>("/auth/google", {
     code,
     code_verifier: codeVerifier,
     nonce,
     role: "customer",
+    ...registrationPhone,
   });
   return data;
 }

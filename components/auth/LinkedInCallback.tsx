@@ -52,7 +52,15 @@ export function LinkedInCallback() {
           );
         }
 
-        const session = await loginWithLinkedIn(code);
+        const session = await loginWithLinkedIn(
+          code,
+          flowState.phone && flowState.countryIso
+            ? {
+                phone: flowState.phone,
+                country_iso: flowState.countryIso,
+              }
+            : undefined,
+        );
         await saveAuthSession(session);
         router.replace(getRoleHomePath(session.user.role) ?? "/");
       })

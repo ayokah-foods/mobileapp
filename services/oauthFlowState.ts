@@ -6,6 +6,8 @@ export interface OAuthFlowState {
   state: string;
   nonce?: string;
   codeVerifier?: string;
+  phone?: string;
+  countryIso?: string;
 }
 
 function storageKey(provider: OAuthProvider): string {
@@ -34,7 +36,13 @@ function parseFlowState(value: string | null): OAuthFlowState | null {
       typeof parsed.nonce !== "string") ||
     ("codeVerifier" in parsed &&
       parsed.codeVerifier !== undefined &&
-      typeof parsed.codeVerifier !== "string")
+      typeof parsed.codeVerifier !== "string") ||
+    ("phone" in parsed &&
+      parsed.phone !== undefined &&
+      typeof parsed.phone !== "string") ||
+    ("countryIso" in parsed &&
+      parsed.countryIso !== undefined &&
+      typeof parsed.countryIso !== "string")
   ) {
     throw new Error("Stored OAuth state is incomplete.");
   }
@@ -45,6 +53,12 @@ function parseFlowState(value: string | null): OAuthFlowState | null {
   }
   if ("codeVerifier" in parsed && typeof parsed.codeVerifier === "string") {
     flowState.codeVerifier = parsed.codeVerifier;
+  }
+  if ("phone" in parsed && typeof parsed.phone === "string") {
+    flowState.phone = parsed.phone;
+  }
+  if ("countryIso" in parsed && typeof parsed.countryIso === "string") {
+    flowState.countryIso = parsed.countryIso;
   }
   return flowState;
 }

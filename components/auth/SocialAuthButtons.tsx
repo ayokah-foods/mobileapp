@@ -76,19 +76,67 @@ function getErrorMessage(error: unknown): string {
 interface SocialAuthButtonsProps {
   /** Registration passes the checkbox state; sign-in omits it. */
   acceptedTerms?: boolean;
+  registrationPhone?: {
+    phone: string;
+    countryCode: string;
+    dialCode: string;
+    phoneDigits: number;
+  };
+}
+
+interface RegistrationPayload {
+  phone: string;
+  country_iso: string;
 }
 
 export function SocialAuthButtons({
   acceptedTerms = true,
+  registrationPhone,
 }: SocialAuthButtonsProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
+  const getRegistrationPayload = (showError = false) => {
+    if (!registrationPhone) return undefined;
+    const nationalNumber = registrationPhone.phone.startsWith(
+      registrationPhone.dialCode,
+    )
+      ? registrationPhone.phone
+          .slice(registrationPhone.dialCode.length)
+          .replace(/\D/g, "")
+      : "";
+
+    if (
+      nationalNumber.length !== registrationPhone.phoneDigits ||
+      !/^\d+$/.test(nationalNumber)
+    ) {
+      if (showError) {
+        toast.error("Enter a valid phone number for the selected country.");
+      }
+      return null;
+    }
+
+    return {
+      phone: `${registrationPhone.dialCode}${nationalNumber}`,
+      country_iso: registrationPhone.countryCode,
+    } satisfies RegistrationPayload;
+  };
+
+  const handleConsentRequired = () => {
+    if (!acceptedTerms) {
+      toast.error(CONSENT_MESSAGE);
+      return;
+    }
+    getRegistrationPayload(true);
+  };
+
   const handleGoogleCredential = async (credential: string) => {
+    const registration = getRegistrationPayload(true);
+    if (registration === null) return;
     setGoogleSubmitting(true);
     try {
-      const session = await loginWithGoogle(credential);
+      const session = await loginWithGoogle(credential, registration);
       await saveAuthSession(session);
       toast.success("You’re signed in.");
       router.replace(getRoleHomePath(session.user.role) ?? "/");
@@ -104,6 +152,8 @@ export function SocialAuthButtons({
       toast.error(CONSENT_MESSAGE);
       return;
     }
+    const registration = getRegistrationPayload(true);
+    if (registration === null) return;
 
     setGoogleSubmitting(true);
     try {
@@ -123,7 +173,17 @@ export function SocialAuthButtons({
       const nonce = createRandomToken();
       const codeVerifier = createRandomToken();
       const codeChallenge = await createCodeChallenge(codeVerifier);
-      await saveOAuthFlowState("google", { state, nonce, codeVerifier });
+      await saveOAuthFlowState("google", {
+        state,
+        nonce,
+        codeVerifier,
+        ...(registration
+          ? {
+              phone: registration.phone,
+              countryIso: registration.country_iso,
+            }
+          : {}),
+      });
 
       const authorizationUrl = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
       authorizationUrl.search = new URLSearchParams({
@@ -152,6 +212,8 @@ export function SocialAuthButtons({
       toast.error(CONSENT_MESSAGE);
       return;
     }
+    const registration = getRegistrationPayload(true);
+    if (registration === null) return;
 
     setSubmitting(true);
     try {
@@ -165,7 +227,15 @@ export function SocialAuthButtons({
         );
       }
       const state = createRandomToken();
-      await saveOAuthFlowState("linkedin", { state });
+      await saveOAuthFlowState("linkedin", {
+        state,
+        ...(registration
+          ? {
+              phone: registration.phone,
+              countryIso: registration.country_iso,
+            }
+          : {}),
+      });
       const url = buildLinkedInAuthorizationUrl(config, state);
       if (Capacitor.isNativePlatform()) {
         const { Browser } = await import("@capacitor/browser");
@@ -187,9 +257,9 @@ export function SocialAuthButtons({
   return (
     <div className="flex items-stretch gap-3">
       <GoogleSignInButton
-        enabled={acceptedTerms}
+        enabled={acceptedTerms && getRegistrationPayload() !== null}
         loading={googleSubmitting}
-        onConsentRequired={() => toast.error(CONSENT_MESSAGE)}
+        onConsentRequired={handleConsentRequired}
         onCredential={handleGoogleCredential}
         onNativeStart={handleNativeGoogleSignIn}
       />

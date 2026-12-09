@@ -3,10 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Checkbox } from "@/components/common/Checkbox";
+import { PhoneInputGroup } from "@/components/common/PhoneInputGroup";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
+import { FALLBACK_COUNTRY, type Country } from "@/services/countries";
 
 export function CustomerRegistrationForm() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [phoneCountry, setPhoneCountry] = useState<Country>(FALLBACK_COUNTRY);
+  const [phoneNumber, setPhoneNumber] = useState("");
+
+  const nationalNumber = phoneNumber.startsWith(phoneCountry.dial_code)
+    ? phoneNumber.slice(phoneCountry.dial_code.length).replace(/\D/g, "")
+    : "";
+  const phoneIsValid =
+    nationalNumber.length === phoneCountry.phone_digits &&
+    /^\d+$/.test(nationalNumber);
 
   return (
     <section className="space-y-6" aria-labelledby="customer-register-heading">
@@ -24,6 +35,22 @@ export function CustomerRegistrationForm() {
       </header>
 
       <div className="rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-7">
+        <div className="mb-5 space-y-2">
+          <PhoneInputGroup
+            label="Phone number"
+            name="phone"
+            value={phoneNumber}
+            onChange={setPhoneNumber}
+            onCountryChange={setPhoneCountry}
+            autoComplete="tel"
+            required
+            error={
+              phoneNumber && !phoneIsValid
+                ? "Enter a valid phone number for the selected country."
+                : undefined
+            }
+          />
+        </div>
         <div className="mb-5">
           <Checkbox
             checked={acceptedTerms}
@@ -52,7 +79,15 @@ export function CustomerRegistrationForm() {
           />
         </div>
 
-        <SocialAuthButtons acceptedTerms={acceptedTerms} />
+        <SocialAuthButtons
+          acceptedTerms={acceptedTerms}
+          registrationPhone={{
+            phone: phoneNumber,
+            countryCode: phoneCountry.code,
+            dialCode: phoneCountry.dial_code,
+            phoneDigits: phoneCountry.phone_digits,
+          }}
+        />
       </div>
 
       <div className="space-y-2 text-center text-sm text-muted">

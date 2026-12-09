@@ -56,6 +56,12 @@ export function GoogleCallback() {
           code,
           flowState.codeVerifier,
           flowState.nonce,
+          flowState.phone && flowState.countryIso
+            ? {
+                phone: flowState.phone,
+                country_iso: flowState.countryIso,
+              }
+            : undefined,
         );
         await saveAuthSession(session);
         router.replace(getRoleHomePath(session.user.role) ?? "/");
