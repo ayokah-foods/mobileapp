@@ -98,7 +98,7 @@ const SOCIAL_LINKS: {
   },
   {
     label: "YouTube",
-    href: "https://www.youtube.com/@ayokahfoods",
+    href: "https://www.youtube.com/@ayokahmarketplace",
     platform: "youtube",
   },
 ];
