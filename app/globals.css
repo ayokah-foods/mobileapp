@@ -9,6 +9,7 @@
 
   /* Brand Colors from Àyòkáh Logo */
   --primary: #b8640b;
+  --primary-text: #8a4b08;
   --primary-foreground: #ffffff;
   --secondary: #18181b;
   --secondary-foreground: #ffffff;
@@ -22,6 +23,10 @@
   --stock-high-surface: #f0fdf4;
 }
 
+.ayokah-announcement-banner__artwork--responsive {
+  aspect-ratio: 16 / 1;
+}
+
 @theme inline {
   --font-sans: var(--font-elms-sans), sans-serif;
   --font-heading: var(--font-bricolage), sans-serif;
@@ -33,6 +38,7 @@
   --color-border: var(--border);
 
   --color-primary: var(--primary);
+  --color-primary-text: var(--primary-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -47,6 +53,7 @@
     --surface: #141416;
     --muted: #a1a1aa;
     --border: #27272a;
+    --primary-text: #f2a15a;
     --stock-low: #f87171;
     --stock-low-surface: #2b1212;
     --stock-medium: #60a5fa;
@@ -455,11 +462,20 @@
     background-color: var(--primary);
     color: var(--primary-foreground);
     box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 32%, transparent);
-    animation: ayokah-wa-fab-pulse 2.8s ease-in-out infinite;
-    transition: transform 180ms ease, box-shadow 180ms ease;
+    transition: transform 180ms ease;
     touch-action: none;
     user-select: none;
     cursor: grab;
+  }
+
+  .ayokah-wa-fab::after {
+    position: absolute;
+    inset: -0.25rem;
+    border: 2px solid color-mix(in srgb, var(--primary) 65%, transparent);
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+    animation: ayokah-wa-fab-pulse 2.8s ease-in-out infinite;
   }
 
   .ayokah-wa-fab:hover:not(.is-dragging) {
@@ -467,9 +483,12 @@
   }
 
   .ayokah-wa-fab.is-dragging {
-    animation: none;
     cursor: grabbing;
     transition: none;
+  }
+
+  .ayokah-wa-fab.is-dragging::after {
+    animation: none;
   }
 
   .ayokah-wa-fab:focus-visible {
@@ -480,11 +499,13 @@
   @keyframes ayokah-wa-fab-pulse {
     0%,
     100% {
-      box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 28%, transparent);
+      opacity: 0;
+      transform: scale(0.94);
     }
 
     50% {
-      box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 48%, transparent);
+      opacity: 0.8;
+      transform: scale(1.16);
     }
   }
 
@@ -497,8 +518,11 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ayokah-wa-fab {
-      animation: none;
       transition: none;
+    }
+
+    .ayokah-wa-fab::after {
+      animation: none;
     }
   }
   /* Keep the page and sticky headers below Android/iOS system bars. */
@@ -641,6 +665,10 @@
   }
 
   @media (max-width: 800px) {
+    .ayokah-announcement-banner__artwork--responsive {
+      aspect-ratio: 25 / 6;
+    }
+
     .ayokah-announcement-banner__content {
       width: min(100% - 2rem, 44rem);
       min-height: 0;

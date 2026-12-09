@@ -12,6 +12,10 @@ import {
   fetchPublicShopBySlug,
   type PublicShop,
 } from "@/services/shops";
+import {
+  truncateMetadataText,
+  truncatePageTitle,
+} from "@/lib/seoMetadata";
 
 const SITE_URL = "https://ayokah.co.uk";
 
@@ -33,24 +37,28 @@ export async function generateMetadata({
   const { slug } = await params;
   try {
     const shop = await getShopBySlug(slug);
-    const description =
-      shop.headline?.trim() ||
-      shop.description?.slice(0, 155) ||
-      `Explore products and services from ${shop.name} on Àyòkáh.`;
+    const title = truncatePageTitle(shop.name);
+    const description = truncateMetadataText(
+      `${shop.name}. ${
+        shop.headline?.trim() ||
+        shop.description?.trim() ||
+        `Explore products and services from ${shop.name} on Àyòkáh.`
+      }`,
+      155,
+    );
     const url = `${SITE_URL}/shop/${encodeURIComponent(shop.slug)}`;
+    const image = shop.banner_url ?? "/twitter_bg.png";
 
     return {
-      title: shop.name,
+      title,
       description,
       alternates: { canonical: url },
       openGraph: {
         type: "website",
         url,
-        title: shop.name,
+        title,
         description,
-        ...(shop.banner_url
-          ? { images: [{ url: shop.banner_url, alt: shop.name }] }
-          : {}),
+        images: [{ url: image, alt: shop.name }],
       },
     };
   } catch (error) {

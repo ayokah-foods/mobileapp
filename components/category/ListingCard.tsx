@@ -2,7 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { PackageSearch, Play } from "lucide-react";
 import type { CategoryListing, HomepageListing } from "@/services/listings";
-import { cloudinaryThumbnail } from "@/lib/imageUrl";
+import {
+  cloudinaryResponsiveSrcSet,
+  cloudinaryThumbnail,
+} from "@/lib/imageUrl";
+
+const LISTING_IMAGE_WIDTHS = [320, 384, 448, 640] as const;
+const LISTING_IMAGE_SIZES =
+  "(min-width: 1024px) 224px, (min-width: 640px) 192px, 160px";
 
 function formatCurrency(amount: number, currency: string) {
   try {
@@ -31,6 +38,10 @@ export function ListingCard({
     listing.images.find((item) => item.is_primary)?.url ??
     listing.images[0]?.url;
   const image = cloudinaryThumbnail(sourceImage, 480);
+  const imageSrcSet = cloudinaryResponsiveSrcSet(
+    sourceImage,
+    LISTING_IMAGE_WIDTHS,
+  );
   const price = listing.display_sales_price ?? listing.display_regular_price;
   const discountPercent =
     listing.display_sales_price !== null && listing.display_regular_price > 0
@@ -52,19 +63,24 @@ export function ListingCard({
       <div className="relative aspect-square shrink-0 overflow-hidden bg-surface sm:aspect-4/3">
         <Link
           href={`/item/${encodeURIComponent(listing.slug)}`}
-          aria-label={`View ${listing.title}`}
+          aria-label={`View now: ${listing.title}`}
           className="group absolute inset-0"
         >
           {image ? (
-            <Image
-              src={image}
-              alt={listing.title}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-              unoptimized
-              loading={loading}
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
+            <picture className="absolute inset-0">
+              {imageSrcSet && (
+                <source srcSet={imageSrcSet} sizes={LISTING_IMAGE_SIZES} />
+              )}
+              <Image
+                src={image}
+                alt={listing.title}
+                fill
+                sizes={LISTING_IMAGE_SIZES}
+                unoptimized
+                loading={loading}
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            </picture>
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-muted">
               <PackageSearch size={34} aria-hidden="true" />
@@ -108,7 +124,7 @@ export function ListingCard({
           </h3>
           <div className="mt-auto pt-1.5">
             <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <p className="font-bold text-primary">
+              <p className="font-bold text-primary-text">
                 {formatCurrency(price, listing.display_currency)}
               </p>
               {savedAmount > 0 && (

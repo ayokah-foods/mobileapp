@@ -5,16 +5,31 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getActiveHeroBanners } from "@/services/heroBanners";
+import {
+  getActiveHeroBanners,
+  type HeroBanner,
+} from "@/services/heroBanners";
+import {
+  cloudinaryResponsiveSrcSet,
+  cloudinaryThumbnail,
+} from "@/lib/imageUrl";
 
 const ROTATION_INTERVAL_MS = 5000;
 const SWIPE_THRESHOLD_PX = 50;
+const HERO_IMAGE_WIDTHS = [640, 960, 1280, 1440] as const;
+const HERO_IMAGE_SIZES =
+  "(min-width: 1280px) 1232px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)";
 
-export function HeroCarousel() {
+export function HeroCarousel({
+  initialSlides,
+}: {
+  initialSlides?: HeroBanner[];
+}) {
   const { data: slides = [] } = useQuery({
     queryKey: ["hero-banners-active"],
     queryFn: ({ signal }) => getActiveHeroBanners(signal),
     staleTime: 300_000,
+    initialData: initialSlides,
   });
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -111,33 +126,46 @@ export function HeroCarousel() {
           }}
         >
           {slides.map((slide, index) => {
+            const mobileImageUrl = slide.image_mobile_url ?? slide.image_url;
+            const desktopSrcSet = cloudinaryResponsiveSrcSet(
+              slide.image_url,
+              HERO_IMAGE_WIDTHS,
+            );
+            const mobileSrcSet = cloudinaryResponsiveSrcSet(
+              mobileImageUrl,
+              HERO_IMAGE_WIDTHS,
+            );
             const content = (
               <>
                 <div className="relative aspect-[16/9] w-full sm:aspect-[3/1]">
-                  <Image
-                    src={slide.image_url}
-                    alt={slide.image_alt}
-                    fill
-                    sizes="(max-width: 1280px) 100vw, 1280px"
-                    priority={index === 0}
-                    unoptimized
-                    draggable={false}
-                    className={`object-cover ${
-                      slide.image_mobile_url ? "hidden sm:block" : ""
-                    }`}
-                  />
-                  {slide.image_mobile_url && (
+                  <picture className="absolute inset-0">
+                    <source
+                      media="(max-width: 639px)"
+                      srcSet={mobileSrcSet ?? mobileImageUrl}
+                      sizes={HERO_IMAGE_SIZES}
+                    />
+                    {desktopSrcSet && (
+                      <source
+                        media="(min-width: 640px)"
+                        srcSet={desktopSrcSet}
+                        sizes={HERO_IMAGE_SIZES}
+                      />
+                    )}
                     <Image
-                      src={slide.image_mobile_url}
+                      src={
+                        cloudinaryThumbnail(slide.image_url, 1280) ??
+                        slide.image_url
+                      }
                       alt={slide.image_alt}
                       fill
-                      sizes="100vw"
-                      priority={index === 0}
+                      sizes={HERO_IMAGE_SIZES}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      fetchPriority={index === 0 ? "high" : "auto"}
                       unoptimized
                       draggable={false}
-                      className="object-cover sm:hidden"
+                      className="object-cover"
                     />
-                  )}
+                  </picture>
                   {(slide.subtitle || slide.cta_label) && (
                     <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-4 pt-10 sm:p-8">
                       <h2 className="font-heading text-lg font-bold text-white sm:text-3xl">
@@ -206,7 +234,7 @@ export function HeroCarousel() {
           >
             <ChevronRight size={20} aria-hidden="true" />
           </button>
-          <div className="absolute right-4 top-3 flex gap-1.5 sm:bottom-4 sm:top-auto">
+          <div className="absolute right-2 top-1 flex sm:bottom-1 sm:top-auto">
             {slides.map((slide, index) => (
               <button
                 key={slide.id}
@@ -214,10 +242,15 @@ export function HeroCarousel() {
                 aria-label={`Show slide ${index + 1} of ${count}`}
                 aria-current={index === current ? "true" : undefined}
                 onClick={() => go(index)}
-                className={`h-2 rounded-full transition-all ${
-                  index === current ? "w-6 bg-white" : "w-2 bg-white/60"
-                }`}
-              />
+                className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 rounded-full shadow transition-all ${
+                    index === current ? "w-6 bg-white" : "w-2 bg-white/80"
+                  }`}
+                />
+              </button>
             ))}
           </div>
         </>

@@ -14,6 +14,10 @@ import {
   getListingDescription,
   type PublicListingDetail,
 } from "@/services/listings";
+import {
+  truncateMetadataText,
+  truncatePageTitle,
+} from "@/lib/seoMetadata";
 
 const SITE_URL = "https://ayokah.co.uk";
 
@@ -76,29 +80,36 @@ export async function generateMetadata({
     const listing = await getListingBySlug(slug);
     const image =
       listing.images.find((item) => item.is_primary)?.url ??
-      listing.images[0]?.url;
-    const description =
-      getListingDescription(listing)?.slice(0, 155) ||
-      `Explore ${listing.title} from trusted Àyòkáh sellers.`;
+      listing.images[0]?.url ??
+      "/twitter_bg.png";
+    const title = truncatePageTitle(listing.title);
+    const listingDescription = getListingDescription(listing)?.trim();
+    const description = truncateMetadataText(
+      `${listing.title}. ${
+        listingDescription ||
+        `Shop this ${listing.type} from ${listing.shop?.name ?? "trusted sellers"} on Àyòkáh.`
+      }`,
+      155,
+    );
     const url = `${SITE_URL}/item/${encodeURIComponent(listing.slug)}`;
 
     return {
-      title: listing.title,
+      title,
       description,
       ...(listing.keywords?.length ? { keywords: listing.keywords } : {}),
       alternates: { canonical: url },
       openGraph: {
         type: "website",
         url,
-        title: listing.title,
+        title,
         description,
-        ...(image ? { images: [{ url: image, alt: listing.title }] } : {}),
+        images: [{ url: image, alt: listing.title }],
       },
       twitter: {
         card: "summary_large_image",
-        title: listing.title,
+        title,
         description,
-        ...(image ? { images: [image] } : {}),
+        images: [image],
       },
     };
   } catch (error) {

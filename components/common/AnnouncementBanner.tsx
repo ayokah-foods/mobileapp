@@ -4,13 +4,28 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getActiveAnnouncementBanner } from "@/services/announcementBanners";
+import {
+  getActiveAnnouncementBanner,
+  type AnnouncementBanner as AnnouncementBannerData,
+} from "@/services/announcementBanners";
+import {
+  cloudinaryResponsiveSrcSet,
+  cloudinaryThumbnail,
+} from "@/lib/imageUrl";
 
-export function AnnouncementBanner() {
+const BANNER_IMAGE_WIDTHS = [640, 800, 960, 1080] as const;
+const DESKTOP_BANNER_IMAGE_WIDTHS = [640, 960, 1280, 1600] as const;
+
+export function AnnouncementBanner({
+  initialBanner,
+}: {
+  initialBanner?: AnnouncementBannerData | null;
+}) {
   const { data: banner, error } = useQuery({
     queryKey: ["active-announcement-banner"],
     queryFn: getActiveAnnouncementBanner,
     staleTime: 60_000,
+    initialData: initialBanner,
   });
 
   useEffect(() => {
@@ -22,23 +37,41 @@ export function AnnouncementBanner() {
   const imageAlt = `${banner.headline} ${banner.headline_highlight}. ${banner.message} ${banner.cta_label}`;
   const renderArtwork = (
     imageUrl: string,
-    viewport: "desktop" | "mobile",
+    viewport: "desktop" | "mobile" | "responsive",
+    mobileImageUrl?: string,
   ) => {
-    const image = (
-      <Image
-        src={imageUrl}
-        alt={imageAlt}
-        fill
-        sizes="100vw"
-        quality={70}
-        loading="eager"
-        className="object-cover"
-      />
+    const responsiveImageSet = cloudinaryResponsiveSrcSet(
+      imageUrl,
+      viewport === "mobile"
+        ? BANNER_IMAGE_WIDTHS
+        : DESKTOP_BANNER_IMAGE_WIDTHS,
     );
-    const className =
-      viewport === "desktop"
-        ? "ayokah-announcement-banner__artwork ayokah-announcement-banner__artwork--desktop"
-        : "ayokah-announcement-banner__artwork ayokah-announcement-banner__artwork--mobile";
+    const mobileImageSet = mobileImageUrl
+      ? cloudinaryResponsiveSrcSet(mobileImageUrl, BANNER_IMAGE_WIDTHS)
+      : undefined;
+    const image = (
+      <picture className="absolute inset-0">
+        {viewport === "responsive" && mobileImageUrl && (
+          <source
+            media="(max-width: 800px)"
+            srcSet={mobileImageSet ?? mobileImageUrl}
+            sizes="100vw"
+          />
+        )}
+        {responsiveImageSet && (
+          <source srcSet={responsiveImageSet} sizes="100vw" />
+        )}
+        <Image
+          src={cloudinaryThumbnail(imageUrl, 1280) ?? imageUrl}
+          alt={imageAlt}
+          fill
+          sizes="100vw"
+          loading="eager"
+          className="object-cover"
+        />
+      </picture>
+    );
+    const className = `ayokah-announcement-banner__artwork ayokah-announcement-banner__artwork--${viewport}`;
 
     return banner.cta_url.startsWith("/") ? (
       <Link href={banner.cta_url} className={className}>
@@ -84,26 +117,38 @@ export function AnnouncementBanner() {
       )}
     </div>
   );
+  const desktopImageUrl = banner.image_url;
+  const mobileImageUrl = banner.image_mobile_url;
+  const hasDesktopImage = Boolean(desktopImageUrl);
+  const hasMobileImage = Boolean(mobileImageUrl);
+  const primaryContent =
+    desktopImageUrl && mobileImageUrl
+      ? renderArtwork(desktopImageUrl, "responsive", mobileImageUrl)
+      : desktopImageUrl
+        ? renderArtwork(desktopImageUrl, "desktop")
+        : mobileImageUrl
+          ? renderTextBanner("desktop")
+          : renderTextBanner();
+  const mobileContent =
+    desktopImageUrl && mobileImageUrl
+      ? null
+      : mobileImageUrl
+        ? renderArtwork(mobileImageUrl, "mobile")
+        : desktopImageUrl
+          ? renderTextBanner("mobile")
+          : null;
 
   return (
     <aside
       aria-label="Store announcement"
       className={`ayokah-announcement-banner ${
-        banner.image_url || banner.image_mobile_url
+        hasDesktopImage || hasMobileImage
           ? "ayokah-announcement-banner--image"
           : ""
       }`}
     >
-      {banner.image_url
-        ? renderArtwork(banner.image_url, "desktop")
-        : banner.image_mobile_url
-          ? renderTextBanner("desktop")
-          : renderTextBanner()}
-      {banner.image_mobile_url
-        ? renderArtwork(banner.image_mobile_url, "mobile")
-        : banner.image_url
-          ? renderTextBanner("mobile")
-          : null}
+      {primaryContent}
+      {mobileContent}
     </aside>
   );
 }

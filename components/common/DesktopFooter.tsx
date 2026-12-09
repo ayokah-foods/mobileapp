@@ -64,7 +64,6 @@ type SocialPlatform =
   | "instagram"
   | "whatsapp"
   | "phone"
-  | "linkedin"
   | "youtube";
 
 const SOCIAL_LINKS: {
@@ -74,12 +73,13 @@ const SOCIAL_LINKS: {
 }[] = [
   {
     label: "Facebook",
-    href: "https://www.facebook.com/ayokahfoods",
+    href: "https://www.facebook.com/ayokahmarketplace",
+    // ayokahmarketplace
     platform: "facebook",
   },
   {
     label: "TikTok",
-    href: "https://www.tiktok.com/@ayokahfoods",
+    href: "https://www.tiktok.com/@ayokahmarketplace",
     platform: "tiktok",
   },
   {
@@ -96,11 +96,6 @@ const SOCIAL_LINKS: {
     label: "Call Àyòkáh",
     href: "tel:+2349018954943",
     platform: "phone",
-  },
-  {
-    label: "LinkedIn",
-    href: "https://www.linkedin.com/company/ayokahfoods",
-    platform: "linkedin",
   },
   {
     label: "YouTube",
@@ -145,12 +140,6 @@ function SocialIcon({ platform }: { platform: SocialPlatform }) {
       );
     case "phone":
       return <Phone size={19} strokeWidth={2} aria-hidden="true" />;
-    case "linkedin":
-      return (
-        <svg {...iconProps} fill="currentColor">
-          <path d="M5.2 3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM3.3 9h3.8v12H3.3zM9.5 9h3.6v1.6h.1a4 4 0 0 1 3.6-2c3.9 0 4.6 2.5 4.6 5.7V21h-3.8v-6c0-1.4 0-3.2-2-3.2s-2.3 1.5-2.3 3.1V21H9.5z" />
-        </svg>
-      );
     case "youtube":
       return (
         <svg {...iconProps} fill="currentColor">

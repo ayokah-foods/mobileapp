@@ -207,7 +207,7 @@ export function ProductImageGallery({
               {media.type === "image" ? (
                 <Image
                   src={media.image.url}
-                  alt=""
+                  alt={`${title}, thumbnail image ${index + 1}`}
                   fill
                   sizes="80px"
                   unoptimized
@@ -224,7 +224,7 @@ export function ProductImageGallery({
                 <>
                   <Image
                     src="/logo.png"
-                    alt=""
+                    alt="Àyòkáh logo"
                     fill
                     sizes="80px"
                     className="object-contain p-2 opacity-80"

@@ -75,9 +75,10 @@ export async function HomeCategoryRows({
             </h2>
             <Link
               href={`/category/${encodeURIComponent(category.slug)}?view=products`}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               See more
+              <span className="sr-only"> {category.name}</span>
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>

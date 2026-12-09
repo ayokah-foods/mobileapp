@@ -15,6 +15,7 @@ import { CookieConsent } from "./CookieConsent";
 import { DesktopFooter } from "./DesktopFooter";
 import { NotificationPrompt } from "./NotificationPrompt";
 import { AnnouncementBanner } from "./AnnouncementBanner";
+import type { AnnouncementBanner as AnnouncementBannerData } from "@/services/announcementBanners";
 import { PwaInstallPrompt } from "./PwaInstallPrompt";
 import { VisitorRouteTracker } from "./VisitorRouteTracker";
 import { GoogleAnalytics } from "./GoogleAnalytics";
@@ -195,12 +196,14 @@ function MarketplaceLayout({
   pathname,
   fallbackCartCount,
   fallbackWishlistCount,
+  initialAnnouncementBanner,
 }: {
   children: React.ReactNode;
   isStandalonePage: boolean;
   pathname: string;
   fallbackCartCount: number;
   fallbackWishlistCount: number;
+  initialAnnouncementBanner?: AnnouncementBannerData | null;
 }) {
   const commerce = useMarketplaceCommerce();
   const promptState = useEngagementPromptState(pathname);
@@ -214,7 +217,7 @@ function MarketplaceLayout({
       <GoogleAnalytics />
       {!isStandalonePage && (
         <>
-          <AnnouncementBanner />
+          <AnnouncementBanner initialBanner={initialAnnouncementBanner} />
           <MarketplaceHeader
             fallbackCartCount={fallbackCartCount}
             fallbackWishlistCount={fallbackWishlistCount}
@@ -460,12 +463,14 @@ export interface AppShellProps {
   children: React.ReactNode;
   cartCount?: number;
   wishlistCount?: number;
+  initialAnnouncementBanner?: AnnouncementBannerData | null;
 }
 
 export function AppShell({
   children,
   cartCount = 0,
   wishlistCount = 0,
+  initialAnnouncementBanner,
 }: AppShellProps) {
   const [showStartupPreview, setShowStartupPreview] = useState(false);
   const pathname = usePathname();
@@ -557,6 +562,7 @@ export function AppShell({
           pathname={pathname}
           fallbackCartCount={cartCount}
           fallbackWishlistCount={wishlistCount}
+          initialAnnouncementBanner={initialAnnouncementBanner}
         >
           {children}
         </MarketplaceLayout>

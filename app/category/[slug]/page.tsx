@@ -12,6 +12,10 @@ import {
   findCategoryParent,
 } from "@/services/categories";
 import { fetchCategoryListingsBySlug } from "@/services/listings";
+import {
+  truncateMetadataText,
+  truncatePageTitle,
+} from "@/lib/seoMetadata";
 
 const SITE_URL = "https://ayokah.co.uk";
 
@@ -47,14 +51,21 @@ export async function generateMetadata({
     };
   }
 
-  const title =
+  const title = truncatePageTitle(
     category.parent_id != null
       ? `Browse ${category.name}`
-      : `${category.name} categories`;
-  const description =
-    category.description?.trim() ||
-    `Browse products and services in ${category.name} on Àyòkáh.`;
+      : `${category.name} categories`,
+  );
+  const description = truncateMetadataText(
+    `Explore ${category.name} on Àyòkáh. ${
+      category.description?.trim() ||
+      "Shop products and services from trusted sellers across the UK."
+    }`,
+    155,
+  );
   const canonical = getCategoryPath(category.slug);
+  const image =
+    category.banner_url ?? category.icon_url ?? "/twitter_bg.png";
 
   return {
     title,
@@ -65,6 +76,7 @@ export async function generateMetadata({
       url: canonical,
       title,
       description,
+      images: [{ url: image, alt: category.name }],
     },
   };
 }
@@ -178,10 +190,15 @@ export default async function CategoryPage({
           </ol>
         </nav>
 
-        <section className="mb-8 flex flex-col justify-between gap-6 rounded-3xl border border-border bg-linear-to-br from-surface via-background to-surface p-6 shadow-sm sm:flex-row sm:items-end sm:p-8">
-           
-
-        </section>
+        <header className="mb-8 rounded-3xl border border-border bg-linear-to-br from-surface via-background to-surface p-6 shadow-sm sm:p-8">
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            {category.name}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
+            {category.description?.trim() ||
+              `Explore ${category.name} and discover products from trusted Àyòkáh sellers.`}
+          </p>
+        </header>
 
         {isProductsPage && initialListings ? (
           <CategoryProducts
