@@ -74,7 +74,6 @@ const SOCIAL_LINKS: {
   {
     label: "Facebook",
     href: "https://www.facebook.com/ayokahmarketplace",
-    // ayokahmarketplace
     platform: "facebook",
   },
   {
@@ -84,7 +83,7 @@ const SOCIAL_LINKS: {
   },
   {
     label: "Instagram",
-    href: "https://www.instagram.com/ayokahfoods",
+    href: "https://www.instagram.com/ayokahmarketplace",
     platform: "instagram",
   },
   {
@@ -230,7 +229,7 @@ export function DesktopFooter({
                       }
                       aria-label={label}
                       title={label}
-                      className="ayokah-social-link inline-flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="ayokah-social-link inline-flex size-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                       rel={
                         platform === "phone" ? undefined : "noopener noreferrer"
                       }

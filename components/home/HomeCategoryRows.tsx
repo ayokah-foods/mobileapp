@@ -75,6 +75,7 @@ export async function HomeCategoryRows({
             </h2>
             <Link
               href={`/category/${encodeURIComponent(category.slug)}?view=products`}
+              aria-label={`See more ${category.name}`}
               className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               See more

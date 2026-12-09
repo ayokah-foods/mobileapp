@@ -27,5 +27,5 @@ export function truncateMetadataText(value: string, maxLength: number): string {
 }
 
 export function truncatePageTitle(title: string): string {
-  return truncateMetadataText(title, 51);
+  return truncateMetadataText(title, 48);
 }
