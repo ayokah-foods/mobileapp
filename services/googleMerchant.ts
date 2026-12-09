@@ -37,6 +37,7 @@ export interface GoogleMerchantProfilePatch {
 
 export interface GoogleMerchantSummary {
   configured: boolean;
+  configuration_issues: string[];
   enabled_items: number;
   ready_items: number;
   items_with_errors: number;

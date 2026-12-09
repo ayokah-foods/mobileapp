@@ -130,8 +130,15 @@ export default function AdminGoogleMerchantPage() {
                 <p className="mt-1 text-sm leading-6 text-muted">
                   {summary.configured
                     ? "Seller-selected products are sent from Ayokah’s backend. API acceptance is not the same as Google approval; review item diagnostics in Merchant Center."
-                    : "Configure the Merchant Center account ID, API data source ID, and service-account JSON in the FastAPI environment. The service account must have access to Ayokah’s Merchant Center."}
+                    : "Configure the account and data source IDs, then provide service-account credentials as a secret environment variable or mounted file. The service account must have access to Ayokah’s Merchant Center."}
                 </p>
+                {!summary.configured && summary.configuration_issues.length > 0 && (
+                  <ul className="mt-2 list-inside list-disc text-sm text-muted">
+                    {summary.configuration_issues.map((issue) => (
+                      <li key={issue}>{issue}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </section>
