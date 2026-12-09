@@ -67,10 +67,10 @@ export function saveGuestBindings(ids: string[]) {
   window.localStorage.setItem(GUEST_BINDINGS_KEY, JSON.stringify(ids));
 }
 
-async function bindAccount(token: string, knownUserId?: number) {
+async function bindAccount(token: string) {
     if (!serviceChatEnabled || accountSuspended || window.localStorage.getItem(PUSH_PREFERENCE_KEY) !== "enabled") return;
     const session = await getAuthSession();
-    const id = knownUserId ?? session?.user?.id;
+    const id = session?.user?.id;
     if (!id) return;
     if (Capacitor.isNativePlatform() && !session?.refresh_token) {
       throw new Error("Sign in again to enable chat notifications.");
@@ -128,8 +128,8 @@ async function unbindDevices(token: string, knownUserId?: number) {
   }
 }
 
-export function bindChatAccount(token: string, knownUserId?: number) {
-  return serializeDeviceOperation(() => bindAccount(token, knownUserId));
+export function bindChatAccount(token: string) {
+  return serializeDeviceOperation(() => bindAccount(token));
 }
 
 export function unbindChatAccount(token: string, knownUserId?: number) {
@@ -160,10 +160,9 @@ export function newNotificationIntent() {
 export async function bindWishlistPushAccount(
   token: string,
   deviceType: string,
-  knownUserId?: number,
 ) {
   const session = await getAuthSession();
-  if (!(knownUserId ?? session?.user?.id)) return;
+  if (!session?.user?.id) return;
   await apiClient.post("/auth/push-subscriptions", {
     fcm_token: token,
     device_type: deviceType,
@@ -195,7 +194,7 @@ export async function saveDeviceToken(token: string, deviceType: string, userId?
       device_type: deviceType,
       device_meta: { platform: deviceType, language: navigator.language.slice(0, 100) },
     });
-    await bindWishlistPushAccount(token, deviceType, userId);
+    await bindWishlistPushAccount(token, deviceType);
     window.localStorage.setItem(PUSH_TOKEN_KEY, token);
     if (intent) {
       if (window.localStorage.getItem(INTENT_KEY) !== intent) {
@@ -204,7 +203,7 @@ export async function saveDeviceToken(token: string, deviceType: string, userId?
       window.localStorage.setItem(PUSH_PREFERENCE_KEY, "enabled");
       window.dispatchEvent(new Event(PUSH_CHANGE_EVENT));
     }
-    await bindAccount(token, userId);
+    await bindAccount(token);
     for (const id of guestIds) {
       try {
         await bindGuest(id);

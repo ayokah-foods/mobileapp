@@ -279,8 +279,8 @@ export function NotificationPrompt({
       ? Capacitor.getPlatform()
       : "web";
     void Promise.all([
-      bindWishlistPushAccount(token, deviceType, currentUser.id),
-      bindChatAccount(token, currentUser.id),
+      bindWishlistPushAccount(token, deviceType),
+      bindChatAccount(token),
     ]).catch((error: unknown) => {
       console.error("Could not link notifications to this account.", error);
       setErrorMessage("Could not enable notifications for this account.");

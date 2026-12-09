@@ -40,6 +40,7 @@ export function shouldBypassSessionAuth(url: string | undefined): boolean {
     url?.startsWith("/auth/") === true &&
     url !== "/auth/session" &&
     url !== "/auth/refresh-token/chat-device" &&
+    url !== "/auth/push-subscriptions" &&
     url !== "/auth/become-seller"
   );
 }

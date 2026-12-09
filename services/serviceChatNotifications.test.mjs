@@ -29,6 +29,7 @@ const { apiClient } = await import("../lib/api.ts");
 const { clearAuthSession, saveAuthSession } = await import("./authSession.ts");
 const {
   bindChatAccount,
+  bindWishlistPushAccount,
   disableNotificationDelivery,
   resumeChatAccountBindings,
   saveDeviceToken,
@@ -63,11 +64,11 @@ test("sign-out waits for an in-flight binding and prevents rebinding", async () 
     }
     return response(config);
   };
-  const binding = bindChatAccount("token", 1);
+  const binding = bindChatAccount("token");
   await pending.entered;
   suspendChatAccountBindings();
   const logout = withChatDeviceLock(({ unbindAccount }) => unbindAccount("token", 1));
-  const lateBinding = bindChatAccount("token", 1);
+  const lateBinding = bindChatAccount("token");
   pending.release();
   await Promise.all([binding, logout, lateBinding]);
   assert.deepEqual(requests, [
@@ -101,6 +102,14 @@ test("authenticated notification devices are linked to their user", async () => 
   await clearAuthSession();
   browser.localStorage.clear();
   browser.localStorage.setItem("ayokah_push_preference", "enabled");
+  await saveAuthSession({
+    user: {
+      id: 42,
+      name: "Buyer",
+      email: "buyer@example.test",
+      role: "buyer",
+    },
+  });
   const requests = [];
   apiClient.defaults.adapter = async (config) => {
     requests.push({ method: config.method, url: config.url, body: JSON.parse(config.data) });
@@ -114,6 +123,45 @@ test("authenticated notification devices are linked to their user", async () => 
       .filter(({ url }) => url === "/auth/push-subscriptions")
       .map(({ method, body }) => [method, body.fcm_token]),
     [["post", "account-token"]],
+  );
+});
+
+test("notification permission can be enabled before login and linked afterward", async () => {
+  await clearAuthSession();
+  browser.localStorage.clear();
+  browser.localStorage.setItem("ayokah_push_preference", "enabled");
+  const requests = [];
+  apiClient.defaults.adapter = async (config) => {
+    requests.push({
+      method: config.method,
+      url: config.url,
+      body: JSON.parse(config.data),
+    });
+    return response(config);
+  };
+
+  await saveDeviceToken("anonymous-token", "web", 42);
+  assert.deepEqual(
+    requests.map(({ method, url }) => [method, url]),
+    [["post", "/notifications/subscriptions"]],
+  );
+  assert.equal(browser.localStorage.getItem("ayokah_fcm_token"), "anonymous-token");
+
+  await saveAuthSession({
+    user: {
+      id: 42,
+      name: "Buyer",
+      email: "buyer@example.test",
+      role: "buyer",
+    },
+  });
+  await bindWishlistPushAccount("anonymous-token", "web");
+
+  assert.deepEqual(
+    requests
+      .filter(({ url }) => url === "/auth/push-subscriptions")
+      .map(({ method, body }) => [method, body.fcm_token]),
+    [["post", "anonymous-token"]],
   );
 });
 
@@ -158,7 +206,7 @@ test("a lost account binding response can still be cleaned up on sign-out", asyn
     if (config.method === "post") throw new Error("Response lost");
     return response(config);
   };
-  await assert.rejects(bindChatAccount("token", 1), /Response lost/);
+  await assert.rejects(bindChatAccount("token"), /Response lost/);
   suspendChatAccountBindings();
   await withChatDeviceLock(({ unbindAccount }) => unbindAccount("token", 1));
   assert.deepEqual(requests, [
