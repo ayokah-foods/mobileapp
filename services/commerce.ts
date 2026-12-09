@@ -73,6 +73,8 @@ export type FulfillmentMethod =
   | "pickup";
 
 export interface CheckoutInitPayload {
+  funnel_id?: string;
+  session_id?: string;
   email: string;
   phone: string;
   first_name: string;
@@ -87,7 +89,6 @@ export interface CheckoutInitPayload {
     postal_code?: string;
     place_id?: string;
   };
-  session_id?: string;
   items?: CheckoutItem[];
   promo_code?: string;
 }
@@ -169,6 +170,13 @@ export async function initializeCheckout(
     payload,
   );
   return data;
+}
+
+export async function recordCheckoutOpened(payload: {
+  funnel_id: string;
+  session_id: string;
+}): Promise<void> {
+  await apiClient.post("/cart/checkout/opened", payload);
 }
 
 export async function createPaymentIntent(

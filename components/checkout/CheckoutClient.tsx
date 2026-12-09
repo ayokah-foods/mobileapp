@@ -32,6 +32,7 @@ import {
   createPaymentIntent,
   confirmCheckoutPayment,
   initializeCheckout,
+  recordCheckoutOpened,
   type CheckoutInitResponse,
   type CheckoutItem,
   type FulfillmentMethod,
@@ -138,6 +139,13 @@ function parseAttributes(value: string | undefined): Record<string, string> | nu
   } catch {
     return null;
   }
+}
+
+function createCheckoutFunnelId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function StripePaymentForm({
@@ -333,7 +341,14 @@ export function CheckoutClient({
   const {
     cartItems,
     cartReady,
+    cartSessionId,
   } = useMarketplaceCommerce();
+  const checkoutFunnelIdRef = useRef<string | null>(null);
+  const openedFunnelIdRef = useRef<string | null>(null);
+  const getCheckoutFunnelId = useCallback(() => {
+    checkoutFunnelIdRef.current ??= createCheckoutFunnelId();
+    return checkoutFunnelIdRef.current;
+  }, []);
   const [directListing, setDirectListing] = useState<PublicListingDetail | null>(
     null,
   );
@@ -387,6 +402,19 @@ export function CheckoutClient({
     [rawAttributes],
   );
   const quantity = Number(requestedQuantity ?? "1");
+
+  useEffect(() => {
+    if (!cartReady || !cartSessionId) return;
+    const funnelId = getCheckoutFunnelId();
+    if (openedFunnelIdRef.current === funnelId) return;
+    openedFunnelIdRef.current = funnelId;
+    void recordCheckoutOpened({
+      funnel_id: funnelId,
+      session_id: cartSessionId,
+    }).catch((error: unknown) => {
+      console.error("Could not record checkout funnel entry.", error);
+    });
+  }, [cartReady, cartSessionId, getCheckoutFunnelId]);
 
   useEffect(() => {
     if (!buyNowSlug) return;
@@ -718,6 +746,8 @@ export function CheckoutClient({
       first_name: form.firstName,
       last_name: form.lastName || undefined,
       fulfillment_method: method,
+      session_id: cartSessionId ?? undefined,
+      funnel_id: getCheckoutFunnelId(),
       shipping_address:
         method === "pickup"
           ? {}
@@ -733,7 +763,13 @@ export function CheckoutClient({
       items: checkoutLines,
       promo_code: isMultiSellerCheckout ? undefined : code?.trim() || undefined,
     }),
-    [checkoutLines, form, isMultiSellerCheckout],
+    [
+      cartSessionId,
+      checkoutLines,
+      form,
+      getCheckoutFunnelId,
+      isMultiSellerCheckout,
+    ],
   );
 
   useEffect(() => {

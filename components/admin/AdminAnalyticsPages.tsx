@@ -444,6 +444,93 @@ export function AdminCartTrendsPage() {
                     value={query.data.units_in_recently_updated_items}
                   />
                 </div>
+                <section className="space-y-4 rounded-2xl border border-border bg-background p-5">
+                  <div>
+                    <h3 className="font-heading text-lg font-bold">
+                      Checkout funnel · {days} days
+                    </h3>
+                    <p className="mt-1 text-sm text-muted">
+                      Cart activity counts carts with updated items; funnel
+                      stages count unique tracked checkout journeys. Payment
+                      attempts and outcomes come from Stripe events. No card
+                      details are stored in this report.
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard
+                      label="Cart activity"
+                      value={query.data.checkout_funnel.cart_activity}
+                    />
+                    <StatCard
+                      label="Checkout opened"
+                      value={query.data.checkout_funnel.checkout_opened}
+                    />
+                    <StatCard
+                      label="Checkout initialized"
+                      value={query.data.checkout_funnel.checkout_initialized}
+                    />
+                    <StatCard
+                      label="Payment intent created"
+                      value={query.data.checkout_funnel.payment_intent_created}
+                    />
+                    <StatCard
+                      label="Payment attempted"
+                      value={query.data.checkout_funnel.payment_attempted}
+                    />
+                    <StatCard
+                      label="Payment succeeded"
+                      value={query.data.checkout_funnel.payment_succeeded}
+                    />
+                    <StatCard
+                      label="Payment failed"
+                      value={query.data.checkout_funnel.payment_failed}
+                    />
+                    <StatCard
+                      label="Payment intent setup failed"
+                      value={
+                        query.data.checkout_funnel
+                          .payment_intent_creation_failed
+                      }
+                    />
+                  </div>
+                  <div className="rounded-xl bg-surface p-4">
+                    <h4 className="text-sm font-semibold">
+                      Payment failure reason codes
+                    </h4>
+                    {query.data.checkout_funnel.failure_reasons.length ? (
+                      <ul className="mt-2 space-y-2">
+                        {query.data.checkout_funnel.failure_reasons.map(
+                          (reason) => (
+                            <li
+                              key={`${reason.stage}:${reason.reason_code}`}
+                              className="flex items-center justify-between gap-4 text-sm"
+                            >
+                              <span className="min-w-0">
+                                <span className="mr-2 text-xs text-muted">
+                                  {reason.stage === "payment_failed"
+                                    ? "Payment"
+                                    : "Setup"}
+                                </span>
+                                <code className="break-all text-muted">
+                                  {reason.reason_code}
+                                </code>
+                              </span>
+                              <span className="font-semibold">{reason.count}</span>
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted">
+                        No payment failure reason codes recorded in this period.
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted">
+                    Funnel tracking starts with this release; earlier carts and
+                    payment activity cannot be reconstructed.
+                  </p>
+                </section>
                 <AnalyticsTrendChart
                   title="New carts by day"
                   points={query.data.daily_cart_creations}

@@ -51,6 +51,7 @@ interface MarketplaceCommerceValue {
   cartItems: CartLine[];
   cartCount: number;
   cartReady: boolean;
+  cartSessionId: string | null;
   cartError: string | null;
   wishlistItems: WishlistEntry[];
   wishlistCount: number;
@@ -258,6 +259,7 @@ export function MarketplaceCommerceProvider({
 }) {
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
   const [cartReady, setCartReady] = useState(false);
+  const [cartSessionId, setCartSessionId] = useState<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
   const [wishlistItems, setWishlistItems] = useState<WishlistEntry[]>([]);
   const [wishlistCount, setWishlistCount] = useState(0);
@@ -326,6 +328,7 @@ export function MarketplaceCommerceProvider({
     const initializeCart = async () => {
       try {
         sessionIdRef.current = getOrCreateCartSessionId();
+        if (active) setCartSessionId(sessionIdRef.current);
         const storedItems = readStoredCart();
         if (active) setCartItems(storedItems);
 
@@ -562,6 +565,7 @@ export function MarketplaceCommerceProvider({
       cartItems,
       cartCount: cartItems.reduce((total, item) => total + item.quantity, 0),
       cartReady,
+      cartSessionId,
       cartError,
       wishlistItems,
       wishlistCount,
@@ -581,6 +585,7 @@ export function MarketplaceCommerceProvider({
       cartError,
       cartItems,
       cartReady,
+      cartSessionId,
       currentUser,
       refreshWishlist,
       removeCartItem,

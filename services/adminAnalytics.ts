@@ -109,6 +109,24 @@ export interface AdminCartListingTrend {
   units_in_carts: number;
 }
 
+export interface AdminCheckoutFailureReason {
+  stage: "payment_failed" | "payment_intent_creation_failed";
+  reason_code: string;
+  count: number;
+}
+
+export interface AdminCheckoutFunnel {
+  cart_activity: number;
+  checkout_opened: number;
+  checkout_initialized: number;
+  payment_intent_created: number;
+  payment_attempted: number;
+  payment_succeeded: number;
+  payment_intent_creation_failed: number;
+  payment_failed: number;
+  failure_reasons: AdminCheckoutFailureReason[];
+}
+
 export interface AdminCartAnalytics {
   days: AnalyticsDays;
   new_carts: number;
@@ -118,6 +136,7 @@ export interface AdminCartAnalytics {
   daily_cart_creations: AnalyticsDayPoint[];
   top_listings: AdminCartListingTrend[];
   top_listings_total: number;
+  checkout_funnel: AdminCheckoutFunnel;
 }
 
 export async function fetchAdminSearchDemandAnalytics(
