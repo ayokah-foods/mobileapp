@@ -60,6 +60,7 @@ export function GoogleCallback() {
             ? {
                 phone: flowState.phone,
                 country_iso: flowState.countryIso,
+                accepted_terms: flowState.acceptedTerms === true,
               }
             : undefined,
         );

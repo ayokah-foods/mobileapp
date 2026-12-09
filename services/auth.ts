@@ -61,6 +61,7 @@ export interface LoginCredentials {
 export interface OAuthRegistrationPhone {
   phone: string;
   country_iso: string;
+  accepted_terms: boolean;
 }
 
 export interface LoginResponse extends AuthSession {

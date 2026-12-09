@@ -87,6 +87,7 @@ interface SocialAuthButtonsProps {
 interface RegistrationPayload {
   phone: string;
   country_iso: string;
+  accepted_terms: true;
 }
 
 export function SocialAuthButtons({
@@ -120,6 +121,7 @@ export function SocialAuthButtons({
     return {
       phone: `${registrationPhone.dialCode}${nationalNumber}`,
       country_iso: registrationPhone.countryCode,
+      accepted_terms: true,
     } satisfies RegistrationPayload;
   };
 
@@ -181,6 +183,7 @@ export function SocialAuthButtons({
           ? {
               phone: registration.phone,
               countryIso: registration.country_iso,
+              acceptedTerms: registration.accepted_terms,
             }
           : {}),
       });
@@ -233,6 +236,7 @@ export function SocialAuthButtons({
           ? {
               phone: registration.phone,
               countryIso: registration.country_iso,
+              acceptedTerms: registration.accepted_terms,
             }
           : {}),
       });
