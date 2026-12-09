@@ -19,7 +19,7 @@ import {
 import toast from "react-hot-toast";
 
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
-import { ContactTopic, submitContactInquiry } from "@/services/contact-us";
+import { submitContactInquiry, type ContactTopic } from "@/services/contact";
 
 const SUPPORT_EMAIL = "support@ayokah.co.uk";
 const SUPPORT_PHONE_DISPLAY = "+234 901 895 4943";

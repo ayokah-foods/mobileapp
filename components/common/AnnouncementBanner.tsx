@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
   getActiveAnnouncementBanner,
   type AnnouncementBanner as AnnouncementBannerData,
@@ -21,16 +20,29 @@ export function AnnouncementBanner({
 }: {
   initialBanner?: AnnouncementBannerData | null;
 }) {
-  const { data: banner, error } = useQuery({
-    queryKey: ["active-announcement-banner"],
-    queryFn: getActiveAnnouncementBanner,
-    staleTime: 60_000,
-    initialData: initialBanner,
-  });
+  const [banner, setBanner] = useState(initialBanner);
 
   useEffect(() => {
-    if (error) console.error("Could not load the storefront announcement", error);
-  }, [error]);
+    if (initialBanner !== undefined) {
+      setBanner(initialBanner);
+      return;
+    }
+
+    let active = true;
+    void getActiveAnnouncementBanner()
+      .then((nextBanner) => {
+        if (active) setBanner(nextBanner);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          console.error("Could not load the storefront announcement", error);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialBanner]);
 
   if (!banner) return null;
 
