@@ -625,7 +625,8 @@ export function CheckoutClient({
     if (
       !form.placeId ||
       (!checkoutShop && !isMultiSellerCheckout) ||
-      pickupSelected
+      pickupSelected ||
+      fulfillmentMethod
     ) {
       return;
     }
@@ -636,9 +637,9 @@ export function CheckoutClient({
         ? "platform_fulfillment"
         : preferredDeliveryMethod;
     setDeliveryMethod(resolvedMethod);
-    setFulfillmentMethod(resolvedMethod);
   }, [
     checkoutShop,
+    fulfillmentMethod,
     form.placeId,
     form.state,
     isMultiSellerCheckout,
@@ -709,7 +710,7 @@ export function CheckoutClient({
     }));
     setPickupSelected(false);
     setDeliveryMethod(nextDeliveryMethod);
-    setFulfillmentMethod(address?.place_id ? nextDeliveryMethod : "");
+    setFulfillmentMethod("");
     setCheckoutQuote(null);
     setCheckoutError(null);
     setIsQuoting(false);
@@ -779,6 +780,7 @@ export function CheckoutClient({
       !form.email.trim() ||
       !form.firstName.trim() ||
       !form.phone.trim() ||
+      !fulfillmentMethod ||
       !form.placeId ||
       !form.addressLine.trim() ||
       !form.city.trim() ||
@@ -790,12 +792,7 @@ export function CheckoutClient({
 
     const method: FulfillmentMethod = isMultiSellerCheckout
       ? "platform_fulfillment"
-      : pickupSelected
-        ? "pickup"
-        : sellerFallbackPlaceId.current ===
-            `${checkoutShop?.id}:${form.placeId}`
-          ? "platform_fulfillment"
-          : preferredDeliveryMethod;
+      : fulfillmentMethod;
     const quoteKey = (quoteMethod: FulfillmentMethod) =>
       JSON.stringify([
         checkoutShop?.id ?? null,
@@ -882,8 +879,8 @@ export function CheckoutClient({
     form.phone,
     form.postalCode,
     form.state,
+    fulfillmentMethod,
     isMultiSellerCheckout,
-    pickupSelected,
     preferredDeliveryMethod,
   ]);
 
