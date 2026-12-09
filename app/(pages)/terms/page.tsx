@@ -84,7 +84,7 @@ const LIABILITY_TERMS = [
     Icon: Scale,
   },
   {
-    title: "Updates & Governing Terms",
+    title: "Changes to these Terms",
     detail:
       "We may revise these Terms & Conditions from time to time as the platform evolves; continuing to use Àyòkáh after updated terms are posted constitutes acceptance of the revised terms.",
     Icon: FileCheck2,
@@ -127,6 +127,42 @@ export default function TermsConditionPage() {
               <span>Contact Support</span>
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="terms-operator-heading"
+        className="mx-auto max-w-5xl px-4 pt-8 sm:px-6"
+      >
+        <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <h2
+            id="terms-operator-heading"
+            className="font-heading text-lg font-bold text-foreground"
+          >
+            Marketplace operator
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            These Terms are between you and Àyòkáh UK Ltd, the operator of
+            Àyòkáh Marketplace.
+          </p>
+          <address className="mt-3 not-italic text-sm leading-relaxed text-foreground/90">
+            Registered office: 77 The Lakes, Larkfield, Aylesford, ME20 6SJ,
+            United Kingdom.
+            <br />
+            Company number: 15498496.
+            <br />
+            Contact:{" "}
+            <a
+              href="mailto:support@ayokah.co.uk"
+              className="font-semibold text-primary underline"
+            >
+              support@ayokah.co.uk
+            </a>
+          </address>
+          <p className="mt-3 text-xs text-muted">
+            Effective date:{" "}
+            <time dateTime="2026-12-09">9 December 2026</time>
+          </p>
         </div>
       </section>
 
@@ -305,7 +341,7 @@ export default function TermsConditionPage() {
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
               <Link
-                href="/contact"
+                href="/contact-us"
                 className="inline-flex min-h-12 items-center justify-center rounded-xl border border-secondary-foreground/25 px-6 text-sm font-semibold text-secondary-foreground hover:bg-secondary-foreground/10 touch-manipulation"
               >
                 <span>Contact Support</span>

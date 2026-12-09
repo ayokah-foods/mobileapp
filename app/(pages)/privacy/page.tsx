@@ -32,8 +32,9 @@ const DATA_COLLECTED = [
     description:
       "Details you provide when registering or updating your buyer, seller, or rider profile on Àyòkáh.",
     points: [
-      "Name, email, phone/WhatsApp number, country, login credentials, and social sign-in identifiers where applicable.",
-      "Seller storefront and pickup details, identity or business verification numbers and documents, and payout account details where provided.",
+      "Name, email, password, phone/WhatsApp number, country, and identifiers from Google or LinkedIn sign-in where used.",
+      "Seller storefront and pickup details. Nigerian sellers may provide an 11-digit BVN; sellers in other supported countries provide an identity type, number, and identity document.",
+      "Business sellers provide a registered business name, registration number, and registration document. Seller payout account details are also collected where provided.",
     ],
     Icon: UserCheck,
     accentClass: "bg-primary/10 text-primary",
@@ -44,8 +45,9 @@ const DATA_COLLECTED = [
     description:
       "Information needed to process orders, calculate shipping rates, convert currency, and fulfill deliveries.",
     points: [
-      "Cart and wishlist contents, order or service-booking items, delivery addresses and Google Maps place selections, and receipts.",
-      "Payment status and transaction identifiers. Stripe handles checkout payment details; seller payout records can include bank and account identifiers.",
+      "Cart and wishlist contents, order and service-booking history, order contact details, delivery addresses, Google Maps place selections, and receipts.",
+      "Stripe's Payment Element processes checkout payment details. Ayokah receives payment-intent identifiers, payment status, and transaction details; the app checkout does not send full card numbers or security codes to Ayokah's API.",
+      "Seller payout records may include bank and account identifiers. Monnify is used for Nigerian BVN and payout-account matching where applicable.",
     ],
     Icon: Database,
     accentClass: "bg-secondary/10 text-secondary",
@@ -57,11 +59,25 @@ const DATA_COLLECTED = [
       "Technical and support data collected to keep the platform fast, secure, and responsive across browsers and mobile WebViews.",
     points: [
       "IP address, device/browser and operating-system details, security logs, and app activity such as searches, cart, wishlist, and checkout events.",
-      "With analytics consent, page-view data and registration device details such as a browser identifier, screen size, time zone, and language. With notifications enabled, an FCM device token and basic device metadata.",
-      "Messages, support requests, seller listings, and item safety or damage reports you submit.",
+      "With analytics consent, registration may send a FingerprintJS browser identifier, screen resolution, time zone, and language.",
+      "With analytics consent, visitor analytics may record page paths and titles, the previous page, referring hostname, UTM source/medium/campaign, time zone, and time spent on a page.",
+      "When push notifications are enabled, we register an FCM device token with the device platform/type and language so we can deliver notifications to the right device.",
     ],
     Icon: Lock,
     accentClass: "bg-tertiary/10 text-tertiary",
+  },
+  {
+    title: "Messages & Submitted Content",
+    badge: "Support & Content",
+    description:
+      "Information you choose to send to Àyòkáh through support, safety reports, listings, or conversations.",
+    points: [
+      "Contact requests may include your name, email, optional phone number, topic, subject, optional order reference, and message.",
+      "Item reports may include the item or seller reference, product link, report reason, details, optional reporter email, and an optional evidence photo.",
+      "Seller listings and chats may include text and files or media you upload, such as listing images and conversation attachments.",
+    ],
+    Icon: HelpCircle,
+    accentClass: "bg-secondary/10 text-secondary",
   },
 ];
 
@@ -70,6 +86,7 @@ const HOW_WE_USE_DATA = [
   "Process orders, coordinate merchant packing and rider/courier pickups, and display accurate local currency pricing.",
   "Facilitate payments, escrow protection, refunds, and merchant or rider settlements.",
   "Verify accounts, prevent fraud, enforce marketplace policies, and resolve item safety or damage reports.",
+  "With analytics consent, understand visits and campaign performance and improve marketplace discovery and usability.",
   "Provide customer care via email, contact forms, and WhatsApp support, and send essential order or account updates.",
 ];
 
@@ -150,6 +167,42 @@ export default function PrivacyPolicyPage() {
         </div>
       </section>
 
+      <section
+        aria-labelledby="privacy-controller-heading"
+        className="mx-auto max-w-5xl px-4 pt-8 sm:px-6"
+      >
+        <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <h2
+            id="privacy-controller-heading"
+            className="font-heading text-lg font-bold text-foreground"
+          >
+            Who is responsible for your information?
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Àyòkáh UK Ltd operates Àyòkáh Marketplace and is responsible for
+            handling the personal information described in this policy.
+          </p>
+          <address className="mt-3 not-italic text-sm leading-relaxed text-foreground/90">
+            Registered office: 77 The Lakes, Larkfield, Aylesford, ME20 6SJ,
+            United Kingdom.
+            <br />
+            Company number: 15498496.
+            <br />
+            Privacy contact:{" "}
+            <a
+              href="mailto:support@ayokah.co.uk"
+              className="font-semibold text-primary underline"
+            >
+              support@ayokah.co.uk
+            </a>
+          </address>
+          <p className="mt-3 text-xs text-muted">
+            Effective date:{" "}
+            <time dateTime="2026-12-09">9 December 2026</time>
+          </p>
+        </div>
+      </section>
+
       {/* ==================== INFORMATION WE COLLECT ==================== */}
       <section
         aria-labelledby="privacy-collected-heading"
@@ -171,7 +224,7 @@ export default function PrivacyPolicyPage() {
           </p>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
           {DATA_COLLECTED.map(
             ({ title, badge, description, points, Icon, accentClass }) => (
               <article
@@ -309,10 +362,11 @@ export default function PrivacyPolicyPage() {
             Data retention &amp; your privacy rights
           </h2>
           <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm">
-            We retain personal information only for as long as needed to provide
-            services, settle orders or disputes, and meet accounting, tax, or
-            regulatory requirements, applying security safeguards appropriate to
-            the sensitivity of the data.
+            Àyòkáh does not currently publish one fixed retention period for
+            every data category. We retain personal information only for as long
+            as needed to provide services, settle orders or disputes, and meet
+            accounting, tax, or regulatory requirements, applying security
+            safeguards appropriate to the sensitivity of the data.
           </p>
 
           <ul className="mt-4 space-y-2.5">

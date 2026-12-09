@@ -111,7 +111,7 @@ export default function ServiceProviderPage() {
       <section className="ayokah-about-hero relative overflow-hidden">
         <div className="ayokah-kente-strip" aria-hidden="true" />
         <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-          
+
 
           <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">
             Offer Services &amp; Get Paid on{" "}
@@ -138,7 +138,7 @@ export default function ServiceProviderPage() {
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
-              href="/contact"
+              href="/contact-us"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-90 touch-manipulation"
             >
               <UserCheck size={18} aria-hidden="true" />

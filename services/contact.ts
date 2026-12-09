@@ -28,7 +28,7 @@ export async function submitContactInquiry(
   payload: SubmitContactPayload
 ): Promise<SubmitContactResponse> {
   const { data } = await apiClient.post<SubmitContactResponse>(
-    "/contact",
+    "/contact-us",
     payload
   );
   return data;

@@ -19,7 +19,7 @@ import {
 import toast from "react-hot-toast";
 
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
-import { ContactTopic, submitContactInquiry } from "@/services/contact";
+import { ContactTopic, submitContactInquiry } from "@/services/contact-us";
 
 const SUPPORT_EMAIL = "support@ayokah.co.uk";
 const SUPPORT_PHONE_DISPLAY = "+234 901 895 4943";
@@ -49,7 +49,7 @@ export function ContactUsSection() {
 
   const whatsappUrl = buildWhatsAppSupportUrl(
     {
-      pathname: "/contact",
+      pathname: "/contact-us",
       pageTitle: "Contact Àyòkáh Support",
     },
     SUPPORT_WHATSAPP_NUMBER
@@ -120,7 +120,7 @@ export function ContactUsSection() {
       <section className="ayokah-about-hero relative overflow-hidden">
         <div className="ayokah-kente-strip" aria-hidden="true" />
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-           
+
           <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">
             We&apos;re here to <span className="text-primary">help.</span>
           </h1>

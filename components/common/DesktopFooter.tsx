@@ -180,7 +180,7 @@ export function DesktopFooter({
 
   const whatsappHref = buildWhatsAppSupportUrl(
     {
-      pathname: "/contact",
+      pathname: "/contact-us",
       pageTitle: "Desktop Footer Support",
       product: activeProduct,
       customerName,
