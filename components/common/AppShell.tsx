@@ -37,6 +37,7 @@ import { PUSH_TOKEN_KEY, resumeChatAccountBindings, suspendChatAccountBindings, 
 const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/become-a-seller",
   "/seller-fees",
+  "/christmas-hampers",
   "/onboarding",
   "/login",
   "/register",
@@ -208,6 +209,7 @@ function MarketplaceLayout({
   const commerce = useMarketplaceCommerce();
   const promptState = useEngagementPromptState(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isChristmasHamperCampaign = pathname === "/christmas-hampers";
 
   return (
     <>
@@ -231,7 +233,7 @@ function MarketplaceLayout({
       >
         {children}
       </main>
-      {!isAdminRoute && (
+      {!isAdminRoute && !isChristmasHamperCampaign && (
         <WhatsAppSupportFab
           pathname={pathname}
           cartCount={commerce.cartCount}

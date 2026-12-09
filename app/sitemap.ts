@@ -10,6 +10,7 @@ const STATIC_ROUTES = [
   "/categories",
   "/about-us",
   "/contact-us",
+  "/christmas-hampers",
   "/faq",
   "/how-to-order",
   "/shipping",
