@@ -148,7 +148,7 @@ const adminNavigation: AdminNavItem[] = [
     icon: Share2,
     module: "integrations",
     children: [
-      { label: "Facebook & Instagram", href: "/admin/channels/meta" },
+      { label: "Meta", href: "/admin/channels/meta" },
       { label: "Microsoft Shopping", href: "/admin/channels/microsoft" },
       { label: "Pinterest", href: "/admin/channels/pinterest" },
     ],

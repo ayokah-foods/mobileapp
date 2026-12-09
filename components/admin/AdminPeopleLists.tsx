@@ -338,7 +338,7 @@ const payoutRequestConfig: ListConfig<PayoutRequestRow> = {
 const STOCK_REASONS = new Set(["Low stock", "Out of stock"]);
 const ITEM_CHANNEL_FILTERS: FilterOption[] = [
   { label: "All channels", value: "" },
-  { label: "Facebook & Instagram", value: "meta" },
+  { label: "Meta", value: "meta" },
   { label: "Pinterest", value: "pinterest" },
 ];
 
@@ -401,7 +401,7 @@ const itemConfig: ListConfig<ItemRow> = {
     },
     {
       key: "meta",
-      header: "Facebook & Instagram",
+      header: "Meta",
       cell: (l) => <StatusPill status={l.meta_status} />,
     },
     {
@@ -482,7 +482,7 @@ const serviceConfig: ListConfig<ItemRow> = {
     },
     {
       key: "meta",
-      header: "Facebook & Instagram",
+      header: "Meta",
       cell: (row) => <StatusPill status={row.meta_status} />,
     },
     {

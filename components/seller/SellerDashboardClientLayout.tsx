@@ -150,7 +150,7 @@ const sellerNavigation: SellerNavItem[] = [
     icon: Share2,
     children: [
       {
-        label: "Facebook & Instagram",
+        label: "Meta",
         href: "/seller/channels/meta",
         icon: Share2,
       },
