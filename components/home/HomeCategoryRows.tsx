@@ -61,7 +61,7 @@ export async function HomeCategoryRows({
 
   return (
     <div className="space-y-10">
-      {rows.map(({ category, listings }) => (
+      {rows.map(({ category, listings }, rowIndex) => (
         <section
           key={category.id}
           aria-labelledby={`home-category-${category.id}`}
@@ -82,12 +82,17 @@ export async function HomeCategoryRows({
             </Link>
           </div>
           <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:gap-4 sm:px-6">
-            {listings.map((listing) => (
+            {listings.map((listing, listingIndex) => (
               <li
                 key={listing.id}
                 className="w-40 shrink-0 snap-start sm:w-48 lg:w-56"
               >
-                <ListingCard listing={listing} />
+                <ListingCard
+                  listing={listing}
+                  loading={
+                    rowIndex === 0 && listingIndex === 0 ? "eager" : "lazy"
+                  }
+                />
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import axios from "axios";
 import {
   KeyRound,
@@ -565,7 +566,30 @@ export default function AccountSettingsPage({
         </div>
       )}
 
-      {allowAccountDeletion && <DeleteAccountSection email={account.email} />}
+      {allowAccountDeletion ? (
+        <DeleteAccountSection email={account.email} />
+      ) : (
+        accountType === "seller" && (
+          <section className="space-y-4 rounded-2xl border border-tertiary/30 bg-background p-5 sm:p-6">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
+                Delete your seller account
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-muted">
+                Request deletion of your account and associated personal data.
+                We may need to resolve open orders or retain records required by
+                law before completing the request.
+              </p>
+            </div>
+            <Link
+              href="/delete-account"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface"
+            >
+              Request account deletion
+            </Link>
+          </section>
+        )
+      )}
     </div>
   );
 }

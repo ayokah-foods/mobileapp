@@ -119,7 +119,7 @@ export function CookieConsent() {
       {isOpen ? (
         <section
           aria-label="Cookie preferences"
-          className="ayokah-cookie-banner fixed inset-x-4 z-50 mx-auto max-w-xl rounded-2xl border border-border bg-background p-4 text-foreground shadow-xl"
+          className="ayokah-cookie-banner fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl rounded-2xl border border-border bg-background p-4 text-foreground shadow-xl"
         >
           <h2 className="text-base font-heading font-bold">Privacy choices</h2>
           <p className="mt-1.5 text-sm text-muted leading-snug">
@@ -163,10 +163,9 @@ export function CookieConsent() {
         </section>
       ) : (
         <button
-          hidden
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="ayokah-cookie-trigger fixed left-4 z-40 min-h-10 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground shadow-md hover:bg-surface touch-manipulation"
+          className="ayokah-cookie-trigger fixed bottom-4 left-4 z-40 min-h-10 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground shadow-md hover:bg-surface touch-manipulation"
         >
           Cookie settings
         </button>

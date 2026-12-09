@@ -31,7 +31,7 @@ export function AnnouncementBanner() {
         fill
         sizes="100vw"
         quality={70}
-        priority={false}
+        loading="eager"
         className="object-cover"
       />
     );

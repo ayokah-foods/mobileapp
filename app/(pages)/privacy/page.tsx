@@ -12,6 +12,7 @@ import {
   Mail,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserCheck,
 } from "lucide-react";
 
@@ -31,8 +32,8 @@ const DATA_COLLECTED = [
     description:
       "Details you provide when registering or updating your buyer, seller, or rider profile on Àyòkáh.",
     points: [
-      "Name, email address, phone/WhatsApp number, and login credentials.",
-      "Storefront details, pickup points, and verification records for merchants and riders.",
+      "Name, email, phone/WhatsApp number, country, login credentials, and social sign-in identifiers where applicable.",
+      "Seller storefront and pickup details, identity or business verification numbers and documents, and payout account details where provided.",
     ],
     Icon: UserCheck,
     accentClass: "bg-primary/10 text-primary",
@@ -43,8 +44,8 @@ const DATA_COLLECTED = [
     description:
       "Information needed to process orders, calculate shipping rates, convert currency, and fulfill deliveries.",
     points: [
-      "Confirmed delivery addresses (including Google Maps place selections), order items, and receipts.",
-      "Payment status, payout/settlement records, and IP-based currency or region detection.",
+      "Cart and wishlist contents, order or service-booking items, delivery addresses and Google Maps place selections, and receipts.",
+      "Payment status and transaction identifiers. Stripe handles checkout payment details; seller payout records can include bank and account identifiers.",
     ],
     Icon: Database,
     accentClass: "bg-secondary/10 text-secondary",
@@ -55,8 +56,9 @@ const DATA_COLLECTED = [
     description:
       "Technical and support data collected to keep the platform fast, secure, and responsive across browsers and mobile WebViews.",
     points: [
-      "App/browser type, basic diagnostic logs, and analytics events to improve performance.",
-      "Messages, support tickets, and item safety/damage reports you submit.",
+      "IP address, device/browser and operating-system details, security logs, and app activity such as searches, cart, wishlist, and checkout events.",
+      "With analytics consent, page-view data and registration device details such as a browser identifier, screen size, time zone, and language. With notifications enabled, an FCM device token and basic device metadata.",
+      "Messages, support requests, seller listings, and item safety or damage reports you submit.",
     ],
     Icon: Lock,
     accentClass: "bg-tertiary/10 text-tertiary",
@@ -81,7 +83,13 @@ const WHEN_WE_SHARE = [
   {
     title: "Payment, Verification & Cloud Infrastructure",
     detail:
-      "We use trusted payment processors, identity/compliance checks where required, email/messaging providers, and cloud hosting/database services to operate the platform securely.",
+      "Stripe processes checkout payments. Monnify is used for Nigerian BVN and payout-account matching where applicable. Hosting, database, email, and messaging providers process information needed to run Àyòkáh.",
+    Icon: Lock,
+  },
+  {
+    title: "Maps, Sign-in & Notifications",
+    detail:
+      "Google Maps processes place selections; Google or LinkedIn may process sign-in details; Firebase Cloud Messaging delivers opted-in push notifications. Google Analytics may be used when configured and consented to.",
     Icon: Lock,
   },
   {
@@ -95,7 +103,7 @@ const WHEN_WE_SHARE = [
 const YOUR_RIGHTS = [
   "Access or request a copy of personal information associated with your account.",
   "Update inaccurate profile, contact, or storefront information directly or through support.",
-  "Request deletion or restriction of your account/data where legally permitted, subject to order, tax, fraud-prevention, and statutory retention obligations.",
+  "Request deletion of your account and associated data in the app or at our account-deletion page. Some transaction, tax, fraud-prevention, or statutory records may need to be retained.",
   "Manage cookies and browser/device storage preferences at any time via our Cookie Policy or device settings.",
 ];
 
@@ -339,6 +347,13 @@ export default function PrivacyPolicyPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center shrink-0">
+              <Link
+                href="/delete-account"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-secondary-foreground/25 px-6 text-sm font-semibold text-secondary-foreground hover:bg-secondary-foreground/10 touch-manipulation"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                <span>Request data deletion</span>
+              </Link>
               <Link
                 href="/contact-us"
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-90 touch-manipulation"

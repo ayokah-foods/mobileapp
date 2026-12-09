@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
+import Link from "next/link";
 import {
   BadgeCheck,
   Clock3,
@@ -301,6 +302,22 @@ export default function SellerIdentityVerificationPage({
           <h2 className="text-lg font-semibold text-foreground">
             Verify your identity
           </h2>
+          <p className="text-sm leading-6 text-muted">
+            This step collects your identity number and, depending on your
+            country and seller type, an identity document, BVN, or business
+            registration document to verify your seller account. See our{" "}
+            <Link href="/privacy" className="font-semibold text-primary underline">
+              Privacy Policy
+            </Link>{" "}
+            or{" "}
+            <Link
+              href="/delete-account"
+              className="font-semibold text-primary underline"
+            >
+              request account deletion
+            </Link>
+            .
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectDropdown
               label="Seller registration"

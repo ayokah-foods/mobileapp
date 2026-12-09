@@ -32,7 +32,7 @@ export function CustomerRegistrationForm() {
               <span className="text-xs leading-5 text-muted">
                 I agree to the{" "}
                 <a
-                  href="https://ayokah.co.uk/terms-condition"
+                  href="https://ayokah.co.uk/terms"
                   rel="noopener noreferrer"
                   className="font-semibold text-primary underline underline-offset-2"
                 >
@@ -40,7 +40,7 @@ export function CustomerRegistrationForm() {
                 </a>{" "}
                 and{" "}
                 <a
-                  href="https://ayokah.co.uk/privacy-policy"
+                  href="https://ayokah.co.uk/privacy"
                   rel="noopener noreferrer"
                   className="font-semibold text-primary underline underline-offset-2"
                 >

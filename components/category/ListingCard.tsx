@@ -6,7 +6,7 @@ import { cloudinaryThumbnail } from "@/lib/imageUrl";
 
 function formatCurrency(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
     }).format(amount);
@@ -21,9 +21,11 @@ function formatCurrency(amount: number, currency: string) {
 export function ListingCard({
   listing,
   className = "bg-background",
+  loading = "lazy",
 }: {
   listing: CategoryListing | HomepageListing;
   className?: string;
+  loading?: "eager" | "lazy";
 }) {
   const sourceImage =
     listing.images.find((item) => item.is_primary)?.url ??
@@ -60,7 +62,7 @@ export function ListingCard({
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
               unoptimized
-              loading="lazy"
+              loading={loading}
               className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (

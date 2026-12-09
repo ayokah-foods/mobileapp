@@ -48,6 +48,7 @@ const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
 const DEFAULT_LEGAL_LINKS: FooterLinkItem[] = [
   { label: "Cookie Policy", href: "/cookies" },
   { label: "Privacy Policy", href: "/privacy" },
+  { label: "Delete Account", href: "/delete-account" },
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Refund & Return Policy", href: "/returns" },
   { label: "Become a Seller", href: "/become-a-seller" },

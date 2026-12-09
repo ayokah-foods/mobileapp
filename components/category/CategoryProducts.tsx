@@ -266,8 +266,12 @@ export function CategoryProducts({
 
       {!isPending && !error && listings.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {listings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} />
+          {listings.map((listing, index) => (
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+              loading={index === 0 ? "eager" : "lazy"}
+            />
           ))}
         </div>
       )}
