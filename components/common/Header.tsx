@@ -297,7 +297,9 @@ export function Header({
                   placeholder="Search African groceries, foods & fashion..."
                   suggestions={suggestions}
                   suggestionsLoading={suggestionsLoading}
-                  onSelectSuggestion={() => setSearchQuery("")}
+                  onSelectSuggestion={(suggestion) =>
+                    setSearchQuery(suggestion.title)
+                  }
                 />
               </div>
 
@@ -515,7 +517,9 @@ export function Header({
               placeholder="Search groceries, foods, fashion..."
               suggestions={suggestions}
               suggestionsLoading={suggestionsLoading}
-              onSelectSuggestion={() => setSearchQuery("")}
+              onSelectSuggestion={(suggestion) =>
+                setSearchQuery(suggestion.title)
+              }
             />
           </div>
 

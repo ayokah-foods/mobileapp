@@ -147,7 +147,10 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
                     <li key={suggestion.id}>
                       <Link
                         href={`/item/${encodeURIComponent(suggestion.slug)}`}
-                        onClick={() => onSelectSuggestion?.(suggestion)}
+                        onClick={() => {
+                          setFocused(false);
+                          onSelectSuggestion?.(suggestion);
+                        }}
                         className="block min-h-11 rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         <span className="line-clamp-2">{suggestion.title}</span>
