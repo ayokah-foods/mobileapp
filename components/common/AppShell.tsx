@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, X } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { Header, type HeaderCategory } from "./Header";
 import { useHeaderCategories } from "@/hooks/useHeaderCategories";
@@ -23,6 +23,7 @@ import { useEngagementPromptState } from "@/hooks/useEngagementPromptState";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
+import { prepareChatSendSound } from "@/services/chatSendSound";
 import { fetchPublicListings } from "@/services/listings";
 import { recordSearchDemand } from "@/services/searchDemands";
 import {
@@ -56,6 +57,7 @@ const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/admin",
 ];
 const WHATSAPP_POSITION_KEY = "ayokah:whatsapp-support-position";
+const CHECKOUT_SUPPORT_NUDGE_KEY = "ayokah:checkout-support-nudge-shown";
 const WHATSAPP_FAB_SIZE = 56;
 const WHATSAPP_VIEWPORT_GAP = 8;
 
@@ -282,9 +284,81 @@ function WhatsAppSupportFab({
   const defaultHref = buildWhatsAppSupportUrl({ pathname, cartCount });
   const [position, setPosition] = useState<FloatingPosition | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [showCheckoutPrompt, setShowCheckoutPrompt] = useState(false);
+  const [isCheckoutNudging, setIsCheckoutNudging] = useState(false);
   const dragRef = useRef<FloatingDrag | null>(null);
   const draggedRef = useRef(false);
   const positionRef = useRef<FloatingPosition | null>(null);
+  const isCheckoutPage = pathname === "/checkout";
+
+  useEffect(() => {
+    if (!isCheckoutPage) return;
+
+    try {
+      if (window.sessionStorage.getItem(CHECKOUT_SUPPORT_NUDGE_KEY) === "shown") {
+        return;
+      }
+    } catch (error) {
+      console.error("Could not read checkout support prompt state.", error);
+    }
+
+    let hasInteracted = false;
+    let hasPromptShown = false;
+    let hasPlayedSound = false;
+    let playNudgeSound: (() => Promise<void>) | null = null;
+    const checkoutMain = document.querySelector("main");
+    const playSoundWhenReady = () => {
+      if (
+        !hasPromptShown ||
+        !hasInteracted ||
+        hasPlayedSound ||
+        !playNudgeSound
+      ) {
+        return;
+      }
+
+      hasPlayedSound = true;
+      void playNudgeSound().catch((error: unknown) => {
+        console.warn("Checkout support prompt sound could not play.", error);
+      });
+    };
+    const handleCheckoutInteraction = (event: Event) => {
+      if (!(event.target instanceof Node) || !checkoutMain?.contains(event.target)) return;
+      if (hasInteracted) return;
+      hasInteracted = true;
+      playNudgeSound = prepareChatSendSound();
+      playSoundWhenReady();
+    };
+
+    document.addEventListener("pointerdown", handleCheckoutInteraction, true);
+    document.addEventListener("keydown", handleCheckoutInteraction, true);
+    let nudgeTimer: number | undefined;
+    const promptTimer = window.setTimeout(() => {
+      hasPromptShown = true;
+      setShowCheckoutPrompt(true);
+      setIsCheckoutNudging(true);
+      try {
+        window.sessionStorage.setItem(CHECKOUT_SUPPORT_NUDGE_KEY, "shown");
+      } catch (error) {
+        console.error("Could not save checkout support prompt state.", error);
+      }
+      playSoundWhenReady();
+      nudgeTimer = window.setTimeout(() => {
+        setIsCheckoutNudging(false);
+      }, 1400);
+    }, 10_000);
+
+    return () => {
+      document.removeEventListener(
+        "pointerdown",
+        handleCheckoutInteraction,
+        true,
+      );
+      document.removeEventListener("keydown", handleCheckoutInteraction, true);
+      window.clearTimeout(promptTimer);
+      if (nudgeTimer !== undefined) window.clearTimeout(nudgeTimer);
+    };
+  }, [isCheckoutPage]);
 
   const persistPosition = (nextPosition: FloatingPosition) => {
     positionRef.current = nextPosition;
@@ -434,17 +508,8 @@ function WhatsAppSupportFab({
   };
 
   return (
-    <a
-      href={defaultHref}
-      draggable={false}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerEnd}
-      onPointerCancel={handlePointerEnd}
-      onClick={handleClick}
-      aria-label="Chat with Àyòkáh support on WhatsApp"
-      title="Chat with support"
-      className={`ayokah-wa-fab${isDragging ? " is-dragging" : ""}`}
+    <div
+      className="ayokah-wa-widget"
       style={
         position
           ? {
@@ -456,8 +521,35 @@ function WhatsAppSupportFab({
           : undefined
       }
     >
-      <MessagesSquare size={24} strokeWidth={2.2} aria-hidden="true" />
-    </a>
+      <a
+        href={defaultHref}
+        draggable={false}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onClick={handleClick}
+        aria-label="Chat with Àyòkáh support on WhatsApp"
+        title="Chat with support"
+        className={`ayokah-wa-fab${isDragging ? " is-dragging" : ""}${
+          isCheckoutPage && isCheckoutNudging ? " is-checkout-nudging" : ""
+        }`}
+      >
+        <MessagesSquare size={24} strokeWidth={2.2} aria-hidden="true" />
+      </a>
+      {isCheckoutPage && showCheckoutPrompt && (
+        <div className="ayokah-wa-support-prompt" role="status" aria-live="polite">
+          <p>Need a hand with checkout? We&apos;re here on WhatsApp.</p>
+          <button
+            type="button"
+            onClick={() => setShowCheckoutPrompt(false)}
+            aria-label="Dismiss support message"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
