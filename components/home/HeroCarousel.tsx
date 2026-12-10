@@ -14,6 +14,7 @@ import {
   cloudinaryThumbnail,
 } from "@/lib/imageUrl";
 
+const BANNER_STALE_TIME_MS = 30 * 24 * 60 * 60 * 1000;
 const ROTATION_INTERVAL_MS = 5000;
 const SWIPE_THRESHOLD_PX = 50;
 const HERO_IMAGE_WIDTHS = [320, 480, 640, 720, 800, 960, 1280, 1440] as const;
@@ -28,7 +29,7 @@ export function HeroCarousel({
   const { data: slides = [] } = useQuery({
     queryKey: ["hero-banners-active"],
     queryFn: ({ signal }) => getActiveHeroBanners(signal),
-    staleTime: 300_000,
+    staleTime: BANNER_STALE_TIME_MS,
     initialData: initialSlides,
   });
   const [activeIndex, setActiveIndex] = useState(0);

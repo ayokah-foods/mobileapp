@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Elms_Sans } from "next/font/google";
 import { AppShell } from "@/components/common/AppShell";
-import { getCachedActiveAnnouncementBanner } from "@/services/storefrontBanners.server";
 import "./globals.css";
 
 const bricolageGrotesque = Bricolage_Grotesque({
@@ -179,17 +178,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialAnnouncementBanner =
-    await getCachedActiveAnnouncementBanner().catch((error: unknown) => {
-      console.error("Could not load the initial storefront announcement.", error);
-      return undefined;
-    });
-
   return (
     <html
       lang="en"
@@ -203,9 +196,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
-        <AppShell initialAnnouncementBanner={initialAnnouncementBanner}>
-          {children}
-        </AppShell>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

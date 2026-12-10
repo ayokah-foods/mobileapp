@@ -15,19 +15,10 @@ import {
 const BANNER_IMAGE_WIDTHS = [640, 800, 960, 1080] as const;
 const DESKTOP_BANNER_IMAGE_WIDTHS = [640, 960, 1280, 1600] as const;
 
-export function AnnouncementBanner({
-  initialBanner,
-}: {
-  initialBanner?: AnnouncementBannerData | null;
-}) {
-  const [banner, setBanner] = useState(initialBanner);
+export function AnnouncementBanner() {
+  const [banner, setBanner] = useState<AnnouncementBannerData | null>(null);
 
   useEffect(() => {
-    if (initialBanner !== undefined) {
-      setBanner(initialBanner);
-      return;
-    }
-
     let active = true;
     void getActiveAnnouncementBanner()
       .then((nextBanner) => {
@@ -42,7 +33,7 @@ export function AnnouncementBanner({
     return () => {
       active = false;
     };
-  }, [initialBanner]);
+  }, []);
 
   if (!banner) return null;
 

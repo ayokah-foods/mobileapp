@@ -1,7 +1,6 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import type { AnnouncementBanner } from "@/services/announcementBanners";
 import type { HeroBanner } from "@/services/heroBanners";
 
 const API_BASE_URL = (
@@ -10,7 +9,7 @@ const API_BASE_URL = (
 
 export async function getCachedActiveHeroBanners(): Promise<HeroBanner[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife({ stale: 2_592_000, revalidate: 2_592_000, expire: 2_678_400 });
 
   const response = await fetch(`${API_BASE_URL}/hero-banners/active`);
   if (!response.ok) {
@@ -19,19 +18,4 @@ export async function getCachedActiveHeroBanners(): Promise<HeroBanner[]> {
     );
   }
   return (await response.json()) as HeroBanner[];
-}
-
-export async function getCachedActiveAnnouncementBanner(): Promise<AnnouncementBanner | null> {
-  "use cache";
-  cacheLife("minutes");
-
-  const response = await fetch(
-    `${API_BASE_URL}/announcement-banners/active`,
-  );
-  if (!response.ok) {
-    throw new Error(
-      `Could not load the active announcement banner (${response.status}).`,
-    );
-  }
-  return (await response.json()) as AnnouncementBanner | null;
 }

@@ -12,6 +12,9 @@ import SellerItemsTable, {
 } from "@/components/seller/SellerItemsTable";
 import { saveSellerGoogleProduct } from "@/services/googleMerchant";
 import {
+  saveSellerMetaCatalogProduct,
+} from "@/services/metaCatalog";
+import {
   deleteSellerListing,
   fetchGlobalAttributes,
   fetchSellerListings,
@@ -24,6 +27,7 @@ import {
   type UploadedSellerListingImage,
   type GlobalAttribute,
   type SellerListing,
+  type SellerCatalogChannel,
   type SellerListingStatus,
 } from "@/services/listings";
 
@@ -92,7 +96,10 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const [activeAction, setActiveAction] = useState<SellerItemAction | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [googleSavingId, setGoogleSavingId] = useState<number | null>(null);
+  const [savingCatalogChannel, setSavingCatalogChannel] = useState<{
+    listingId: number;
+    channel: SellerCatalogChannel;
+  } | null>(null);
   const [uploadProgress, setUploadProgress] =
     useState<MediaUploadProgress | null>(null);
   const [uploadedMediaImages, setUploadedMediaImages] = useState<
@@ -279,45 +286,75 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
     }
   }
 
-  async function toggleGoogleProduct(listingId: number, enabled: boolean) {
-    setGoogleSavingId(listingId);
+  async function toggleCatalogChannel(
+    listingId: number,
+    channel: SellerCatalogChannel,
+    enabled: boolean,
+  ) {
+    const listing =
+      items.find((item) => item.id === listingId) ??
+      (activeAction?.listing.id === listingId ? activeAction.listing : null);
+    if (!listing) {
+      throw new Error("The selected item is no longer available. Refresh and try again.");
+    }
+
+    setSavingCatalogChannel({ listingId, channel });
     try {
-      const updated = await saveSellerGoogleProduct(listingId, {
-        google_enabled: enabled,
-      });
-      setItems((current) =>
-        current.map((item) =>
-          item.id === listingId
-            ? {
-                ...item,
-                google_enabled: updated.google_enabled,
-                google_status: updated.google_status,
-              }
-            : item,
-        ),
-      );
+      let updates: Partial<SellerListing> = {};
+      switch (channel) {
+        case "google": {
+          const updated = await saveSellerGoogleProduct(listingId, {
+            google_enabled: enabled,
+          });
+          updates = {
+            google_enabled: updated.google_enabled,
+            google_status: updated.google_status,
+          };
+          break;
+        }
+        case "meta": {
+          const updated = await saveSellerMetaCatalogProduct(listingId, {
+            meta_enabled: enabled,
+            brand: listing.meta_brand,
+            gtin: listing.meta_gtin,
+            mpn: listing.meta_mpn,
+            condition: listing.meta_condition,
+            google_product_category: listing.google_product_category,
+            age_group: listing.age_group,
+          });
+          updates = {
+            meta_enabled: updated.meta_enabled,
+            meta_status: updated.meta_status,
+            meta_brand: updated.brand,
+            meta_gtin: updated.gtin,
+            meta_mpn: updated.mpn,
+            meta_condition: updated.condition,
+            google_product_category: updated.google_product_category,
+            age_group: updated.age_group,
+          };
+          break;
+        }
+      }
+
+      const applyUpdates = (current: SellerListing) =>
+        current.id === listingId ? { ...current, ...updates } : current;
+      setItems((current) => current.map(applyUpdates));
       setActiveAction((current) =>
         current?.listing.id === listingId
           ? {
               ...current,
-              listing: {
-                ...current.listing,
-                google_enabled: updated.google_enabled,
-                google_status: updated.google_status,
-              },
+              listing: { ...current.listing, ...updates },
             }
           : current,
       );
       toast.success(
-        enabled
-          ? "Item selected for Ayokah’s next Google Merchant sync."
-          : "Item removed from Ayokah’s next Google Merchant sync.",
+        `${channel[0]?.toUpperCase()}${channel.slice(1)} selection updated.`,
       );
     } catch (error) {
       toast.error(getErrorMessage(error));
       throw error;
     } finally {
-      setGoogleSavingId(null);
+      setSavingCatalogChannel(null);
     }
   }
 
@@ -361,8 +398,8 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
           setReloadKey((current) => current + 1);
         }}
         onAction={openAction}
-        googleSavingId={googleSavingId}
-        onGoogleToggle={toggleGoogleProduct}
+        savingCatalogChannel={savingCatalogChannel}
+        onCatalogToggle={toggleCatalogChannel}
       />
       {activeAction && (
         <SellerItemActionDialog
@@ -375,8 +412,12 @@ export default function SellerItemsManager({ mode }: SellerItemsManagerProps) {
           uploadProgress={uploadProgress}
           onClose={closeAction}
           onSubmit={submitAction}
-          googleSaving={googleSavingId === activeAction.listing.id}
-          onGoogleToggle={toggleGoogleProduct}
+          savingCatalogChannel={
+            savingCatalogChannel?.listingId === activeAction.listing.id
+              ? savingCatalogChannel.channel
+              : null
+          }
+          onCatalogToggle={toggleCatalogChannel}
         />
       )}
     </>

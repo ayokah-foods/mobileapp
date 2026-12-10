@@ -24,6 +24,7 @@ import { EstimatedDeliveryTimeSelect } from "@/components/common/EstimatedDelive
 import { TextInput } from "@/components/common/TextInput";
 import { YouTubeVideo } from "@/components/common/YouTubeVideo";
 import SellerMediaUploadProgress from "@/components/seller/SellerMediaUploadProgress";
+import SellerCatalogChannelOptions from "@/components/seller/SellerCatalogChannelOptions";
 import { youtubeVideoId } from "@/lib/youtube";
 import {
   formatPriceDraft,
@@ -48,7 +49,13 @@ import {
   type ListingWeightUnit,
   type SellerPricePreview,
   type UploadedSellerListingImage,
+  type SellerCatalogChannel,
+  type SellerCatalogChannelSelections,
 } from "@/services/listings";
+import { saveSellerGoogleProduct } from "@/services/googleMerchant";
+import {
+  saveSellerMetaCatalogProduct,
+} from "@/services/metaCatalog";
 import type { MediaUploadProgress } from "@/services/cloudinaryUploads";
 import type { SellerShopResponse } from "@/services/sellerOnboarding";
 
@@ -308,6 +315,11 @@ export default function SellerItemSingleForm({
     availableFrom: "",
     availableTo: "",
   }));
+  const [catalogChannels, setCatalogChannels] =
+    useState<SellerCatalogChannelSelections>({
+      google: false,
+      meta: false,
+    });
   const [images, setImages] = useState<SelectedImage[]>([]);
   const [mediaUploadProgress, setMediaUploadProgress] =
     useState<MediaUploadProgress | null>(null);
@@ -437,6 +449,13 @@ export default function SellerItemSingleForm({
     value: ListingFormValues[Key],
   ) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateCatalogChannel(
+    channel: SellerCatalogChannel,
+    enabled: boolean,
+  ) {
+    setCatalogChannels((current) => ({ ...current, [channel]: enabled }));
   }
 
   function addKeywordTokens(keywordsToAdd: string[]) {
@@ -827,6 +846,38 @@ export default function SellerItemSingleForm({
             : null,
       });
 
+      const channelErrors: string[] = [];
+      let videoSaveError: string | null = null;
+      if (isProduct) {
+        const selectedChannels = (
+          ["google", "meta"] as const
+        ).filter((channel) => catalogChannels[channel]);
+        for (const channel of selectedChannels) {
+          try {
+            switch (channel) {
+              case "google":
+                await saveSellerGoogleProduct(listing.id, {
+                  google_enabled: true,
+                });
+                break;
+              case "meta":
+                await saveSellerMetaCatalogProduct(listing.id, {
+                  meta_enabled: true,
+                  brand: null,
+                  gtin: null,
+                  mpn: null,
+                  condition: "new",
+                  google_product_category: null,
+                  age_group: null,
+                });
+                break;
+            }
+          } catch (error) {
+            channelErrors.push(`${channel}: ${getErrorMessage(error)}`);
+          }
+        }
+      }
+
       if (videoFile || trimmedVideoUrl) {
         try {
           const uploadedVideo = videoFile
@@ -840,14 +891,25 @@ export default function SellerItemSingleForm({
             video_public_id: uploadedVideo?.public_id ?? null,
           });
         } catch (error) {
-          redirectToItems(
-            `Item created, but the video was not saved: ${getErrorMessage(error)}. Add it from the item's media editor.`,
-            "error",
-          );
-          return;
+          videoSaveError = getErrorMessage(error);
         }
       }
 
+      if (channelErrors.length > 0 || videoSaveError) {
+        const failures = [
+          ...channelErrors,
+          ...(videoSaveError
+            ? [
+                `video: ${videoSaveError}. Add it from the item's media editor`,
+              ]
+            : []),
+        ];
+        redirectToItems(
+          `Item created, but some details could not be saved: ${failures.join("; ")}. Review the item and retry the failed updates.`,
+          "error",
+        );
+        return;
+      }
       redirectToItems("Item created.", "success");
     } catch (error) {
       const message = getErrorMessage(error);
@@ -1789,6 +1851,16 @@ export default function SellerItemSingleForm({
           disabled={isSubmitting}
         />
       </section>
+
+      {isProduct && (
+        <section className="border-t border-border pt-6">
+          <SellerCatalogChannelOptions
+            value={catalogChannels}
+            disabled={isSubmitting}
+            onChange={updateCatalogChannel}
+          />
+        </section>
+      )}
 
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-end">
         <Button

@@ -22,6 +22,7 @@ import toast from "react-hot-toast";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
 import type {
+  SellerCatalogChannel,
   SellerListing,
   SellerListingStatus,
 } from "@/services/listings";
@@ -50,8 +51,15 @@ interface SellerItemsTableProps {
   onPageChange: (page: number) => void;
   onRetry: () => void;
   onAction: (action: SellerItemAction) => void;
-  googleSavingId: number | null;
-  onGoogleToggle: (listingId: number, enabled: boolean) => Promise<void>;
+  savingCatalogChannel: {
+    listingId: number;
+    channel: SellerCatalogChannel;
+  } | null;
+  onCatalogToggle: (
+    listingId: number,
+    channel: SellerCatalogChannel,
+    enabled: boolean,
+  ) => Promise<void>;
 }
 
 const statusOptions = [
@@ -158,8 +166,8 @@ export default function SellerItemsTable({
   onPageChange,
   onRetry,
   onAction,
-  googleSavingId,
-  onGoogleToggle,
+  savingCatalogChannel,
+  onCatalogToggle,
 }: SellerItemsTableProps) {
   const isOverview = mode === "overview";
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -230,7 +238,7 @@ export default function SellerItemsTable({
               <th scope="col" className="px-4 py-3">Price</th>
               <th scope="col" className="px-4 py-3">Stock</th>
               <th scope="col" className="px-4 py-3">Variations</th>
-              <th scope="col" className="px-4 py-3">Google</th>
+              <th scope="col" className="px-4 py-3">Catalogs</th>
               <th scope="col" className="px-4 py-3 text-right sm:px-5">Actions</th>
             </tr>
           </thead>
@@ -393,28 +401,84 @@ export default function SellerItemsTable({
                     </td>
                     <td className="px-4 py-3">
                       {item.type === "product" ? (
-                        <div className="space-y-1">
-                          <button
-                            type="button"
-                            disabled={googleSavingId === item.id}
-                            aria-pressed={item.google_enabled}
-                            onClick={() =>
-                              void onGoogleToggle(item.id, !item.google_enabled)
-                                .catch(() => undefined)
-                            }
-                            className="inline-flex min-h-9 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-foreground hover:bg-surface disabled:opacity-50"
-                          >
-                            {googleSavingId === item.id
-                              ? "Saving…"
-                              : item.google_enabled
-                                ? "Selected"
-                                : "Send to Google"}
-                          </button>
-                          {item.google_enabled && (
-                            <p className="text-[11px] capitalize text-muted">
-                              {item.google_status.replaceAll("_", " ")}
-                            </p>
-                          )}
+                        <div className="flex max-w-56 flex-wrap gap-1.5">
+                          {(
+                            [
+                              {
+                                channel: "google",
+                                label: "Google",
+                                enabled: item.google_enabled,
+                                status: item.google_status,
+                              },
+                              {
+                                channel: "meta",
+                                label: "Meta",
+                                enabled: item.meta_enabled,
+                                status: item.meta_status,
+                              },
+                            ] satisfies {
+                              channel: SellerCatalogChannel;
+                              label: string;
+                              enabled: boolean;
+                              status: string;
+                            }[]
+                          ).map(({ channel, label, enabled, status }) => {
+                            const isSaving =
+                              savingCatalogChannel?.listingId === item.id &&
+                              savingCatalogChannel.channel === channel;
+                            return (
+                              <div key={channel} className="space-y-0.5">
+                                <button
+                                  type="button"
+                                  disabled={savingCatalogChannel !== null}
+                                  aria-pressed={enabled}
+                                  aria-label={`${enabled ? "Remove from" : "Send to"} ${label}`}
+                                  onClick={() =>
+                                    void onCatalogToggle(
+                                      item.id,
+                                      channel,
+                                      !enabled,
+                                    ).catch(() => undefined)
+                                  }
+                                  className={[
+                                    "inline-flex min-h-8 items-center rounded-lg border px-2 text-[11px] font-medium transition-colors disabled:opacity-50",
+                                    enabled
+                                      ? "border-primary/30 bg-primary/10 text-primary"
+                                      : "border-border text-foreground hover:bg-surface",
+                                  ].join(" ")}
+                                >
+                                  {isSaving
+                                    ? "Saving…"
+                                    : `${label}${enabled ? " · Selected" : ""}`}
+                                </button>
+                                {(enabled || status === "pending_removal") && (
+                                  <p className="text-[10px] capitalize text-muted">
+                                    {status.replaceAll("_", " ")}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {[
+                            {
+                              label: "Microsoft Shopping",
+                              message: "Microsoft Shopping sync is coming soon.",
+                            },
+                            {
+                              label: "Pinterest",
+                              message: "Pinterest sync is coming soon.",
+                            },
+                          ].map(({ label, message }) => (
+                            <button
+                              key={label}
+                              type="button"
+                              aria-label={`${label}, coming soon`}
+                              onClick={() => toast(message)}
+                              className="inline-flex min-h-8 items-center rounded-lg border border-border px-2 text-[11px] font-medium text-muted hover:bg-surface"
+                            >
+                              {label} · Coming soon
+                            </button>
+                          ))}
                         </div>
                       ) : (
                         <span className="text-xs text-muted">Products only</span>

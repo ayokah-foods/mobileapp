@@ -213,6 +213,13 @@ export type SellerListingStatus =
   | "INACTIVE"
   | "ARCHIVED";
 
+export type SellerCatalogChannel = "google" | "meta";
+
+export type SellerCatalogChannelSelections = Record<
+  SellerCatalogChannel,
+  boolean
+>;
+
 export interface SellerListing {
   id: number;
   shop_id: number;
@@ -225,6 +232,14 @@ export interface SellerListing {
   status: SellerListingStatus;
   google_enabled: boolean;
   google_status: string;
+  meta_enabled: boolean;
+  meta_status: string;
+  meta_brand: string | null;
+  meta_gtin: string | null;
+  meta_mpn: string | null;
+  meta_condition: "new" | "refurbished" | "used";
+  google_product_category: string | null;
+  age_group: "newborn" | "infant" | "toddler" | "kids" | "adult" | null;
   regular_price: number;
   sales_price: number | null;
   currency: string;
