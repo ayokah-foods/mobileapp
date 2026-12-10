@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
@@ -22,7 +22,11 @@ import { useEngagementPromptState } from "@/hooks/useEngagementPromptState";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
-import { prepareChatSendSound } from "@/services/chatSendSound";
+import {
+  CHECKOUT_SUPPORT_NUDGE_EVENT,
+  checkoutSupportNudgeMessages,
+  type CheckoutSupportNudgeKind,
+} from "@/lib/checkoutSupportNudge";
 import { fetchPublicListings } from "@/services/listings";
 import { recordSearchDemand } from "@/services/searchDemands";
 import {
@@ -56,7 +60,6 @@ const MARKETPLACE_SHELL_EXCLUDED_PATHS = [
   "/admin",
 ];
 const WHATSAPP_POSITION_KEY = "ayokah:whatsapp-support-position";
-const CHECKOUT_SUPPORT_NUDGE_KEY = "ayokah:checkout-support-nudge-shown";
 const WHATSAPP_FAB_SIZE = 56;
 const WHATSAPP_VIEWPORT_GAP = 8;
 
@@ -97,6 +100,45 @@ function clampFloatingPosition(left: number, top: number): FloatingPosition {
       ),
     ),
   };
+}
+
+async function triggerCheckoutSupportFeedback(
+  kind: CheckoutSupportNudgeKind,
+  message: string,
+) {
+  if (Capacitor.isNativePlatform()) {
+    const [{ Haptics, NotificationType }, { LocalNotifications }] =
+      await Promise.all([
+        import("@capacitor/haptics"),
+        import("@capacitor/local-notifications"),
+      ]);
+    await Haptics.notification({ type: NotificationType.Warning });
+    const permissions = await LocalNotifications.checkPermissions();
+    if (permissions.display === "granted") {
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: Math.trunc(Date.now() % 2_147_483_647),
+            title: "Checkout support",
+            body: message,
+            schedule: { at: new Date(Date.now() + 250) },
+          },
+        ],
+      });
+    }
+    return;
+  }
+
+  if (
+    "Notification" in window &&
+    window.Notification.permission === "granted"
+  ) {
+    new window.Notification("Checkout support", {
+      body: message,
+      tag: `checkout-support-${kind}`,
+    });
+  }
+  navigator.vibrate?.([140, 70, 140]);
 }
 
 function MarketplaceHeader({
@@ -271,6 +313,58 @@ function MarketplaceLayout({
   );
 }
 
+function CheckoutSupportPrompt({
+  onNudge,
+}: {
+  onNudge: () => void;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleCheckoutSupportNudge = (event: Event) => {
+      const kind = (event as CustomEvent<CheckoutSupportNudgeKind>).detail;
+      if (kind !== "shipping" && kind !== "payment") return;
+      const nextMessage = checkoutSupportNudgeMessages[kind];
+      setMessage(nextMessage);
+      onNudge();
+      void triggerCheckoutSupportFeedback(kind, nextMessage).catch(
+        (error: unknown) => {
+          console.warn(
+            "Checkout support feedback could not be triggered.",
+            error,
+          );
+        },
+      );
+    };
+
+    window.addEventListener(
+      CHECKOUT_SUPPORT_NUDGE_EVENT,
+      handleCheckoutSupportNudge,
+    );
+    return () => {
+      window.removeEventListener(
+        CHECKOUT_SUPPORT_NUDGE_EVENT,
+        handleCheckoutSupportNudge,
+      );
+    };
+  }, [onNudge]);
+
+  if (!message) return null;
+
+  return (
+    <div className="ayokah-wa-support-prompt" role="status" aria-live="polite">
+      <p>{message}</p>
+      <button
+        type="button"
+        onClick={() => setMessage(null)}
+        aria-label="Dismiss support message"
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 function WhatsAppSupportFab({
   pathname,
   cartCount,
@@ -281,81 +375,31 @@ function WhatsAppSupportFab({
   const defaultHref = buildWhatsAppSupportUrl({ pathname, cartCount });
   const [position, setPosition] = useState<FloatingPosition | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [showCheckoutPrompt, setShowCheckoutPrompt] = useState(false);
   const [isCheckoutNudging, setIsCheckoutNudging] = useState(false);
   const dragRef = useRef<FloatingDrag | null>(null);
   const draggedRef = useRef(false);
   const positionRef = useRef<FloatingPosition | null>(null);
   const isCheckoutPage = pathname === "/checkout";
+  const nudgeTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (!isCheckoutPage) return;
-
-    try {
-      if (window.sessionStorage.getItem(CHECKOUT_SUPPORT_NUDGE_KEY) === "shown") {
-        return;
-      }
-    } catch (error) {
-      console.error("Could not read checkout support prompt state.", error);
+  const handleCheckoutNudge = useCallback(() => {
+    setIsCheckoutNudging(true);
+    if (nudgeTimerRef.current !== null) {
+      window.clearTimeout(nudgeTimerRef.current);
     }
+    nudgeTimerRef.current = window.setTimeout(() => {
+      setIsCheckoutNudging(false);
+    }, 1400);
+  }, []);
 
-    let hasInteracted = false;
-    let hasPromptShown = false;
-    let hasPlayedSound = false;
-    let playNudgeSound: (() => Promise<void>) | null = null;
-    const checkoutMain = document.querySelector("main");
-    const playSoundWhenReady = () => {
-      if (
-        !hasPromptShown ||
-        !hasInteracted ||
-        hasPlayedSound ||
-        !playNudgeSound
-      ) {
-        return;
+  useEffect(
+    () => () => {
+      if (nudgeTimerRef.current !== null) {
+        window.clearTimeout(nudgeTimerRef.current);
       }
-
-      hasPlayedSound = true;
-      void playNudgeSound().catch((error: unknown) => {
-        console.warn("Checkout support prompt sound could not play.", error);
-      });
-    };
-    const handleCheckoutInteraction = (event: Event) => {
-      if (!(event.target instanceof Node) || !checkoutMain?.contains(event.target)) return;
-      if (hasInteracted) return;
-      hasInteracted = true;
-      playNudgeSound = prepareChatSendSound();
-      playSoundWhenReady();
-    };
-
-    document.addEventListener("pointerdown", handleCheckoutInteraction, true);
-    document.addEventListener("keydown", handleCheckoutInteraction, true);
-    let nudgeTimer: number | undefined;
-    const promptTimer = window.setTimeout(() => {
-      hasPromptShown = true;
-      setShowCheckoutPrompt(true);
-      setIsCheckoutNudging(true);
-      try {
-        window.sessionStorage.setItem(CHECKOUT_SUPPORT_NUDGE_KEY, "shown");
-      } catch (error) {
-        console.error("Could not save checkout support prompt state.", error);
-      }
-      playSoundWhenReady();
-      nudgeTimer = window.setTimeout(() => {
-        setIsCheckoutNudging(false);
-      }, 1400);
-    }, 10_000);
-
-    return () => {
-      document.removeEventListener(
-        "pointerdown",
-        handleCheckoutInteraction,
-        true,
-      );
-      document.removeEventListener("keydown", handleCheckoutInteraction, true);
-      window.clearTimeout(promptTimer);
-      if (nudgeTimer !== undefined) window.clearTimeout(nudgeTimer);
-    };
-  }, [isCheckoutPage]);
+    },
+    [],
+  );
 
   const persistPosition = (nextPosition: FloatingPosition) => {
     positionRef.current = nextPosition;
@@ -534,17 +578,8 @@ function WhatsAppSupportFab({
       >
         <MessagesSquare size={24} strokeWidth={2.2} aria-hidden="true" />
       </a>
-      {isCheckoutPage && showCheckoutPrompt && (
-        <div className="ayokah-wa-support-prompt" role="status" aria-live="polite">
-          <p>Need a hand with checkout? We&apos;re here on WhatsApp.</p>
-          <button
-            type="button"
-            onClick={() => setShowCheckoutPrompt(false)}
-            aria-label="Dismiss support message"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
+      {isCheckoutPage && (
+        <CheckoutSupportPrompt onNudge={handleCheckoutNudge} />
       )}
     </div>
   );

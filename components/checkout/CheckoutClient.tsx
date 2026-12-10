@@ -9,6 +9,7 @@ import { Capacitor } from "@capacitor/core";
 import { loadStripe } from "@stripe/stripe-js";
 import { getStripeAppearance } from "@/lib/stripeAppearance";
 import { getDeviceCountryCode } from "@/lib/api";
+import { dispatchCheckoutSupportNudge } from "@/lib/checkoutSupportNudge";
 import {
   Elements,
   PaymentElement,
@@ -79,6 +80,10 @@ type AutomaticDeliveryMethod = Extract<
   FulfillmentMethod,
   "platform_fulfillment" | "seller_self_fulfillment"
 >;
+
+function getNowTimestamp() {
+  return Date.now();
+}
 
 interface PaymentDetails {
   clientSecret: string;
@@ -387,6 +392,11 @@ export function CheckoutClient({
   const [checkoutQuote, setCheckoutQuote] =
     useState<CheckoutInitResponse | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
+  const [firstCheckoutInteractionAt, setFirstCheckoutInteractionAt] =
+    useState<number | null>(null);
+  const [quoteAttemptStartedAt, setQuoteAttemptStartedAt] = useState<
+    number | null
+  >(null);
   const [promoCode, setPromoCode] = useState("");
   const promoCodeRef = useRef("");
   const stripePromise = useMemo(
@@ -416,6 +426,28 @@ export function CheckoutClient({
       console.error("Could not record checkout funnel entry.", error);
     });
   }, [cartReady, cartSessionId, getCheckoutFunnelId]);
+
+  useEffect(() => {
+    const checkoutMain = document.querySelector("main");
+    const markCheckoutInteraction = (event: Event) => {
+      if (
+        !(event.target instanceof Node) ||
+        !checkoutMain?.contains(event.target)
+      ) {
+        return;
+      }
+      setFirstCheckoutInteractionAt(
+        (current) => current ?? getNowTimestamp(),
+      );
+    };
+
+    document.addEventListener("pointerdown", markCheckoutInteraction, true);
+    document.addEventListener("keydown", markCheckoutInteraction, true);
+    return () => {
+      document.removeEventListener("pointerdown", markCheckoutInteraction, true);
+      document.removeEventListener("keydown", markCheckoutInteraction, true);
+    };
+  }, []);
 
   useEffect(() => {
     if (!buyNowSlug) return;
@@ -681,6 +713,7 @@ export function CheckoutClient({
   const updateForm = (name: keyof ShippingForm, value: string) => {
     setForm((current) => ({ ...current, [name]: value }));
     setCheckoutQuote(null);
+    setQuoteAttemptStartedAt(null);
     setPromotionPreview(null);
     setIsQuoting(false);
   };
@@ -710,6 +743,7 @@ export function CheckoutClient({
     setDeliveryMethod(nextDeliveryMethod);
     setFulfillmentMethod("");
     setCheckoutQuote(null);
+    setQuoteAttemptStartedAt(null);
     setCheckoutError(null);
     setIsQuoting(false);
   };
@@ -731,6 +765,7 @@ export function CheckoutClient({
     setDeliveryMethod("platform_fulfillment");
     setFulfillmentMethod("");
     setCheckoutQuote(null);
+    setQuoteAttemptStartedAt(null);
     setCheckoutError(null);
     setIsQuoting(false);
   };
@@ -820,6 +855,9 @@ export function CheckoutClient({
       setIsQuoting(true);
       setFulfillmentMethod(method);
       if (method !== "pickup") setDeliveryMethod(method);
+      setQuoteAttemptStartedAt(
+        method === "pickup" ? null : getNowTimestamp(),
+      );
 
       const requestQuote = async () => {
         let resolvedMethod = method;
@@ -847,9 +885,13 @@ export function CheckoutClient({
             lastAutoQuoteKey.current = quoteKey(resolvedMethod);
             setDeliveryMethod(resolvedMethod);
             setFulfillmentMethod(resolvedMethod);
+            setQuoteAttemptStartedAt(getNowTimestamp());
             quote = await initializeCheckout(checkoutPayload(resolvedMethod));
           }
-          if (active) setCheckoutQuote(quote);
+          if (active) {
+            setCheckoutQuote(quote);
+            setQuoteAttemptStartedAt(null);
+          }
         } catch (error) {
           if (active) setCheckoutError(getApiErrorMessage(error));
         } finally {
@@ -884,10 +926,44 @@ export function CheckoutClient({
     preferredDeliveryMethod,
   ]);
 
+  useEffect(() => {
+    if (
+      firstCheckoutInteractionAt === null ||
+      quoteAttemptStartedAt === null ||
+      checkoutQuote ||
+      payment
+    ) {
+      return;
+    }
+
+    const deadline =
+      Math.max(firstCheckoutInteractionAt, quoteAttemptStartedAt) + 50_000;
+    const timeoutId = window.setTimeout(() => {
+      dispatchCheckoutSupportNudge("shipping");
+    }, Math.max(0, deadline - getNowTimestamp()));
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    checkoutQuote,
+    firstCheckoutInteractionAt,
+    payment,
+    quoteAttemptStartedAt,
+  ]);
+
+  useEffect(() => {
+    if (!payment || firstCheckoutInteractionAt === null) return;
+
+    const deadline = firstCheckoutInteractionAt + 30_000;
+    const timeoutId = window.setTimeout(() => {
+      dispatchCheckoutSupportNudge("payment");
+    }, Math.max(0, deadline - getNowTimestamp()));
+    return () => window.clearTimeout(timeoutId);
+  }, [firstCheckoutInteractionAt, payment]);
+
   const applyPromotion = async (promotion: EligiblePromotion) => {
     promoCodeRef.current = promotion.promo_code;
     setPromoCode(promotion.promo_code);
     setCheckoutQuote(null);
+    setQuoteAttemptStartedAt(null);
     setPromotionPreview(null);
     setCheckoutError(null);
     setIsQuoting(true);
@@ -898,11 +974,14 @@ export function CheckoutClient({
       );
       setPromotionPreview(preview);
       if (fulfillmentMethod && form.placeId) {
-        setCheckoutQuote(
-          await initializeCheckout(
-            checkoutPayload(fulfillmentMethod, promotion.promo_code),
-          ),
+        setQuoteAttemptStartedAt(
+          fulfillmentMethod === "pickup" ? null : getNowTimestamp(),
         );
+        const quote = await initializeCheckout(
+          checkoutPayload(fulfillmentMethod, promotion.promo_code),
+        );
+        setCheckoutQuote(quote);
+        setQuoteAttemptStartedAt(null);
       }
     } catch (error) {
       promoCodeRef.current = "";
@@ -962,12 +1041,19 @@ export function CheckoutClient({
 
     setIsStarting(true);
     try {
-      const initialized =
-        checkoutQuote?.shipping.method === fulfillmentMethod
-          ? checkoutQuote
-          : await initializeCheckout(
-              checkoutPayload(fulfillmentMethod, promoCode),
-            );
+      let initialized: CheckoutInitResponse;
+      if (checkoutQuote?.shipping.method === fulfillmentMethod) {
+        initialized = checkoutQuote;
+      } else {
+        setQuoteAttemptStartedAt(
+          fulfillmentMethod === "pickup" ? null : getNowTimestamp(),
+        );
+        initialized = await initializeCheckout(
+          checkoutPayload(fulfillmentMethod, promoCode),
+        );
+        setCheckoutQuote(initialized);
+        setQuoteAttemptStartedAt(null);
+      }
       const intent = await createPaymentIntent(initialized.checkout_session_id);
       setPayment({
         clientSecret: intent.client_secret,
