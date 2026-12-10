@@ -1,9 +1,11 @@
 "use client";
 
 import React, { forwardRef, useEffect, useState } from "react";
-import { Search, X } from "lucide-react";
+import Image from "next/image";
+import { PackageSearch, Search, X } from "lucide-react";
 import Link from "next/link";
 import type { ListingSuggestion } from "@/services/listings";
+import { cloudinaryThumbnail } from "@/lib/imageUrl";
 
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "onChange"> {
@@ -151,8 +153,27 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
                           setFocused(false);
                           onSelectSuggestion?.(suggestion);
                         }}
-                        className="block min-h-11 rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
+                        className="flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
                       >
+                        <span className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-border bg-surface text-muted">
+                          {suggestion.image_url ? (
+                            <Image
+                              src={
+                                cloudinaryThumbnail(suggestion.image_url, 96) ??
+                                suggestion.image_url
+                              }
+                              alt=""
+                              fill
+                              sizes="48px"
+                              unoptimized
+                              className="object-cover"
+                            />
+                          ) : (
+                            <span className="flex size-full items-center justify-center">
+                              <PackageSearch size={19} aria-hidden="true" />
+                            </span>
+                          )}
+                        </span>
                         <span className="line-clamp-2">{suggestion.title}</span>
                       </Link>
                     </li>

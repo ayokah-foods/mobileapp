@@ -93,6 +93,7 @@ export interface ListingSuggestion {
   id: number;
   title: string;
   slug: string;
+  image_url: string | null;
 }
 
 export async function fetchListingSuggestions(
