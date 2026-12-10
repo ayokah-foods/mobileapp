@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:chat": "tsx --test services/serviceChatNotifications.test.mjs services/chatSendSound.test.mjs",
+    "test:chat": "tsx --test services/serviceChatNotifications.test.mjs services/tests/chatSendSound.test.mjs",
     "cap:add:ios": "cap add ios",
     "cap:add:android": "cap add android",
     "cap:sync": "cap sync",

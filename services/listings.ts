@@ -185,7 +185,7 @@ export async function fetchHomepageFeed(
     "/listings/homepage",
     {
       signal,
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
     },
   );
   return data.rows;
@@ -797,6 +797,15 @@ function getRequestHeaders(
   return headers;
 }
 
+function getPublicListingRequestConfig(
+  requestContext?: CategoryListingsRequestContext,
+) {
+  return {
+    headers: getRequestHeaders(requestContext),
+    _skipCountryCodeFallback: true,
+  };
+}
+
 export async function fetchPublicListings(
   params: PublicListingsParams = {},
   signal?: AbortSignal,
@@ -809,7 +818,7 @@ export async function fetchPublicListings(
       ...(params.search ? { search_query: params.search } : {}),
       ...(params.listingType ? { listing_type: params.listingType } : {}),
     },
-    headers: getRequestHeaders(requestContext),
+    ...getPublicListingRequestConfig(requestContext),
     signal,
   });
 
@@ -822,7 +831,7 @@ export async function fetchPublicListingDetail(
 ): Promise<PublicListingDetail> {
   const { data } = await apiClient.get<PublicListingDetail>(
     `/listings/details/${encodeURIComponent(slug)}`,
-    { headers: getRequestHeaders(requestContext) },
+    getPublicListingRequestConfig(requestContext),
   );
   return data;
 }
@@ -842,7 +851,7 @@ export async function fetchCategoryListingsBySlug(
         ...(params.search ? { search: params.search } : {}),
         ...(params.listingType ? { listing_type: params.listingType } : {}),
       },
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
       signal,
     },
   );
@@ -863,7 +872,7 @@ export async function fetchPublicListingsByShopSlug(
         limit: params.limit ?? 20,
         offset: params.offset ?? 0,
       },
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
       signal,
     },
   );
@@ -880,7 +889,7 @@ export async function fetchListingRecommendations(
     "/listings/recommendations",
     {
       params: { limit, exclude_listing_id: excludeListingId },
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
       signal,
     },
   );
@@ -897,7 +906,7 @@ export async function fetchRelatedListings(
     `/listings/related/${listingId}`,
     {
       params: { limit },
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
       signal,
     },
   );
@@ -914,7 +923,7 @@ export async function fetchBoughtTogetherListings(
     `/listings/bought-together/${listingId}`,
     {
       params: { limit },
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
       signal,
     },
   );
@@ -931,7 +940,7 @@ export async function fetchRecentlyViewedListings(
     {
       params: { listing_ids: listingIds.slice(0, 20) },
       paramsSerializer: { indexes: null },
-      headers: getRequestHeaders(requestContext),
+      ...getPublicListingRequestConfig(requestContext),
       signal,
     },
   );

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowRight, Heart, ShoppingBag, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { QuantityStepper } from "@/components/common/QuantityStepper";
@@ -74,9 +74,12 @@ export default function CartPage() {
     cartItems,
     cartReady,
     cartError,
+    isAuthenticated,
     removeCartItem,
+    toggleWishlist,
     updateCartQuantity,
     updateCartAttributes,
+    wishlistIds,
   } = useMarketplaceCommerce();
 
   const groups = useMemo(() => {
@@ -113,6 +116,27 @@ export default function CartPage() {
       currency: group.currency,
     });
     router.push(`/checkout?${params.toString()}`);
+  };
+
+  const handleWishlist = async (item: CartLine) => {
+    if (!isAuthenticated) {
+      toast.error("Sign in to save items to your wishlist.");
+      router.push("/login");
+      return;
+    }
+
+    try {
+      await toggleWishlist(item.listing_id);
+      toast.success(
+        wishlistIds.has(item.listing_id)
+          ? "Removed from wishlist."
+          : "Added to wishlist.",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Wishlist update failed.",
+      );
+    }
   };
 
   if (!cartReady) {
@@ -182,6 +206,7 @@ export default function CartPage() {
               <ul className="divide-y divide-border">
                 {group.items.map((item) => {
                   const listing = item.listing;
+                  const isWishlisted = wishlistIds.has(item.listing_id);
                   const maximum =
                     listing?.type === "service"
                       ? 1
@@ -294,6 +319,31 @@ export default function CartPage() {
                             }
                           }}
                         />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          aria-label={`${isWishlisted ? "Remove" : "Add"} ${listing?.title ?? "item"} ${isWishlisted ? "from" : "to"} wishlist`}
+                          aria-pressed={isWishlisted}
+                          onClick={() => void handleWishlist(item)}
+                          title={
+                            isWishlisted
+                              ? "Remove from wishlist"
+                              : "Add to wishlist"
+                          }
+                          className={`h-11 min-h-11 w-11 border border-border px-0 shadow-sm ${
+                            isWishlisted
+                              ? "bg-primary/10 text-primary hover:bg-primary/15"
+                              : "bg-surface text-primary hover:bg-primary/10"
+                          }`}
+                        >
+                          <Heart
+                            size={19}
+                            strokeWidth={2.25}
+                            fill={isWishlisted ? "currentColor" : "none"}
+                            aria-hidden="true"
+                            className="size-4.5 shrink-0"
+                          />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"

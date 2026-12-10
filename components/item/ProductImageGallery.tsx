@@ -192,7 +192,11 @@ export function ProductImageGallery({
             "relative flex aspect-square w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden",
             "rounded-3xl border border-border bg-surface scroll-smooth select-none",
             "[&::-webkit-scrollbar]:hidden",
-            canNavigate ? (isMouseDragging ? "cursor-grabbing" : "cursor-grab") : "",
+            canNavigate
+              ? isMouseDragging
+                ? "cursor-grabbing"
+                : "cursor-grab"
+              : "",
           ].join(" ")}
           style={{ touchAction: "pan-x pan-y", scrollbarWidth: "none" }}
         >
@@ -258,13 +262,9 @@ export function ProductImageGallery({
         </div>
         {canNavigate && (
           <>
-
             <span className="pointer-events-none absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
               {activeIndex < mediaItems.length - 1 ? (
-                <>
-                  <span className="hidden sm:inline">Drag or </span>
-                  Swipe left to see more
-                </>
+                <> Swipe left to see more</>
               ) : (
                 "Swipe right to go back"
               )}

@@ -9,8 +9,13 @@ import {
 } from "@/services/authSession";
 
 declare module "axios" {
+  interface AxiosRequestConfig {
+    _skipCountryCodeFallback?: boolean;
+  }
+
   interface InternalAxiosRequestConfig {
     _authRetried?: boolean;
+    _skipCountryCodeFallback?: boolean;
   }
 }
 
@@ -67,7 +72,10 @@ apiClient.interceptors.request.use(async (config) => {
 
   if (shouldBypassSessionAuth(config.url)) return config;
 
-  if (!config.headers.has("X-Country-Code")) {
+  if (
+    !config._skipCountryCodeFallback &&
+    !config.headers.has("X-Country-Code")
+  ) {
     let session: AuthSession | null = null;
     try {
       session = await getAuthSession();
