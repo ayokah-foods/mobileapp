@@ -193,6 +193,9 @@ function toCartListing(
     title: listing.title,
     slug: listing.slug,
     type: listing.type,
+    category: listing.category
+      ? { id: listing.category.id, slug: listing.category.slug }
+      : null,
     stock_quantity: listing.stock_quantity,
     regular_price: listing.regular_price,
     sales_price: listing.sales_price,

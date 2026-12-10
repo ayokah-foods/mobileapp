@@ -16,15 +16,13 @@ import {
   fetchListingRecommendations,
   fetchPublicListingsByShopSlug,
   fetchRelatedListings,
-  fetchRecentlyViewedListings,
   getListingDescription,
   type PublicListingDetail,
 } from "@/services/listings";
+import { RecentlyViewedListings } from "@/components/item/RecentlyViewedListings";
 
-const RECENTLY_VIEWED_STORAGE_KEY = "ayokah:recently-viewed:v1";
 const tabs = [
   { id: "description", label: "Description" },
-  { id: "reviews", label: "Reviews" },
   { id: "recommendations", label: "Recommendations" },
   { id: "seller", label: "Seller" },
 ] as const;
@@ -47,65 +45,17 @@ function getAttributeEntries(attributes: Record<string, unknown> | null) {
     .filter(([, value]) => value.length > 0);
 }
 
-function readRecentListingIds(value: string | null): number[] {
-  if (!value) return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (id): id is number => Number.isSafeInteger(id) && id > 0,
-    );
-  } catch (error) {
-    console.error("Could not read recently viewed listing IDs.", error);
-    return [];
-  }
-}
-
 export function ListingDiscovery({
   listing,
   countryCode,
 }: ListingDiscoveryProps) {
-  const [activeTab, setActiveTab] = useState<ListingTab>("description");
+  const [selectedTab, setSelectedTab] = useState<ListingTab>("description");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const categorySlug =
     listing.parent_category?.slug ?? listing.category?.slug ?? null;
   const categoryName =
     listing.parent_category?.name ?? listing.category?.name ?? "category";
   const requestContext = { countryCode };
-
-  const recentHistoryQuery = useQuery({
-    queryKey: ["recently-viewed-listing-ids", listing.id],
-    queryFn: () => {
-      let previousIds: number[] = [];
-      try {
-        previousIds = readRecentListingIds(
-          window.localStorage.getItem(RECENTLY_VIEWED_STORAGE_KEY),
-        ).filter((id) => id !== listing.id);
-      } catch (error) {
-        console.error("Could not access recently viewed listing IDs.", error);
-      }
-
-      try {
-        window.localStorage.setItem(
-          RECENTLY_VIEWED_STORAGE_KEY,
-          JSON.stringify([listing.id, ...previousIds].slice(0, 20)),
-        );
-      } catch (error) {
-        console.error("Could not save recently viewed listing IDs.", error);
-      }
-      return previousIds.slice(0, 20);
-    },
-    staleTime: Infinity,
-  });
-  const recentListingIds = recentHistoryQuery.data ?? [];
-
-  const recentListingsQuery = useQuery({
-    queryKey: ["recently-viewed-listings", recentListingIds, countryCode],
-    queryFn: ({ signal }) =>
-      fetchRecentlyViewedListings(recentListingIds, signal, requestContext),
-    enabled: recentHistoryQuery.isSuccess && recentListingIds.length > 0,
-    staleTime: 60_000,
-  });
 
   const categoryListingsQuery = useQuery({
     queryKey: ["item-parent-category-listings", categorySlug, listing.id, countryCode],
@@ -124,7 +74,6 @@ export function ListingDiscovery({
     queryKey: ["item-recommendations", listing.id, countryCode],
     queryFn: ({ signal }) =>
       fetchListingRecommendations(10, listing.id, signal, requestContext),
-    enabled: activeTab === "recommendations",
     staleTime: 60_000,
   });
 
@@ -132,7 +81,6 @@ export function ListingDiscovery({
     queryKey: ["item-related", listing.id, countryCode],
     queryFn: ({ signal }) =>
       fetchRelatedListings(listing.id, 6, signal, requestContext),
-    enabled: activeTab === "recommendations",
     staleTime: 60_000,
   });
 
@@ -153,7 +101,7 @@ export function ListingDiscovery({
         signal,
         requestContext,
       ),
-    enabled: activeTab === "seller" && Boolean(listing.shop?.slug),
+    enabled: selectedTab === "seller" && Boolean(listing.shop?.slug),
     staleTime: 60_000,
   });
 
@@ -164,7 +112,19 @@ export function ListingDiscovery({
     .filter((item) => item.id !== listing.id)
     .slice(0, 10);
   const relatedItems = relatedQuery.data?.items ?? [];
-  const recentlyViewed = recentListingsQuery.data?.items ?? [];
+  const recommendationsPending =
+    recommendationsQuery.isPending || relatedQuery.isPending;
+  const showRecommendationsTab =
+    recommendationsPending ||
+    recommendations.length > 0 ||
+    relatedItems.length > 0;
+  const activeTab =
+    selectedTab === "recommendations" && !showRecommendationsTab
+      ? "description"
+      : selectedTab;
+  const visibleTabs = tabs.filter(
+    (tab) => tab.id !== "recommendations" || showRecommendationsTab,
+  );
   const sellerListings = (sellerListingsQuery.data?.items ?? [])
     .filter((item) => item.id !== listing.id)
     .slice(0, 6);
@@ -176,11 +136,12 @@ export function ListingDiscovery({
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const currentIndex = tabs.findIndex((tab) => tab.id === activeTab);
+    const currentIndex = visibleTabs.findIndex((tab) => tab.id === activeTab);
     const direction = event.key === "ArrowRight" ? 1 : -1;
-    const nextIndex = (currentIndex + direction + tabs.length) % tabs.length;
-    const nextTab = tabs[nextIndex];
-    setActiveTab(nextTab.id);
+    const nextIndex =
+      (currentIndex + direction + visibleTabs.length) % visibleTabs.length;
+    const nextTab = visibleTabs[nextIndex];
+    setSelectedTab(nextTab.id);
     tabRefs.current[nextIndex]?.focus();
   }
 
@@ -194,7 +155,7 @@ export function ListingDiscovery({
           aria-label="Listing information"
           className="flex gap-2 overflow-x-auto border-b border-border"
         >
-          {tabs.map((tab, index) => (
+          {visibleTabs.map((tab, index) => (
             <button
               key={tab.id}
               ref={(element) => {
@@ -206,7 +167,7 @@ export function ListingDiscovery({
               aria-selected={activeTab === tab.id}
               aria-controls={`listing-panel-${tab.id}`}
               tabIndex={activeTab === tab.id ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => setSelectedTab(tab.id)}
               onKeyDown={handleTabKeyDown}
               className={`min-h-12 shrink-0 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 activeTab === tab.id
@@ -259,17 +220,6 @@ export function ListingDiscovery({
                   </dl>
                 </section>
               )}
-            </div>
-          )}
-
-          {activeTab === "reviews" && (
-            <div className="rounded-2xl border border-border bg-surface px-5 py-6">
-              <h2 className="font-heading text-xl font-bold text-foreground">
-                Customer reviews
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Reviews for individual listings are not available yet.
-              </p>
             </div>
           )}
 
@@ -337,7 +287,7 @@ export function ListingDiscovery({
             </>
           )}
         </div>
-        {tabs
+        {visibleTabs
           .filter((tab) => tab.id !== activeTab)
           .map((tab) => (
             <div
@@ -365,13 +315,10 @@ export function ListingDiscovery({
         />
       )}
 
-      {recentlyViewed.length > 0 && (
-        <ListingCollection
-          title="Recently viewed"
-          items={recentlyViewed}
-          layout="horizontal"
-        />
-      )}
+      <RecentlyViewedListings
+        currentListingId={listing.id}
+        countryCode={countryCode}
+      />
 
       {categorySlug && (
         <ListingCollection

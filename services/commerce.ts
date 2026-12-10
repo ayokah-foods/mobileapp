@@ -7,6 +7,7 @@ export interface CartListing {
   title: string;
   slug: string;
   type: "product" | "service";
+  category?: { id: number; slug: string } | null;
   stock_quantity: number;
   regular_price: number;
   sales_price: number | null;

@@ -1,15 +1,16 @@
 "use client";
 
 import Image from "next/image";
+import { ImageOff, X, ZoomIn } from "lucide-react";
 import {
-  ChevronLeft,
-  ChevronRight,
-  ImageOff,
-  Play,
-  X,
-  ZoomIn,
-} from "lucide-react";
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type TouchEvent,
+  type UIEvent,
+} from "react";
 import type { ListingImage } from "@/services/listings";
 import { YouTubeVideo } from "@/components/common/YouTubeVideo";
 import { youtubeVideoId } from "@/lib/youtube";
@@ -34,24 +35,100 @@ export function ProductImageGallery({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [isMouseDragging, setIsMouseDragging] = useState(false);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
+  const mouseDragStart = useRef<{ x: number; scrollLeft: number } | null>(null);
+  const didMouseDrag = useRef(false);
+  const suppressClick = useRef(false);
   const mediaItems = [
     ...orderedImages.map((image) => ({ type: "image" as const, image })),
     ...(videoUrl ? [{ type: "video" as const, url: videoUrl }] : []),
   ];
+  const mediaCount = mediaItems.length;
   const activeMedia = mediaItems[activeIndex];
   const activeImage =
     activeMedia?.type === "image" ? activeMedia.image : undefined;
   const canNavigate = mediaItems.length > 1;
-  const youtubeId = activeMedia?.type === "video" ? youtubeVideoId(activeMedia.url) : null;
 
-  const showImage = (index: number) => {
-    setActiveIndex((index + mediaItems.length) % mediaItems.length);
+  const showImage = useCallback(
+    (index: number) => {
+      if (mediaCount === 0) return;
+      const nextIndex = (index + mediaCount) % mediaCount;
+      setActiveIndex(nextIndex);
+      const carousel = carouselRef.current;
+      carousel?.scrollTo({
+        left: nextIndex * (carousel?.clientWidth ?? 0),
+        behavior: "smooth",
+      });
+      setIsZoomed(false);
+    },
+    [mediaCount, setIsZoomed],
+  );
+
+  const changeImage = useCallback(
+    (direction: -1 | 1) => {
+      if (canNavigate) showImage(activeIndex + direction);
+    },
+    [activeIndex, canNavigate, showImage],
+  );
+
+  const handleCarouselScroll = (event: UIEvent<HTMLDivElement>) => {
+    const { clientWidth, scrollLeft } = event.currentTarget;
+    if (clientWidth === 0) return;
+    setActiveIndex((current) => {
+      const nextIndex = Math.min(
+        mediaItems.length - 1,
+        Math.max(0, Math.round(scrollLeft / clientWidth)),
+      );
+      return current === nextIndex ? current : nextIndex;
+    });
     setIsZoomed(false);
   };
 
-  const changeImage = (direction: -1 | 1) => {
-    if (canNavigate) showImage(activeIndex + direction);
+  const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !canNavigate) return;
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.closest("video, iframe")
+    ) {
+      return;
+    }
+    mouseDragStart.current = {
+      x: event.clientX,
+      scrollLeft: event.currentTarget.scrollLeft,
+    };
+    didMouseDrag.current = false;
+  };
+
+  const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    const dragStart = mouseDragStart.current;
+    if (!dragStart) return;
+    const delta = event.clientX - dragStart.x;
+    if (Math.abs(delta) < 4) return;
+    event.preventDefault();
+    didMouseDrag.current = true;
+    setIsMouseDragging(true);
+    event.currentTarget.scrollLeft = dragStart.scrollLeft - delta;
+  };
+
+  const handleMouseDragEnd = () => {
+    mouseDragStart.current = null;
+    setIsMouseDragging(false);
+    if (didMouseDrag.current) {
+      suppressClick.current = true;
+      window.requestAnimationFrame(() => {
+        suppressClick.current = false;
+      });
+    }
+    didMouseDrag.current = false;
+  };
+
+  const handleClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    if (!suppressClick.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick.current = false;
   };
 
   const handleTouchStart = (event: TouchEvent<HTMLElement>) => {
@@ -74,20 +151,16 @@ export function ProductImageGallery({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsViewerOpen(false);
       if (event.key === "ArrowRight" && canNavigate) {
-        setActiveIndex((index) => (index + 1) % mediaItems.length);
-        setIsZoomed(false);
+        showImage(activeIndex + 1);
       }
       if (event.key === "ArrowLeft" && canNavigate) {
-        setActiveIndex(
-          (index) => (index - 1 + mediaItems.length) % mediaItems.length,
-        );
-        setIsZoomed(false);
+        showImage(activeIndex - 1);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canNavigate, isViewerOpen, mediaItems.length]);
+  }, [activeIndex, canNavigate, isViewerOpen, showImage]);
 
   if (!activeMedia) {
     return (
@@ -103,146 +176,102 @@ export function ProductImageGallery({
       aria-label={`${kind === "service" ? "Service" : "Product"} images`}
       className="w-full min-w-0"
     >
-      <div
-        className="group relative aspect-square overflow-hidden rounded-3xl border border-border bg-surface"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        style={{ touchAction: "pan-y" }}
-      >
-        {activeImage ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setIsViewerOpen(true)}
-              aria-label={`Enlarge image of ${title}`}
-              className="absolute inset-0 z-0 cursor-zoom-in"
-            >
-              <Image
-                src={activeImage.url}
-                alt={`${title}, image ${activeIndex + 1}`}
-                fill
-                loading="eager"
-                sizes="(max-width: 768px) 100vw, 55vw"
-                unoptimized
-                draggable={false}
-                className="object-contain p-2"
-              />
-            </button>
-            <span className="pointer-events-none absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
-              <ZoomIn size={15} aria-hidden="true" />
-              Tap to zoom
-            </span>
-          </>
-        ) : youtubeId ? (
-          <div className="flex h-full w-full items-center justify-center bg-background">
-            <YouTubeVideo
-              videoId={youtubeId}
-              title={`${title} ${kind} video`}
-              className="aspect-video w-full max-w-xs bg-black"
-            />
-          </div>
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-background">
-            <video
-              src={activeMedia.type === "video" ? activeMedia.url : undefined}
-              controls
-              playsInline
-              preload="metadata"
-              className="max-h-48 w-full max-w-xs bg-black object-contain"
-              aria-label={`${title} ${kind} video`}
-            />
-          </div>
-        )}
+      <div className="group relative">
+        <div
+          ref={carouselRef}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label={`${kind === "service" ? "Service" : "Product"} media`}
+          onScroll={handleCarouselScroll}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseDragEnd}
+          onMouseLeave={handleMouseDragEnd}
+          onClickCapture={handleClickCapture}
+          className={[
+            "relative flex aspect-square w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden",
+            "rounded-3xl border border-border bg-surface scroll-smooth select-none",
+            "[&::-webkit-scrollbar]:hidden",
+            canNavigate ? (isMouseDragging ? "cursor-grabbing" : "cursor-grab") : "",
+          ].join(" ")}
+          style={{ touchAction: "pan-x pan-y", scrollbarWidth: "none" }}
+        >
+          {mediaItems.map((media, index) => {
+            const mediaYoutubeId =
+              media.type === "video" ? youtubeVideoId(media.url) : null;
+
+            return (
+              <div
+                key={
+                  media.type === "image"
+                    ? `${media.image.public_id ?? media.image.url}-${index}`
+                    : `video-${media.url}`
+                }
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${index + 1} of ${mediaItems.length}`}
+                className="relative h-full w-full shrink-0 snap-center"
+              >
+                {media.type === "image" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsViewerOpen(true)}
+                      aria-label={`Enlarge image ${index + 1} of ${title}`}
+                      className="absolute inset-0 z-0 cursor-zoom-in"
+                    >
+                      <Image
+                        src={media.image.url}
+                        alt={`${title}, image ${index + 1}`}
+                        fill
+                        loading={index === 0 ? "eager" : "lazy"}
+                        sizes="(max-width: 768px) 100vw, 55vw"
+                        unoptimized
+                        draggable={false}
+                        className="object-contain p-2 rounded-sm!"
+                      />
+                    </button>
+                  </>
+                ) : mediaYoutubeId ? (
+                  <div className="flex h-full w-full items-center justify-center bg-background">
+                    <YouTubeVideo
+                      videoId={mediaYoutubeId}
+                      title={`${title} ${kind} video`}
+                      className="aspect-video w-full max-w-xs bg-black"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-background">
+                    <video
+                      src={media.url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-48 w-full max-w-xs bg-black object-contain"
+                      aria-label={`${title} ${kind} video`}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
         {canNavigate && (
           <>
-            <button
-              type="button"
-              onClick={() => changeImage(-1)}
-              aria-label="Previous image"
-              className="absolute left-3 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm transition hover:bg-background"
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => changeImage(1)}
-              aria-label="Next image"
-              className="absolute right-3 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm transition hover:bg-background"
-            >
-              <ChevronRight size={20} aria-hidden="true" />
-            </button>
-            <span className="absolute left-3 top-3 z-10 rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-semibold text-foreground">
-              {activeIndex + 1} / {mediaItems.length}
+
+            <span className="pointer-events-none absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+              {activeIndex < mediaItems.length - 1 ? (
+                <>
+                  <span className="hidden sm:inline">Drag or </span>
+                  Swipe left to see more
+                </>
+              ) : (
+                "Swipe right to go back"
+              )}
             </span>
           </>
         )}
       </div>
-
-      {canNavigate && (
-        <div
-          aria-label={`Choose ${kind} media`}
-          className="mt-3 flex snap-x gap-2 overflow-x-auto pb-1"
-        >
-          {mediaItems.map((media, index) => (
-            <button
-              key={
-                media.type === "image"
-                  ? `${media.image.public_id ?? media.image.url}-${index}`
-                  : `video-${media.url}`
-              }
-              type="button"
-              onClick={() => showImage(index)}
-              aria-label={
-                media.type === "image"
-                  ? `Show image ${index + 1} of ${title}`
-                  : `Show ${kind} video for ${title}`
-              }
-              aria-current={index === activeIndex}
-              className={`relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-xl border-2 bg-surface transition sm:h-20 sm:w-20 ${
-                index === activeIndex
-                  ? "border-primary"
-                  : "border-border hover:border-primary/50"
-              }`}
-            >
-              {media.type === "image" ? (
-                <Image
-                  src={media.image.url}
-                  alt={`${title}, thumbnail image ${index + 1}`}
-                  fill
-                  sizes="80px"
-                  unoptimized
-                  draggable={false}
-                  className="object-cover"
-                />
-              ) : youtubeId ? (
-                <YouTubeVideo
-                  videoId={youtubeId}
-                  title={`${title} ${kind} video`}
-                  className="h-full w-full bg-black"
-                />
-              ) : (
-                <>
-                  <Image
-                    src="/logo.png"
-                    alt="Àyòkáh logo"
-                    fill
-                    sizes="80px"
-                    className="object-contain p-2 opacity-80"
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center bg-background/20 text-primary">
-                    <Play
-                      size={22}
-                      fill="currentColor"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  </span>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
 
       {isViewerOpen && (
         <div
@@ -263,32 +292,6 @@ export function ProductImageGallery({
           >
             <X size={22} aria-hidden="true" />
           </button>
-          {canNavigate && (
-            <>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  changeImage(-1);
-                }}
-                aria-label="Previous image"
-                className="absolute left-2 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-6"
-              >
-                <ChevronLeft size={24} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  changeImage(1);
-                }}
-                aria-label="Next image"
-                className="absolute right-2 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-6"
-              >
-                <ChevronRight size={24} aria-hidden="true" />
-              </button>
-            </>
-          )}
           {activeImage && (
             <button
               type="button"

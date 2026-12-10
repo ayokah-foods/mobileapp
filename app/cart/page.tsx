@@ -9,6 +9,8 @@ import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { QuantityStepper } from "@/components/common/QuantityStepper";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
+import { FrequentlyBoughtTogetherListings } from "@/components/item/FrequentlyBoughtTogetherListings";
+import { RecentlyViewedListings } from "@/components/item/RecentlyViewedListings";
 import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
 import type { CartLine, SelectedAttributes } from "@/services/commerce";
 
@@ -340,6 +342,13 @@ export default function CartPage() {
           ))}
         </div>
       )}
+      <RecentlyViewedListings
+        excludeListingIds={cartItems.map((item) => item.listing_id)}
+        categorySlugs={cartItems.map((item) => item.listing?.category?.slug)}
+      />
+      <FrequentlyBoughtTogetherListings
+        listingIds={cartItems.map((item) => item.listing_id)}
+      />
     </div>
   );
 }

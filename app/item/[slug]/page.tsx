@@ -394,10 +394,23 @@ export default async function ListingDetailPage({
               </div>
               {listing.average_rating !== null && (
                 <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-2 font-semibold text-primary">
-                  <Star
-                    className="size-4 fill-primary"
-                    aria-hidden="true"
-                  />
+                  <span
+                    role="img"
+                    aria-label={`${listing.average_rating.toFixed(1)} out of 5 stars`}
+                    className="inline-flex items-center gap-0.5"
+                  >
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <Star
+                        key={index}
+                        className={
+                          index < Math.round(listing.average_rating ?? 0)
+                            ? "size-4 fill-primary text-primary"
+                            : "size-4 text-border"
+                        }
+                        aria-hidden="true"
+                      />
+                    ))}
+                  </span>
                   {listing.average_rating.toFixed(1)} / 5
                 </p>
               )}
@@ -410,11 +423,24 @@ export default async function ListingDetailPage({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-semibold">{review.author}</p>
-                    <p className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
-                      <Star
-                        className="size-4 fill-primary"
-                        aria-hidden="true"
-                      />
+                    <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                      <span
+                        role="img"
+                        aria-label={`${review.rating} out of 5 stars`}
+                        className="inline-flex items-center gap-0.5"
+                      >
+                        {Array.from({ length: 5 }, (_, index) => (
+                          <Star
+                            key={index}
+                            className={
+                              index < review.rating
+                                ? "size-4 fill-primary text-primary"
+                                : "size-4 text-border"
+                            }
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </span>
                       {review.rating}/5
                     </p>
                   </div>
