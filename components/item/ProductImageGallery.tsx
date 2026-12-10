@@ -15,6 +15,8 @@ import type { ListingImage } from "@/services/listings";
 import { YouTubeVideo } from "@/components/common/YouTubeVideo";
 import { youtubeVideoId } from "@/lib/youtube";
 
+const GALLERY_ROTATION_INTERVAL_MS = 5000;
+
 interface ProductImageGalleryProps {
   title: string;
   images: ListingImage[];
@@ -35,6 +37,7 @@ export function ProductImageGallery({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [isMouseDragging, setIsMouseDragging] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
@@ -57,10 +60,20 @@ export function ProductImageGallery({
       const nextIndex = (index + mediaCount) % mediaCount;
       setActiveIndex(nextIndex);
       const carousel = carouselRef.current;
-      carousel?.scrollTo({
-        left: nextIndex * (carousel?.clientWidth ?? 0),
-        behavior: "smooth",
-      });
+      const slide = carousel?.children.item(nextIndex);
+      if (carousel && slide) {
+        const carouselRect = carousel.getBoundingClientRect();
+        const slideRect = slide.getBoundingClientRect();
+        const slideCenter =
+          slideRect.left -
+          carouselRect.left +
+          carousel.scrollLeft +
+          slideRect.width / 2;
+        carousel.scrollTo({
+          left: slideCenter - carousel.clientWidth / 2,
+          behavior: "smooth",
+        });
+      }
       setIsZoomed(false);
     },
     [mediaCount, setIsZoomed],
@@ -74,14 +87,24 @@ export function ProductImageGallery({
   );
 
   const handleCarouselScroll = (event: UIEvent<HTMLDivElement>) => {
-    const { clientWidth, scrollLeft } = event.currentTarget;
-    if (clientWidth === 0) return;
-    setActiveIndex((current) => {
-      const nextIndex = Math.min(
-        mediaItems.length - 1,
-        Math.max(0, Math.round(scrollLeft / clientWidth)),
+    const carousel = event.currentTarget;
+    if (carousel.clientWidth === 0) return;
+    const carouselCenter =
+      carousel.getBoundingClientRect().left + carousel.clientWidth / 2;
+    let nearestIndex = 0;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    Array.from(carousel.children).forEach((slide, index) => {
+      const slideRect = slide.getBoundingClientRect();
+      const distance = Math.abs(
+        slideRect.left + slideRect.width / 2 - carouselCenter,
       );
-      return current === nextIndex ? current : nextIndex;
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+    setActiveIndex((current) => {
+      return current === nearestIndex ? current : nearestIndex;
     });
     setIsZoomed(false);
   };
@@ -146,6 +169,24 @@ export function ProductImageGallery({
   };
 
   useEffect(() => {
+    if (
+      orderedImages.length < 2 ||
+      activeIndex >= orderedImages.length ||
+      isViewerOpen ||
+      isPaused ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(
+      () => showImage((activeIndex + 1) % orderedImages.length),
+      GALLERY_ROTATION_INTERVAL_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, isPaused, isViewerOpen, orderedImages.length, showImage]);
+
+  useEffect(() => {
     if (!isViewerOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -175,6 +216,8 @@ export function ProductImageGallery({
     <section
       aria-label={`${kind === "service" ? "Service" : "Product"} images`}
       className="w-full min-w-0"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
     >
       <div className="group relative">
         <div
@@ -188,6 +231,9 @@ export function ProductImageGallery({
           onMouseUp={handleMouseDragEnd}
           onMouseLeave={handleMouseDragEnd}
           onClickCapture={handleClickCapture}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+          onTouchCancel={() => setIsPaused(false)}
           className={[
             "relative flex aspect-square w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden",
             "rounded-3xl border border-border bg-surface scroll-smooth select-none",
@@ -214,7 +260,12 @@ export function ProductImageGallery({
                 role="group"
                 aria-roledescription="slide"
                 aria-label={`${index + 1} of ${mediaItems.length}`}
-                className="relative h-full w-full shrink-0 snap-center"
+                className={[
+                  "relative h-full shrink-0 snap-center",
+                  canNavigate
+                    ? "w-[84%] first:ml-[8%] last:mr-[8%]"
+                    : "w-full",
+                ].join(" ")}
               >
                 {media.type === "image" ? (
                   <>
