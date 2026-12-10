@@ -34,6 +34,10 @@ import {
 
 const CART_STORAGE_KEY = "ayokah_cart";
 const CART_SESSION_KEY = "ayokah_cart_session_id";
+const listingDetailsInFlight = new Map<
+  string,
+  Promise<PublicListingDetail>
+>();
 
 interface AuthUser {
   id: number;
@@ -211,12 +215,35 @@ function toCartListing(
   };
 }
 
+function fetchListingDetailForHydration(
+  slug: string,
+): Promise<PublicListingDetail> {
+  const existingRequest = listingDetailsInFlight.get(slug);
+  if (existingRequest) return existingRequest;
+
+  const request = fetchPublicListingDetail(slug);
+  listingDetailsInFlight.set(slug, request);
+  void request.then(
+    () => {
+      if (listingDetailsInFlight.get(slug) === request) {
+        listingDetailsInFlight.delete(slug);
+      }
+    },
+    () => {
+      if (listingDetailsInFlight.get(slug) === request) {
+        listingDetailsInFlight.delete(slug);
+      }
+    },
+  );
+  return request;
+}
+
 async function hydrateCartDisplay(items: CartLine[]): Promise<CartLine[]> {
   return Promise.all(
     items.map(async (item) => {
       if (!item.listing) return item;
       try {
-        const listing = await fetchPublicListingDetail(item.listing.slug);
+        const listing = await fetchListingDetailForHydration(item.listing.slug);
         return {
           ...item,
           listing: toCartListing(
@@ -238,7 +265,7 @@ async function hydrateWishlistDisplay(
     items.map(async (item) => {
       if (!item.listing) return item;
       try {
-        const listing = await fetchPublicListingDetail(item.listing.slug);
+        const listing = await fetchListingDetailForHydration(item.listing.slug);
         return {
           ...item,
           listing: {

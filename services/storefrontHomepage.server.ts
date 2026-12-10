@@ -6,7 +6,7 @@ import type { HomepageFeedRow } from "@/services/listings";
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "https://appi.ayokah.co.uk/v2"
 ).replace(/\/+$/, "");
-const HOMEPAGE_CACHE_SECONDS = 20 * 60 * 60;
+const HOMEPAGE_CACHE_SECONDS = 24 * 60 * 60;
 
 export async function getCachedHomepageFeed(
   countryCode: string,
