@@ -26,6 +26,20 @@ export async function fetchCountries(): Promise<Country[]> {
   return data.data;
 }
 
+export async function fetchDeviceCountryCode(): Promise<string | null> {
+  const { data } = await apiClient.get<{ country_code: string | null }>(
+    "/countries/device-country",
+    { _skipCountryCodeFallback: true },
+  );
+  if (
+    data.country_code !== null &&
+    !/^[A-Z]{2}$/.test(data.country_code)
+  ) {
+    throw new Error("The device country response is invalid.");
+  }
+  return data.country_code;
+}
+
 export const FALLBACK_COUNTRY: Country = {
   id: 0,
   name: "Nigeria",

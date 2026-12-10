@@ -7,6 +7,7 @@ import { TextInput } from "@/components/common/TextInput";
 import { getAuthSession } from "@/services/authSession";
 import {
   FALLBACK_COUNTRY,
+  fetchDeviceCountryCode,
   fetchCountries,
   type Country,
 } from "@/services/countries";
@@ -23,6 +24,7 @@ interface PhoneInputGroupProps {
   required?: boolean;
   error?: string;
   helperText?: string;
+  preferDeviceCountry?: boolean;
 }
 
 function digitsOnly(value: string): string {
@@ -66,6 +68,7 @@ export function PhoneInputGroup({
   required = false,
   error,
   helperText,
+  preferDeviceCountry = false,
 }: PhoneInputGroupProps) {
   const [countries, setCountries] = useState<Country[]>([FALLBACK_COUNTRY]);
   const [selection, setSelection] = useState({
@@ -73,7 +76,9 @@ export function PhoneInputGroup({
     preferredCode: preferredCountryCode?.trim().toUpperCase() ?? "",
   });
   const initialPreferredCountryCode = useRef(preferredCountryCode);
+  const initialPreferDeviceCountry = useRef(preferDeviceCountry);
   const initialPhoneValue = useRef(value);
+  const userSelectedCountry = useRef(false);
   const preferredCode =
     preferredCountryCode?.trim().toUpperCase() ?? "";
   const phoneCountry = countryFromPhone(countries, value);
@@ -81,20 +86,28 @@ export function PhoneInputGroup({
     () => {
       const selectedCode =
         phoneCountry?.code ??
-        (selection.preferredCode === preferredCode
+        (preferDeviceCountry
           ? selection.code
-          : preferredCode);
+          : selection.preferredCode === preferredCode
+            ? selection.code
+            : preferredCode);
       return (
         countries.find((country) => country.code === selectedCode) ??
         countries.find((country) => country.code === selection.code) ??
         FALLBACK_COUNTRY
       );
     },
-    [countries, phoneCountry, preferredCode, selection],
+    [countries, phoneCountry, preferDeviceCountry, preferredCode, selection],
   );
 
   useEffect(() => {
     let active = true;
+    const detectedCountryPromise = initialPreferDeviceCountry.current
+      ? fetchDeviceCountryCode().catch((loadError: unknown) => {
+          console.warn("Could not detect the phone country from IP.", loadError);
+          return null;
+        })
+      : Promise.resolve(null);
 
     void Promise.all([
       fetchCountries().then((result) =>
@@ -113,13 +126,22 @@ export function PhoneInputGroup({
           availableCountries,
           initialPhoneValue.current,
         );
-        const preferredCode = [
-          initialPreferredCountryCode.current,
-          phoneCountry?.code,
-          session?.country_code,
-          deviceCountryCode(),
-          FALLBACK_COUNTRY.code,
-        ]
+        const countryPreferences = initialPreferDeviceCountry.current
+          ? [
+              phoneCountry?.code,
+              initialPreferredCountryCode.current,
+              session?.country_code,
+              deviceCountryCode(),
+              FALLBACK_COUNTRY.code,
+            ]
+          : [
+              initialPreferredCountryCode.current,
+              phoneCountry?.code,
+              session?.country_code,
+              deviceCountryCode(),
+              FALLBACK_COUNTRY.code,
+            ];
+        const preferredCode = countryPreferences
           .map((code) => code?.trim().toUpperCase() ?? "")
           .find(
             (code) =>
@@ -131,6 +153,25 @@ export function PhoneInputGroup({
           preferredCode:
             initialPreferredCountryCode.current?.trim().toUpperCase() ?? "",
         });
+
+        if (initialPreferDeviceCountry.current && !phoneCountry) {
+          void detectedCountryPromise.then((detectedCountryCode) => {
+            if (!active || !detectedCountryCode || userSelectedCountry.current) {
+              return;
+            }
+            const detectedCountry = availableCountries.find(
+              (country) => country.code === detectedCountryCode,
+            );
+            if (detectedCountry) {
+              setSelection({
+                code: detectedCountry.code,
+                preferredCode:
+                  initialPreferredCountryCode.current?.trim().toUpperCase() ??
+                  "",
+              });
+            }
+          });
+        }
       })
       .catch((loadError: unknown) => {
         console.error("Could not load phone country metadata.", loadError);
@@ -164,6 +205,9 @@ export function PhoneInputGroup({
     const nextCountry =
       countries.find((country) => country.code === nextCode) ??
       FALLBACK_COUNTRY;
+    if (nextCountry.code !== selection.code) {
+      userSelectedCountry.current = true;
+    }
     setSelection({ code: nextCountry.code, preferredCode });
     onCountryChange?.(nextCountry);
     onChange(

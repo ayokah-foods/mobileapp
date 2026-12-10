@@ -1126,7 +1126,7 @@ export function CheckoutClient({
                     name="phone"
                     value={form.phone}
                     onChange={(value) => updateForm("phone", value)}
-                    preferredCountryCode={form.countryCode}
+                    preferDeviceCountry
                     autoComplete="tel"
                     required
                   />
