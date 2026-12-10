@@ -376,11 +376,11 @@
     font-family: var(--font-heading);
   }
 
-  /* Guarantee iOS WKWebView never zooms in on any form field */
+  /* Keep form controls above the mobile browser auto-zoom threshold. */
   input:not([type="checkbox"]):not([type="radio"]),
   textarea,
   select {
-    font-size: max(16px, 1rem);
+    font-size: max(16px, 1rem) !important;
   }
 }
 

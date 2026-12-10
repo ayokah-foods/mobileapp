@@ -1162,8 +1162,7 @@ export function CheckoutClient({
                           required
                           containerClassName="sm:col-span-2"
                         />
-                        <TextInput
-                          hidden
+                        {/* <TextInput
                           label="City"
                           name="city"
                           value={form.city}
@@ -1171,7 +1170,6 @@ export function CheckoutClient({
                           className="read-only:cursor-default read-only:bg-surface"
                         />
                         <TextInput
-                          hidden
                           label="State or region"
                           name="state"
                           value={form.state}
@@ -1179,7 +1177,6 @@ export function CheckoutClient({
                           className="read-only:cursor-default read-only:bg-surface"
                         />
                         <TextInput
-                          hidden
                           label="Country"
                           name="country"
                           value={form.country}
@@ -1187,13 +1184,12 @@ export function CheckoutClient({
                           className="read-only:cursor-default read-only:bg-surface"
                         />
                         <TextInput
-                          hidden
                           label="Postal code"
                           name="postalCode"
                           value={form.postalCode}
                           readOnly
                           className="read-only:cursor-default read-only:bg-surface"
-                        />
+                        /> */}
                       </div>
                     </div>
                   )}
