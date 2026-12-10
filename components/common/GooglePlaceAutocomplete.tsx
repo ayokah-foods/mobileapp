@@ -144,14 +144,7 @@ export function GooglePlaceAutocomplete({
       widget.description = `${label}. Choose a Google Maps suggestion to confirm the location.`;
       widget.setAttribute("aria-label", label);
       widget.requestedLanguage = "en";
-      widget.style.width = "100%";
-      widget.style.minHeight = "3rem";
-      widget.style.border = "1px solid var(--border)";
-      widget.style.borderRadius = "0.75rem";
-      widget.style.backgroundColor = "var(--background)";
-      widget.style.color = "var(--foreground)";
-      widget.style.fontFamily = "inherit";
-      widget.style.fontSize = "16px";
+      widget.classList.add("ayokah-place-autocomplete");
 
       let selectedQuery = initialValue.current;
       let active = true;

@@ -88,7 +88,6 @@ interface PaymentDetails {
   currency: string;
 }
 
-
 function formatCurrency(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat(undefined, {
@@ -123,11 +122,17 @@ function isSellerDeliveryUnavailable(error: unknown): boolean {
   );
 }
 
-function parseAttributes(value: string | undefined): Record<string, string> | null {
+function parseAttributes(
+  value: string | undefined,
+): Record<string, string> | null {
   if (!value) return {};
   try {
     const parsed: unknown = JSON.parse(value);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
       return null;
     }
     const attributes: Record<string, string> = {};
@@ -148,11 +153,7 @@ function createCheckoutFunnelId(): string {
     .join("");
 }
 
-function StripePaymentForm({
-  payment,
-}: {
-  payment: PaymentDetails;
-}) {
+function StripePaymentForm({ payment }: { payment: PaymentDetails }) {
   const router = useRouter();
   const stripe = useStripe();
   const elements = useElements();
@@ -192,7 +193,8 @@ function StripePaymentForm({
       });
       if (result.error) {
         setErrorMessage(
-          result.error.message ?? "Payment was not completed. Please try again.",
+          result.error.message ??
+            "Payment was not completed. Please try again.",
         );
         return;
       }
@@ -202,7 +204,9 @@ function StripePaymentForm({
           result.paymentIntent.id,
         );
         if (confirmation.status !== "succeeded") {
-          setErrorMessage("Stripe confirmed payment but it is still processing.");
+          setErrorMessage(
+            "Stripe confirmed payment but it is still processing.",
+          );
           return;
         }
         router.replace(
@@ -210,7 +214,9 @@ function StripePaymentForm({
         );
         return;
       }
-      setErrorMessage("Payment is still processing. Please check again shortly.");
+      setErrorMessage(
+        "Payment is still processing. Please check again shortly.",
+      );
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error));
     } finally {
@@ -338,20 +344,15 @@ export function CheckoutClient({
   quantity: requestedQuantity,
   attributes: rawAttributes,
 }: CheckoutClientProps) {
-  const {
-    cartItems,
-    cartReady,
-    cartSessionId,
-  } = useMarketplaceCommerce();
+  const { cartItems, cartReady, cartSessionId } = useMarketplaceCommerce();
   const checkoutFunnelIdRef = useRef<string | null>(null);
   const openedFunnelIdRef = useRef<string | null>(null);
   const getCheckoutFunnelId = useCallback(() => {
     checkoutFunnelIdRef.current ??= createCheckoutFunnelId();
     return checkoutFunnelIdRef.current;
   }, []);
-  const [directListing, setDirectListing] = useState<PublicListingDetail | null>(
-    null,
-  );
+  const [directListing, setDirectListing] =
+    useState<PublicListingDetail | null>(null);
   const [listingLoading, setListingLoading] = useState(Boolean(buyNowSlug));
   const [listingError, setListingError] = useState<string | null>(null);
   const [loadedShop, setLoadedShop] = useState<{
@@ -361,8 +362,9 @@ export function CheckoutClient({
   const [fulfillmentMethod, setFulfillmentMethod] = useState<
     FulfillmentMethod | ""
   >("");
-  const [deliveryMethod, setDeliveryMethod] =
-    useState<AutomaticDeliveryMethod>("platform_fulfillment");
+  const [deliveryMethod, setDeliveryMethod] = useState<AutomaticDeliveryMethod>(
+    "platform_fulfillment",
+  );
   const [pickupSelected, setPickupSelected] = useState(false);
   const [form, setForm] = useState<ShippingForm>({
     email: "",
@@ -388,8 +390,7 @@ export function CheckoutClient({
   const [promoCode, setPromoCode] = useState("");
   const promoCodeRef = useRef("");
   const stripePromise = useMemo(
-    () =>
-      payment?.publishableKey ? loadStripe(payment.publishableKey) : null,
+    () => (payment?.publishableKey ? loadStripe(payment.publishableKey) : null),
     [payment],
   );
   const [eligiblePromotions, setEligiblePromotions] = useState<
@@ -439,9 +440,7 @@ export function CheckoutClient({
 
   const selectedCartItems = useMemo(() => {
     if (!shopSlug) return cartItems;
-    return cartItems.filter(
-      (item) => item.listing?.shop?.slug === shopSlug,
-    );
+    return cartItems.filter((item) => item.listing?.shop?.slug === shopSlug);
   }, [cartItems, shopSlug]);
 
   const checkoutShopSlug =
@@ -467,7 +466,10 @@ export function CheckoutClient({
         if (active) setLoadedShop({ slug: checkoutShopSlug, shop });
       })
       .catch((error: unknown) => {
-        console.error("Could not load delivery availability for this shop.", error);
+        console.error(
+          "Could not load delivery availability for this shop.",
+          error,
+        );
       });
 
     return () => {
@@ -525,9 +527,7 @@ export function CheckoutClient({
 
   const checkoutCurrencies = useMemo(
     () =>
-      new Set(
-        selectedCartItems.map((item) => item.listing?.currency ?? ""),
-      ),
+      new Set(selectedCartItems.map((item) => item.listing?.currency ?? "")),
     [selectedCartItems],
   );
 
@@ -549,10 +549,9 @@ export function CheckoutClient({
       const basePrice = variant
         ? variant.price
         : (directListing.sales_price ?? directListing.regular_price);
-      const displayRate =
-        directListing.conversion_applied
-          ? directListing.conversion_rate ?? 1
-          : 1;
+      const displayRate = directListing.conversion_applied
+        ? (directListing.conversion_rate ?? 1)
+        : 1;
       return {
         id: line.listing_id,
         title: directListing.title,
@@ -598,10 +597,9 @@ export function CheckoutClient({
     directListing?.display_currency ??
     selectedCartItems[0]?.listing?.display_currency ??
     "GBP";
-  const checkoutDisplayRate =
-    directListing?.conversion_applied
-      ? directListing.conversion_rate ?? 1
-      : (selectedCartItems[0]?.listing?.conversion_rate ?? 1);
+  const checkoutDisplayRate = directListing?.conversion_applied
+    ? (directListing.conversion_rate ?? 1)
+    : (selectedCartItems[0]?.listing?.conversion_rate ?? 1);
   const displayedCheckout = payment?.checkout ?? checkoutQuote;
   const appliedDiscount = isMultiSellerCheckout
     ? (displayedCheckout?.discount_amount ?? 0)
@@ -612,8 +610,8 @@ export function CheckoutClient({
     (value ?? "").trim().toLocaleLowerCase();
   const sellerStateMatchesBuyer = Boolean(
     form.state.trim() &&
-      checkoutShop?.state?.trim() &&
-      normalizeLocation(form.state) === normalizeLocation(checkoutShop.state),
+    checkoutShop?.state?.trim() &&
+    normalizeLocation(form.state) === normalizeLocation(checkoutShop.state),
   );
   const preferredDeliveryMethod: AutomaticDeliveryMethod =
     !isMultiSellerCheckout &&
@@ -816,7 +814,7 @@ export function CheckoutClient({
 
     let active = true;
     const timeoutId = window.setTimeout(() => {
-        lastAutoQuoteKey.current = requestKey;
+      lastAutoQuoteKey.current = requestKey;
       setCheckoutQuote(null);
       setCheckoutError(null);
       setIsQuoting(true);
@@ -839,7 +837,9 @@ export function CheckoutClient({
             }
             if (!active) return;
             if (!checkoutShop) {
-              throw new Error("Seller delivery is unavailable for this checkout.");
+              throw new Error(
+                "Seller delivery is unavailable for this checkout.",
+              );
             }
 
             sellerFallbackPlaceId.current = `${checkoutShop.id}:${form.placeId}`;
@@ -917,7 +917,9 @@ export function CheckoutClient({
     event.preventDefault();
     setCheckoutError(null);
     if (selectedAttributes === null) {
-      setCheckoutError("The selected variation is invalid. Return to the item.");
+      setCheckoutError(
+        "The selected variation is invalid. Return to the item.",
+      );
       return;
     }
     if (!checkoutLines.length) {
@@ -925,11 +927,11 @@ export function CheckoutClient({
       return;
     }
     if (
-      (!form.placeId ||
-        !form.addressLine ||
-        !form.city ||
-        !form.country ||
-        !form.countryCode)
+      !form.placeId ||
+      !form.addressLine ||
+      !form.city ||
+      !form.country ||
+      !form.countryCode
     ) {
       setCheckoutError(
         "Choose a Google Maps delivery address that includes a city and country.",
@@ -943,10 +945,10 @@ export function CheckoutClient({
     if (
       buyNowSlug &&
       directListing &&
-      (directListing.type !== "service" &&
-        (quantity < 1 ||
-          !Number.isInteger(quantity) ||
-          quantity > directListing.stock_quantity))
+      directListing.type !== "service" &&
+      (quantity < 1 ||
+        !Number.isInteger(quantity) ||
+        quantity > directListing.stock_quantity)
     ) {
       setCheckoutError("The requested quantity is no longer available.");
       return;
@@ -963,10 +965,10 @@ export function CheckoutClient({
       const initialized =
         checkoutQuote?.shipping.method === fulfillmentMethod
           ? checkoutQuote
-          : await initializeCheckout(checkoutPayload(fulfillmentMethod, promoCode));
-      const intent = await createPaymentIntent(
-        initialized.checkout_session_id,
-      );
+          : await initializeCheckout(
+              checkoutPayload(fulfillmentMethod, promoCode),
+            );
+      const intent = await createPaymentIntent(initialized.checkout_session_id);
       setPayment({
         clientSecret: intent.client_secret,
         publishableKey: intent.publishable_key,
@@ -1161,6 +1163,7 @@ export function CheckoutClient({
                           containerClassName="sm:col-span-2"
                         />
                         <TextInput
+                          hidden
                           label="City"
                           name="city"
                           value={form.city}
@@ -1168,6 +1171,7 @@ export function CheckoutClient({
                           className="read-only:cursor-default read-only:bg-surface"
                         />
                         <TextInput
+                          hidden
                           label="State or region"
                           name="state"
                           value={form.state}
@@ -1175,6 +1179,7 @@ export function CheckoutClient({
                           className="read-only:cursor-default read-only:bg-surface"
                         />
                         <TextInput
+                          hidden
                           label="Country"
                           name="country"
                           value={form.country}
@@ -1182,6 +1187,7 @@ export function CheckoutClient({
                           className="read-only:cursor-default read-only:bg-surface"
                         />
                         <TextInput
+                          hidden
                           label="Postal code"
                           name="postalCode"
                           value={form.postalCode}
@@ -1254,7 +1260,8 @@ export function CheckoutClient({
                 {fulfillmentMethod === "pickup" && checkoutShop && (
                   <div className="rounded-xl border border-border bg-surface p-4 text-sm">
                     <p className="font-semibold text-foreground">
-                      Pickup from {[checkoutShop.state, checkoutShop.country]
+                      Pickup from{" "}
+                      {[checkoutShop.state, checkoutShop.country]
                         .filter(Boolean)
                         .join(", ")}
                     </p>
@@ -1271,7 +1278,9 @@ export function CheckoutClient({
                   disabled={isStarting || isQuoting}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isStarting ? "Preparing secure payment…" : "Continue to payment"}
+                  {isStarting
+                    ? "Preparing secure payment…"
+                    : "Continue to payment"}
                 </button>
               </form>
             </>
@@ -1280,7 +1289,11 @@ export function CheckoutClient({
 
         <aside className="h-fit rounded-3xl border border-border bg-surface p-5 sm:p-6">
           <div className="flex items-center gap-2">
-            <PackageCheck size={19} className="text-primary" aria-hidden="true" />
+            <PackageCheck
+              size={19}
+              className="text-primary"
+              aria-hidden="true"
+            />
             <h2 className="font-heading text-lg font-bold text-foreground">
               Order summary
             </h2>
@@ -1293,10 +1306,7 @@ export function CheckoutClient({
                     promotion.listing_ids.includes(item.id),
                   );
               return (
-                <div
-                  key={`${item.id}-${itemIndex}`}
-                  className="space-y-3"
-                >
+                <div key={`${item.id}-${itemIndex}`} className="space-y-3">
                   <div className="flex items-center gap-3">
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-background">
                       {item.imageUrl && (
@@ -1336,8 +1346,7 @@ export function CheckoutClient({
                       eligibleSubtotal < promotion.minimum_subtotal
                         ? 0
                         : promotion.discount_type === "percentage"
-                          ? eligibleSubtotal *
-                            (promotion.discount_value / 100)
+                          ? eligibleSubtotal * (promotion.discount_value / 100)
                           : Math.min(
                               promotion.discount_value,
                               eligibleSubtotal,
@@ -1346,7 +1355,7 @@ export function CheckoutClient({
                       eligibleSubtotal > 0
                         ? Math.round(
                             (totalDiscount *
-                            (item.baseSubtotal / eligibleSubtotal) +
+                              (item.baseSubtotal / eligibleSubtotal) +
                               Number.EPSILON) *
                               100,
                           ) / 100
@@ -1402,8 +1411,7 @@ export function CheckoutClient({
                           <p className="mt-2 text-xs text-tertiary">
                             Add{" "}
                             {formatCurrency(
-                              (promotion.minimum_subtotal -
-                                eligibleSubtotal) *
+                              (promotion.minimum_subtotal - eligibleSubtotal) *
                                 checkoutDisplayRate,
                               checkoutCurrency,
                             )}{" "}
@@ -1434,7 +1442,7 @@ export function CheckoutClient({
                 <dt className="text-muted">
                   Promo discount
                   {(displayedCheckout?.promo_code ??
-                    promotionPreview?.promo_code)
+                  promotionPreview?.promo_code)
                     ? ` · ${
                         displayedCheckout?.promo_code ??
                         promotionPreview?.promo_code
@@ -1477,7 +1485,7 @@ export function CheckoutClient({
                 <dt className="font-bold text-foreground">Total</dt>
                 <dd className="font-heading text-lg font-bold text-primary">
                   {formatCurrency(
-                    (displayedCheckout.total_amount) * checkoutDisplayRate,
+                    displayedCheckout.total_amount * checkoutDisplayRate,
                     checkoutCurrency,
                   )}
                 </dd>

@@ -64,6 +64,81 @@
 }
 
 @layer components {
+  .ayokah-place-autocomplete {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+  }
+
+  .ayokah-place-autocomplete::part(input) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3rem;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    padding: 0 0.875rem;
+    color: var(--foreground);
+    font: inherit;
+    outline: none;
+  }
+
+  .ayokah-place-autocomplete::part(input)::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .ayokah-place-autocomplete::part(focus-ring) {
+    border-radius: 0.75rem;
+    outline-color: var(--primary);
+  }
+
+  .ayokah-place-autocomplete::part(prediction-list) {
+    z-index: 20;
+    overflow: hidden;
+    margin-top: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background-color: var(--background);
+    padding: 0.25rem;
+    color: var(--foreground);
+    box-shadow: 0 0.75rem 1.5rem
+      color-mix(in srgb, var(--foreground) 16%, transparent);
+    font-family: var(--font-sans);
+  }
+
+  .ayokah-place-autocomplete::part(prediction-item) {
+    min-height: 2.75rem;
+    border-radius: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+
+  .ayokah-place-autocomplete::part(prediction-item):hover,
+  .ayokah-place-autocomplete::part(prediction-item-selected) {
+    background-color: var(--surface);
+  }
+
+  .ayokah-place-autocomplete::part(prediction-item-main-text) {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  .ayokah-place-autocomplete::part(prediction-item-match) {
+    color: var(--primary);
+  }
+
+  .ayokah-place-autocomplete::part(prediction-item-secondary-text) {
+    color: var(--muted);
+  }
+
   .admin-dashboard-layout {
     display: flex;
     min-height: 100dvh;
