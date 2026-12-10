@@ -37,7 +37,7 @@ export default function CategoriesPage() {
     refetch,
   } = useQuery({
     queryKey: ["root-categories"],
-    queryFn: ({ signal }) => fetchRootCategories(signal),
+    queryFn: ({ signal }) => fetchRootCategories(signal, undefined, true),
     staleTime: 5 * 60 * 1000,
   });
 
