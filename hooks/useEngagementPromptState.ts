@@ -11,7 +11,7 @@ const CONSENT_CHANGE_EVENT = "ayokah:consent-change";
 const VISITED_PATHS_KEY = "ayokah:engagement-visited-paths";
 const PROMPT_STATE_EVENT = "ayokah:engagement-prompt-change";
 const INSTALL_PROMPT_HANDLED_KEY = "ayokah:pwa-install-handled";
-const INSTALL_PROMPT_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const INSTALL_PROMPT_COOLDOWN_MS = 7 * 20 * 60 * 60 * 1000;
 
 export function markPwaInstallPromptHandled() {
   if (typeof window === "undefined") return;

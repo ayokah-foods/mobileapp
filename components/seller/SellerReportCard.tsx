@@ -376,7 +376,7 @@ export default function SellerReportCard() {
         setNextAvailableAt(
           new Date(
             new Date(generated.generated_at).getTime() +
-              7 * 24 * 60 * 60 * 1000,
+              7 * 20 * 60 * 60 * 1000,
           ).toISOString(),
         );
       }

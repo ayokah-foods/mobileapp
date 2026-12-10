@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { getActiveAuthPromoSlides } from "@/services/authPromoSlides";
 
 const ROTATION_INTERVAL_MS = 7000;
+const PROMO_STALE_TIME_MS = 20 * 60 * 60 * 1000;
 
 export function AuthPromoCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -20,7 +21,7 @@ export function AuthPromoCarousel() {
   } = useQuery({
     queryKey: ["auth-promo-slides-active"],
     queryFn: ({ signal }) => getActiveAuthPromoSlides(signal),
-    staleTime: 300_000,
+    staleTime: PROMO_STALE_TIME_MS,
   });
 
   useEffect(() => {

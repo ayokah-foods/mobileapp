@@ -29,6 +29,8 @@ import {
 import {
   fetchListingSuggestions,
   fetchPopularSearchTerms,
+  LISTING_SUGGESTION_DEBOUNCE_MS,
+  LISTING_SUGGESTION_MIN_QUERY_LENGTH,
   type ListingSuggestion,
 } from "@/services/listings";
 
@@ -95,7 +97,7 @@ export function Header({
 
   useEffect(() => {
     const query = searchQuery.trim();
-    if (query.length < 2) {
+    if (query.length < LISTING_SUGGESTION_MIN_QUERY_LENGTH) {
       return;
     }
     const controller = new AbortController();
@@ -114,7 +116,7 @@ export function Header({
         .finally(() => {
           if (!controller.signal.aborted) setSuggestionsLoading(false);
         });
-    }, 250);
+    }, LISTING_SUGGESTION_DEBOUNCE_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
@@ -218,6 +220,14 @@ export function Header({
     onSearch?.(query);
   };
 
+  const handleSearchQueryChange = (nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    if (nextQuery.trim().length < LISTING_SUGGESTION_MIN_QUERY_LENGTH) {
+      setSuggestions([]);
+      setSuggestionsLoading(false);
+    }
+  };
+
   const handleLogout = async () => {
     if (!onLogout || logoutPending) return;
 
@@ -288,8 +298,8 @@ export function Header({
               {/* Desktop search, always visible */}
               <div className="hidden min-w-0 flex-1 md:block">
                 <SearchInput
-                      value={searchQuery}
-                  onChange={setSearchQuery}
+                  value={searchQuery}
+                  onChange={handleSearchQueryChange}
                   onSubmitSearch={handleSearchSubmit}
                   recentSearches={recentSearches}
                   popularSearches={popularSearches}
@@ -509,7 +519,7 @@ export function Header({
           <div className="pb-3 md:hidden">
             <SearchInput
               value={searchQuery}
-              onChange={setSearchQuery}
+              onChange={handleSearchQueryChange}
               onSubmitSearch={handleSearchSubmit}
               recentSearches={recentSearches}
               popularSearches={popularSearches}

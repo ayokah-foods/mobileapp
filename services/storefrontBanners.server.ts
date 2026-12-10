@@ -9,7 +9,7 @@ const API_BASE_URL = (
 
 export async function getCachedActiveHeroBanners(): Promise<HeroBanner[]> {
   "use cache";
-  cacheLife({ stale: 2_592_000, revalidate: 2_592_000, expire: 2_678_400 });
+  cacheLife({ stale: 86_400, revalidate: 86_400, expire: 86_400 });
 
   const response = await fetch(`${API_BASE_URL}/hero-banners/active`);
   if (!response.ok) {

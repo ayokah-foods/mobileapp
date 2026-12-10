@@ -58,7 +58,7 @@ function errorMessage(error: unknown): string {
 
 function createEmptyForm(): CampaignForm {
   const start = new Date();
-  const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const end = new Date(start.getTime() + 7 * 20 * 60 * 60 * 1000);
   return {
     campaignName: "",
     promoCode: "",

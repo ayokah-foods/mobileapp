@@ -20,6 +20,7 @@ import { fetchRootCategories } from "@/services/categories";
 type CategoryFilter = "all" | "product" | "service";
 
 const LOAD_BATCH_SIZE = 12;
+const CATEGORY_STALE_TIME_MS = 20 * 60 * 60 * 1000;
 
 function isCategoryFilter(value: string): value is CategoryFilter {
   return value === "all" || value === "product" || value === "service";
@@ -38,7 +39,7 @@ export default function CategoriesPage() {
   } = useQuery({
     queryKey: ["root-categories"],
     queryFn: ({ signal }) => fetchRootCategories(signal, undefined, true),
-    staleTime: 5 * 60 * 1000,
+    staleTime: CATEGORY_STALE_TIME_MS,
   });
 
   const categoryList = useMemo(() => categories ?? [], [categories]);

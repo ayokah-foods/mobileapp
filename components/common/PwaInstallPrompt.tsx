@@ -13,7 +13,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISSED_KEY = "ayokah:pwa-install-dismissed";
-const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+const DISMISS_DURATION_MS = 7 * 20 * 60 * 60 * 1000;
 
 function wasRecentlyDismissed() {
   const value = window.localStorage.getItem(DISMISSED_KEY);

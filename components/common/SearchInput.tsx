@@ -4,7 +4,10 @@ import React, { forwardRef, useEffect, useState } from "react";
 import Image from "next/image";
 import { PackageSearch, Search, X } from "lucide-react";
 import Link from "next/link";
-import type { ListingSuggestion } from "@/services/listings";
+import {
+  LISTING_SUGGESTION_MIN_QUERY_LENGTH,
+  type ListingSuggestion,
+} from "@/services/listings";
 import { cloudinaryThumbnail } from "@/lib/imageUrl";
 
 export interface SearchInputProps
@@ -131,7 +134,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         </div>
 
         {focused &&
-          value.trim().length >= 2 &&
+          value.trim().length >= LISTING_SUGGESTION_MIN_QUERY_LENGTH &&
           (suggestionsLoading || suggestions.length > 0) && (
             <div
               onMouseDown={(e) => e.preventDefault()}

@@ -96,12 +96,15 @@ export interface ListingSuggestion {
   image_url: string | null;
 }
 
+export const LISTING_SUGGESTION_MIN_QUERY_LENGTH = 3;
+export const LISTING_SUGGESTION_DEBOUNCE_MS = 350;
+
 export async function fetchListingSuggestions(
   query: string,
   signal?: AbortSignal,
 ): Promise<ListingSuggestion[]> {
   const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
+  if (trimmed.length < LISTING_SUGGESTION_MIN_QUERY_LENGTH) return [];
   const { data } = await apiClient.get<ListingSuggestion[]>(
     "/search-suggestions/listings",
     { params: { q: trimmed }, signal },
