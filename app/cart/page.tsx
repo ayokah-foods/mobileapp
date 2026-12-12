@@ -185,18 +185,16 @@ export default function CartPage() {
       });
     const text =
       `Hi there, these are my cart ${cartItems.length > 1 ? "items" : "item"}:\n${itemSummary.join("\n")}` +
-      `\n\n${sharedCartUrl}\n\nThank you for shopping on Ayokah with me`;
+      `\n\n${sharedCartUrl}\n\nThank you for shopping on Àyòkáh with me`;
 
     try {
       if (Capacitor.isNativePlatform()) {
         await Share.share({
-          title: "Share cart",
           text,
           dialogTitle: "Share cart",
         });
       } else if (navigator.share) {
         await navigator.share({
-          title: "Share my Àyòkáh cart",
           text,
         });
       } else {
