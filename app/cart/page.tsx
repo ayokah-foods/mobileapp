@@ -185,7 +185,7 @@ export default function CartPage() {
       });
     const text =
       `Hi there, these are my cart ${cartItems.length > 1 ? "items" : "item"}:\n${itemSummary.join("\n")}` +
-      `\n\n${sharedCartUrl}\n\nThank you for shopping with me`;
+      `\n\n${sharedCartUrl}\n\nThank you for shopping on Ayokah with me`;
 
     try {
       if (Capacitor.isNativePlatform()) {
