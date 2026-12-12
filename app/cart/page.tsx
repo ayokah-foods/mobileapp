@@ -1,16 +1,26 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Heart, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowRight, Heart, Share2, ShoppingBag, Trash2 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Share } from "@capacitor/share";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { QuantityStepper } from "@/components/common/QuantityStepper";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { FrequentlyBoughtTogetherListings } from "@/components/item/FrequentlyBoughtTogetherListings";
 import { RecentlyViewedListings } from "@/components/item/RecentlyViewedListings";
-import { useMarketplaceCommerce } from "@/hooks/useMarketplaceCommerce";
+import {
+  useMarketplaceCommerce,
+  type SharedCartEntry,
+} from "@/hooks/useMarketplaceCommerce";
+import {
+  buildSharedCartUrl,
+  decodeSharedCart,
+} from "@/lib/sharedCart";
 import type { CartLine, SelectedAttributes } from "@/services/commerce";
 
 function formatCurrency(amount: number, currency: string): string {
@@ -69,8 +79,10 @@ export default function CartPage() {
     toggleWishlist,
     updateCartQuantity,
     updateCartAttributes,
+    importSharedCart,
     wishlistIds,
   } = useMarketplaceCommerce();
+  const sharedCartImportedRef = useRef(false);
 
   const cartCurrency =
     cartItems.find((item) => item.listing?.display_currency)?.listing
@@ -83,6 +95,49 @@ export default function CartPage() {
     0,
   );
   const handleCheckout = () => router.push("/checkout");
+
+  useEffect(() => {
+    if (
+      !cartReady ||
+      sharedCartImportedRef.current ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+
+    const encodedCart = new URL(window.location.href).searchParams.get("shared");
+    if (!encodedCart) return;
+    sharedCartImportedRef.current = true;
+
+    try {
+      const entries: SharedCartEntry[] = decodeSharedCart(encodedCart).map(
+        (item) => ({
+          slug: item.slug,
+          quantity: item.quantity,
+          selectedAttributes: item.selectedAttributes,
+        }),
+      );
+
+      if (entries.length === 0) throw new Error("Invalid cart");
+
+      void importSharedCart(entries).then((result) => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("shared");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+        if (result.imported > 0) {
+          toast.success(
+            result.unavailable > 0
+              ? `Shared cart loaded. ${result.unavailable} unavailable item${result.unavailable === 1 ? "" : "s"} skipped.`
+              : "Shared cart loaded. Ready for checkout.",
+          );
+        } else {
+          toast.error("The shared items are no longer available.");
+        }
+      });
+    } catch {
+      toast.error("This shared cart link is invalid.");
+    }
+  }, [cartReady, importSharedCart]);
 
   const handleWishlist = async (item: CartLine) => {
     if (!isAuthenticated) {
@@ -105,6 +160,59 @@ export default function CartPage() {
     }
   };
 
+  const handleShareCart = async () => {
+    if (cartItems.length === 0) {
+      toast.error("Add items to your cart before sharing.");
+      return;
+    }
+
+    if (cartItems.some((item) => !item.listing?.slug)) {
+      toast.error("Some items are unavailable and cannot be shared.");
+      return;
+    }
+
+    const frontendDomain =
+      process.env.NEXT_PUBLIC_FRONTEND_DOMAIN?.replace(/\/+$/, "") ??
+      "https://ayokah.co.uk";
+    const sharedCartUrl = buildSharedCartUrl(frontendDomain, cartItems);
+    const itemSummary = cartItems
+      .slice(0, 3)
+      .map((item) => {
+        const title = item.listing?.title?.trim() || "Listing unavailable";
+        const attributes = Object.entries(item.selected_attributes)
+          .map(([key, value]) => `${key}: ${value}`)
+          .join(", ");
+        return `• ${title} × ${item.quantity}${attributes ? ` (${attributes})` : ""}`;
+      });
+    const remaining = cartItems.length - itemSummary.length;
+    const text =
+      `My Ayokah Cart\n${itemSummary.join("\n")}` +
+      (remaining > 0 ? `\n• ${remaining} more item${remaining === 1 ? "" : "s"}` : "");
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Share.share({
+          title: "Share cart",
+          text,
+          url: sharedCartUrl,
+          dialogTitle: "Share cart",
+        });
+      } else if (navigator.share) {
+        await navigator.share({
+          title: "Share my Àyòkáh cart",
+          text,
+          url: sharedCartUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(`${text}\n${sharedCartUrl}`);
+        toast.success("Cart link copied.");
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error("Could not share the cart.");
+    }
+  };
+
   if (!cartReady) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-16 text-center text-sm text-muted">
@@ -115,16 +223,29 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-      <div className="mb-7 flex items-center gap-3">
-        <ShoppingBag className="text-primary" size={25} aria-hidden="true" />
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-foreground sm:text-3xl">
-            Your cart
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            {cartItems.reduce((total, item) => total + item.quantity, 0)} items
-          </p>
+      <div className="mb-7 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <ShoppingBag className="text-primary" size={25} aria-hidden="true" />
+          <div>
+            <h1 className="font-heading text-2xl font-bold text-foreground sm:text-3xl">
+              Your cart
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              {cartItems.reduce((total, item) => total + item.quantity, 0)} items
+            </p>
+          </div>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => void handleShareCart()}
+          disabled={cartItems.length === 0}
+          className="h-11 border border-border bg-surface px-3 shadow-sm sm:px-4"
+          aria-label="Share cart"
+        >
+          <Share2 size={18} aria-hidden="true" />
+          <span className="hidden sm:inline">Share cart</span>
+        </Button>
       </div>
 
       {cartError && (

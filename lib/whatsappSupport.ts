@@ -16,6 +16,11 @@ export interface WhatsAppSupportContext {
   product?: ActiveProductContext | null;
   customerName?: string | null;
   cartCount?: number;
+  cartItems?: Array<{
+    title?: string | null;
+    quantity: number;
+    selectedAttributes?: Record<string, string>;
+  }>;
 }
 
 function formatPriceLabel(
@@ -63,6 +68,20 @@ export function buildWhatsAppSupportMessage(
     if (ctx.product.imageUrl) {
       lines.push(`• *Image:* ${ctx.product.imageUrl}`);
     }
+    lines.push("");
+  }
+
+  if (ctx.cartItems && ctx.cartItems.length > 0) {
+    lines.push("🛒 *Cart Items*");
+    ctx.cartItems.slice(0, 100).forEach((item) => {
+      const title = item.title?.trim() || "Listing unavailable";
+      const attributes = Object.entries(item.selectedAttributes ?? {})
+        .map(([key, value]) => `${key}: ${value}`)
+        .join(", ");
+      lines.push(
+        `• ${title} × ${item.quantity}${attributes ? ` (${attributes})` : ""}`,
+      );
+    });
     lines.push("");
   }
 

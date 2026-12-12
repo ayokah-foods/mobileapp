@@ -51,6 +51,12 @@ interface AddToCartResult {
   reason?: "stock" | "variation";
 }
 
+export interface SharedCartEntry {
+  slug: string;
+  quantity: number;
+  selectedAttributes: SelectedAttributes;
+}
+
 interface MarketplaceCommerceValue {
   cartItems: CartLine[];
   cartCount: number;
@@ -75,6 +81,9 @@ interface MarketplaceCommerceValue {
     nextAttributes: SelectedAttributes,
   ) => boolean;
   removeCartItem: (listingId: number, attributes: SelectedAttributes) => void;
+  importSharedCart: (
+    entries: SharedCartEntry[],
+  ) => Promise<{ imported: number; unavailable: number }>;
   toggleWishlist: (listingId: number) => Promise<void>;
   refreshWishlist: () => Promise<void>;
 }
@@ -566,6 +575,73 @@ export function MarketplaceCommerceProvider({
     [cartItems, updateCart],
   );
 
+  const importSharedCart = useCallback(
+    async (
+      entries: SharedCartEntry[],
+    ): Promise<{ imported: number; unavailable: number }> => {
+      const resolved = await Promise.all(
+        entries.map(async (entry) => {
+          try {
+            const listing = await fetchListingDetailForHydration(entry.slug);
+            return { entry, listing };
+          } catch {
+            return { entry, listing: null };
+          }
+        }),
+      );
+
+      const importedByKey = new Map<string, CartLine>();
+      let unavailable = 0;
+
+      for (const { entry, listing } of resolved) {
+        if (!listing) {
+          unavailable += 1;
+          continue;
+        }
+
+        if (
+          listing.variant_prices?.length &&
+          !listing.variant_prices.some(
+            (variant) =>
+              cartLineKey(listing.id, variant.attributes) ===
+              cartLineKey(listing.id, entry.selectedAttributes),
+          )
+        ) {
+          unavailable += 1;
+          continue;
+        }
+
+        const maximum =
+          listing.type === "service" ? 1 : listing.stock_quantity;
+        if (maximum < 1) {
+          unavailable += 1;
+          continue;
+        }
+
+        const key = cartLineKey(listing.id, entry.selectedAttributes);
+        const existing = importedByKey.get(key);
+        const quantity = Math.max(
+          1,
+          Math.min((existing?.quantity ?? 0) + entry.quantity, maximum),
+        );
+        importedByKey.set(key, {
+          listing_id: listing.id,
+          quantity,
+          selected_attributes: entry.selectedAttributes,
+          listing: toCartListing(listing, entry.selectedAttributes),
+        });
+      }
+
+      const importedItems = [...importedByKey.values()];
+      updateCart(importedItems);
+      return {
+        imported: importedItems.length,
+        unavailable,
+      };
+    },
+    [updateCart],
+  );
+
   const toggleWishlist = useCallback(
     async (listingId: number) => {
       if (!currentUser) {
@@ -607,6 +683,7 @@ export function MarketplaceCommerceProvider({
       updateCartQuantity,
       updateCartAttributes,
       removeCartItem,
+      importSharedCart,
       toggleWishlist,
       refreshWishlist,
     }),
@@ -618,6 +695,7 @@ export function MarketplaceCommerceProvider({
       cartSessionId,
       currentUser,
       refreshWishlist,
+      importSharedCart,
       removeCartItem,
       toggleWishlist,
       updateCartQuantity,

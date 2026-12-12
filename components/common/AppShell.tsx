@@ -22,6 +22,8 @@ import { useEngagementPromptState } from "@/hooks/useEngagementPromptState";
 import { NativeOAuthRedirectHandler } from "@/components/auth/NativeOAuthRedirectHandler";
 import { NativeChatNotifications } from "@/components/chat/NativeChatNotifications";
 import { buildWhatsAppSupportUrl } from "@/lib/whatsappSupport";
+import { buildSharedCartUrl } from "@/lib/sharedCart";
+import type { CartLine } from "@/services/commerce";
 import {
   CHECKOUT_SUPPORT_NUDGE_EVENT,
   checkoutSupportNudgeMessages,
@@ -278,6 +280,7 @@ function MarketplaceLayout({
         <WhatsAppSupportFab
           pathname={pathname}
           cartCount={commerce.cartCount}
+          cartItems={commerce.cartItems}
         />
       )}
       {!isStandalonePage && (
@@ -368,9 +371,11 @@ function CheckoutSupportPrompt({
 function WhatsAppSupportFab({
   pathname,
   cartCount,
+  cartItems,
 }: {
   pathname: string;
   cartCount: number;
+  cartItems: CartLine[];
 }) {
   const defaultHref = buildWhatsAppSupportUrl({ pathname, cartCount });
   const [position, setPosition] = useState<FloatingPosition | null>(null);
@@ -539,12 +544,23 @@ function WhatsAppSupportFab({
       .trim()
       .slice(0, 120);
     const pageTitle = pageHeading || document.title.trim().slice(0, 120) || pathname;
+    const isCartPage = pathname === "/cart" || pathname === "/account/cart";
+    const cartPageUrl = isCartPage
+      ? buildSharedCartUrl(window.location.origin, cartItems)
+      : `${window.location.origin}${window.location.pathname}`;
 
     event.currentTarget.href = buildWhatsAppSupportUrl({
       pathname,
       pageTitle,
-      pageUrl: `${window.location.origin}${window.location.pathname}`,
+      pageUrl: cartPageUrl,
       cartCount,
+      cartItems: isCartPage
+        ? cartItems.map((item) => ({
+            title: item.listing?.title,
+            quantity: item.quantity,
+            selectedAttributes: item.selected_attributes,
+          }))
+        : undefined,
     });
   };
 
