@@ -171,12 +171,11 @@ export default function CartPage() {
       return;
     }
 
-    const frontendDomain =
-      process.env.NEXT_PUBLIC_FRONTEND_DOMAIN?.replace(/\/+$/, "") ??
-      "https://ayokah.co.uk";
+    const frontendDomain = Capacitor.isNativePlatform()
+      ? "https://ayokah.co.uk"
+      : window.location.origin.replace(/\/+$/, "");
     const sharedCartUrl = buildSharedCartUrl(frontendDomain, cartItems);
     const itemSummary = cartItems
-      .slice(0, 3)
       .map((item) => {
         const title = item.listing?.title?.trim() || "Listing unavailable";
         const attributes = Object.entries(item.selected_attributes)
@@ -184,10 +183,9 @@ export default function CartPage() {
           .join(", ");
         return `• ${title} × ${item.quantity}${attributes ? ` (${attributes})` : ""}`;
       });
-    const remaining = cartItems.length - itemSummary.length;
     const text =
-      `My Ayokah Cart\n${itemSummary.join("\n")}` +
-      (remaining > 0 ? `\n• ${remaining} more item${remaining === 1 ? "" : "s"}` : "");
+      `Hi there, these are my cart ${cartItems.length > 1 ? "items" : "item"}:\n${itemSummary.join("\n")}` +
+      `\n\n${sharedCartUrl}\n\nThank you for shopping on Ayokah with me`;
 
     try {
       if (Capacitor.isNativePlatform()) {
@@ -204,7 +202,7 @@ export default function CartPage() {
           url: sharedCartUrl,
         });
       } else {
-        await navigator.clipboard.writeText(`${text}\n${sharedCartUrl}`);
+        await navigator.clipboard.writeText(text);
         toast.success("Cart link copied.");
       }
     } catch (error) {
@@ -235,17 +233,6 @@ export default function CartPage() {
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => void handleShareCart()}
-          disabled={cartItems.length === 0}
-          className="h-11 border border-border bg-surface px-3 shadow-sm sm:px-4"
-          aria-label="Share cart"
-        >
-          <Share2 size={18} aria-hidden="true" />
-          <span className="hidden sm:inline">Share cart</span>
-        </Button>
       </div>
 
       {cartError && (
@@ -456,14 +443,26 @@ export default function CartPage() {
                 Shipping is calculated at checkout.
               </span>
             </p>
-            <Button
-              type="button"
-              onClick={handleCheckout}
-              className="font-bold"
-            >
-              Checkout all items
-              <ArrowRight size={17} aria-hidden="true" />
-            </Button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+              <Button
+                type="button"
+                onClick={handleCheckout}
+                className="w-full whitespace-nowrap px-3 text-sm font-bold sm:w-auto sm:px-4"
+              >
+                Checkout all items
+                <ArrowRight size={17} aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void handleShareCart()}
+                className="w-full whitespace-nowrap border border-border bg-background px-3 text-sm font-bold text-primary sm:w-auto sm:px-4"
+                aria-label="Share Cart to Pay"
+              >
+                <Share2 size={17} aria-hidden="true" />
+                Share Cart to Pay
+              </Button>
+            </div>
           </div>
         </section>
       )}

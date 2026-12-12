@@ -633,13 +633,40 @@ export function MarketplaceCommerceProvider({
       }
 
       const importedItems = [...importedByKey.values()];
-      updateCart(importedItems);
+      const mergedItems = [...cartItems];
+      for (const importedItem of importedItems) {
+        const existingIndex = mergedItems.findIndex(
+          (item) =>
+            cartLineKey(item.listing_id, item.selected_attributes) ===
+            cartLineKey(
+              importedItem.listing_id,
+              importedItem.selected_attributes,
+            ),
+        );
+        if (existingIndex >= 0) {
+          const existing = mergedItems[existingIndex];
+          const maximum =
+            importedItem.listing?.type === "service"
+              ? 1
+              : (importedItem.listing?.stock_quantity ?? 0);
+          mergedItems[existingIndex] = {
+            ...existing,
+            quantity: Math.min(
+              existing.quantity + importedItem.quantity,
+              maximum > 0 ? maximum : existing.quantity,
+            ),
+          };
+        } else {
+          mergedItems.push(importedItem);
+        }
+      }
+      updateCart(mergedItems);
       return {
         imported: importedItems.length,
         unavailable,
       };
     },
-    [updateCart],
+    [cartItems, updateCart],
   );
 
   const toggleWishlist = useCallback(
