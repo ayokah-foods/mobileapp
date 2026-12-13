@@ -493,6 +493,13 @@ export default function SellerDeliverySettingsPage() {
                 <Button
                   type="button"
                   onClick={() => {
+                    if (
+                      !window.confirm(
+                        `Remove delivery zone ${zoneIndex + 1}? Save settings to apply this change.`,
+                      )
+                    ) {
+                      return;
+                    }
                     setValidationErrors([]);
                     setError(null);
                     setConfig((current) => ({
