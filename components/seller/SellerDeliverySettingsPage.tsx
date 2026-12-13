@@ -541,6 +541,7 @@ export default function SellerDeliverySettingsPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextInput
                     label="City"
+                    readOnly
                     value={zone.city ?? ""}
                     autoComplete="address-level2"
                     error={getFieldError(`zones.${zoneIndex}.city`)}
@@ -553,6 +554,7 @@ export default function SellerDeliverySettingsPage() {
                     }
                   />
                   <TextInput
+                    readOnly
                     label="State / region"
                     value={zone.state ?? ""}
                     autoComplete="address-level1"
