@@ -16,6 +16,7 @@ export async function GET() {
           {
             appIDs: [`${teamId}.${CAPACITOR_APP_ID}`],
             components: [
+              { "/": "/callback" },
               { "/": "/callback/google" },
               { "/": "/callback/linkedin" },
             ],

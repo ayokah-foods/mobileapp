@@ -27,16 +27,20 @@ export function NativeOAuthRedirectHandler() {
         return;
       }
 
-      if (!OAUTH_CALLBACK_PATHS.has(callbackUrl.pathname)) return;
-      if (
-        !callbackUrl.searchParams.has("state") ||
-        (!callbackUrl.searchParams.has("code") &&
-          !callbackUrl.searchParams.has("error"))
-      ) {
-        return;
-      }
+      if (callbackUrl.pathname === "/callback") {
+        router.replace("/callback");
+      } else {
+        if (!OAUTH_CALLBACK_PATHS.has(callbackUrl.pathname)) return;
+        if (
+          !callbackUrl.searchParams.has("state") ||
+          (!callbackUrl.searchParams.has("code") &&
+            !callbackUrl.searchParams.has("error"))
+        ) {
+          return;
+        }
 
-      router.replace(`${callbackUrl.pathname}${callbackUrl.search}`);
+        router.replace(`${callbackUrl.pathname}${callbackUrl.search}`);
+      }
       void import("@capacitor/browser")
         .then(({ Browser }) => Browser.close())
         .catch((error: unknown) =>

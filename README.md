@@ -29,6 +29,7 @@ After changing native configuration, run `pnpm exec cap sync`, then open the pro
 For Universal Links and Android App Links to verify in production:
 
 - Set `APPLE_TEAM_ID` and `ANDROID_SIGNING_CERT_SHA256` in the Next.js deployment environment. Android accepts comma-separated SHA-256 fingerprints; include every certificate used to sign installed APKs (for example, direct-release and Play App Signing certificates). The app serves the association files at `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`.
+- Confirm those endpoints return HTTP 200 after deployment. The exact `/callback` path is an app-link fallback; OAuth providers should use the provider-specific callback URLs below.
 - Find the Apple Team ID in the Apple Developer account membership details, and enable the **Associated Domains** capability for bundle ID `co.uk.ayokah.mobile`. Find the production Android SHA-256 fingerprint in Play Console under **App integrity**; `./gradlew signingReport` can provide the local debug certificate fingerprint.
 - Register `https://ayokah.co.uk/callback/google` and `https://ayokah.co.uk/callback/linkedin` as the provider redirect URIs, and configure those exact URLs as `GOOGLE_REDIRECT_URI` and `LINKEDIN_REDIRECT_URI` in the backend.
 - Use the matching Apple Team ID and signing certificate for the published app. Rebuild and reinstall the native app after changing its associated-domain entitlement or Android manifest.
