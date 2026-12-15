@@ -26,6 +26,7 @@ const ORGANIZATION_JSON_LD = JSON.stringify({
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
       name: "Àyòkáh",
+      alternateName: ["Ayokah", "Ayokah UK", "Ayoka Eats"],
       url: SITE_URL,
       logo: `${SITE_URL}/android-chrome-512x512.png`,
       hasMerchantReturnPolicy: {
@@ -82,6 +83,7 @@ const ORGANIZATION_JSON_LD = JSON.stringify({
       "@id": `${SITE_URL}/#website`,
       url: SITE_URL,
       name: "Àyòkáh",
+      alternateName: ["Ayokah", "Ayokah UK", "Ayoka Eats"],
       publisher: { "@id": `${SITE_URL}/#organization` },
       inLanguage: "en-GB",
     },
@@ -95,14 +97,21 @@ export const metadata: Metadata = {
     template: "%s | Àyòkáh",
   },
   description:
-    "Shop authentic African groceries, staples, spices, traditional foods, fashion, and personal care from trusted merchants across the UK, Africa, and the diaspora.",
-  applicationName: "Àyòkáh",
+"Shop Àyòkáh (Ayokah UK) for authentic African groceries, snacks like chin-chin and ginger pap, skincare and radiance oils, and electronics across the UK and diaspora.",  applicationName: "Àyòkáh",
   manifest: "/site.webmanifest",
   keywords: [
     "Àyòkáh",
     "Ayokah",
+    "Ayokah UK",
+    "Ayoka Eats",
     "African groceries",
     "African food UK",
+    "West African snacks",
+    "ginger pap",
+    "chin-chin",
+    "eggplant flour",
+    "portable power station",
+    "itel power station",
     "African fashion",
     "African personal care",
     "African marketplace UK",
@@ -112,6 +121,7 @@ export const metadata: Metadata = {
     "African traditional foods",
     "African hair care",
     "African skincare",
+    "radiance tone oil",
     "African wellness",
     "African health products",
     "African supplements",
@@ -130,7 +140,7 @@ export const metadata: Metadata = {
     siteName: "Àyòkáh",
     title: "Àyòkáh — Source From the Roots of Africa",
     description:
-      "Shop authentic African groceries, staples, spices, traditional foods, fashion, and personal care.",
+      "Shop Àyòkáh (Ayokah UK) for authentic African groceries, snacks like chin-chin and ginger pap, skincare and radiance oils, and electronics across the UK and diaspora.",
     images: [
       {
         url: "/android-chrome-512x512.png",
@@ -144,7 +154,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Àyòkáh — Source From the Roots of Africa",
     description:
-      "Shop authentic African groceries, staples, spices, traditional foods, fashion, and personal care.",
+      "Shop Àyòkáh (Ayokah UK) for authentic African groceries, snacks like chin-chin and ginger pap, skincare and radiance oils, and electronics across the UK and diaspora.",
     images: ["/twitter_bg.png"],
   },
   icons: {
