@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { HomeCategoryRows } from "@/components/home/HomeCategoryRows";
 import { getCachedActiveHeroBanners } from "@/services/storefrontBanners.server";
+import Script from "next/dist/client/script";
 
 export const instant = false;
 export const metadata: Metadata = {
@@ -39,6 +40,7 @@ export default async function Home() {
     requestHeaders.get("x-country-code");
 
   return (
+    <>
     <div className="flex-1 bg-background">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
         <h1 className="mb-4 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -55,5 +57,10 @@ export default async function Home() {
         />
       </div>
     </div>
+    <Script
+				src="https://gofalcon.cloud.run/embed"
+				strategy="afterInteractive"
+			/>
+    </>
   );
 }
