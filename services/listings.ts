@@ -387,6 +387,7 @@ export interface BulkListingUploadResponse {
   progress_percent?: number;
   current_step?: string;
   progress_log?: string[];
+  cancel_requested?: boolean;
 }
 
 export interface GeneratedSellerListingCopy {

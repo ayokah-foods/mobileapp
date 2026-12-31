@@ -487,8 +487,7 @@ export default function SellerItemCreatePage() {
                     // disabled={
                     //   avilaImporting ||
                     //   avilaAiResult?.job_status === "PROCESSING" ||
-                    //   avilaResult.current_step ===
-                    //     "Cancellation requested. Finishing current row."
+                    //   avilaResult.cancel_requested === true
                     // }
                     onClick={() => void handleAvilaCancel()}
                     className="shrink-0 text-sm"
