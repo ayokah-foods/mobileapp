@@ -775,6 +775,13 @@ export async function cancelAvilaRemainingImport(
   return data;
 }
 
+export async function startAvilaAiEnrichment(): Promise<BulkListingUploadResponse> {
+  const { data } = await apiClient.post<BulkListingUploadResponse>(
+    "/listings/avila/ai-enrich",
+  );
+  return data;
+}
+
 export async function downloadSellerListingTemplate(): Promise<{
   blob: Blob;
   filename: string;

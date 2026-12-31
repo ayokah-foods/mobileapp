@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Link from "next/link";
-import { ArrowLeft, Download, PackagePlus, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  PackagePlus,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { RadioGroup } from "@/components/common/Radio";
@@ -15,6 +21,7 @@ import {
   cancelAvilaRemainingImport,
   fetchGlobalAttributes,
   startAvilaRemainingImport,
+  startAvilaAiEnrichment,
   type BulkListingUploadResponse,
   type GlobalAttribute,
 } from "@/services/listings";
@@ -31,6 +38,7 @@ import { getAuthSession } from "@/services/authSession";
 type CreateMode = "single" | "bulk";
 type DownloadMode = "template" | null;
 const AVILA_JOB_STORAGE_KEY = "ayokah:avila-import-job-id";
+const AVILA_AI_JOB_STORAGE_KEY = "ayokah:avila-ai-enrichment-job-id";
 
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -95,6 +103,10 @@ export default function SellerItemCreatePage() {
   const [avilaResult, setAvilaResult] =
     useState<BulkListingUploadResponse | null>(null);
   const [avilaError, setAvilaError] = useState<string | null>(null);
+  const [avilaAiResult, setAvilaAiResult] =
+    useState<BulkListingUploadResponse | null>(null);
+  const [avilaAiError, setAvilaAiError] = useState<string | null>(null);
+  const [avilaAiImporting, setAvilaAiImporting] = useState(false);
 
   useEffect(() => {
     const savedJobId = window.sessionStorage.getItem(AVILA_JOB_STORAGE_KEY);
@@ -120,6 +132,30 @@ export default function SellerItemCreatePage() {
           }
           setAvilaError(
             `Could not resume the Avila import: ${getErrorMessage(error)}`,
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const savedJobId = window.sessionStorage.getItem(AVILA_AI_JOB_STORAGE_KEY);
+    const jobId = Number(savedJobId);
+    if (!Number.isInteger(jobId) || jobId <= 0) {
+      window.sessionStorage.removeItem(AVILA_AI_JOB_STORAGE_KEY);
+      return;
+    }
+    let active = true;
+    void fetchBulkSellerListingUpload(jobId)
+      .then((result) => {
+        if (active) setAvilaAiResult(result);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setAvilaAiError(
+            `Could not resume Avila AI enrichment: ${getErrorMessage(error)}`,
           );
         }
       });
@@ -185,6 +221,48 @@ export default function SellerItemCreatePage() {
       window.clearTimeout(timeoutId);
     };
   }, [avilaResult]);
+
+  useEffect(() => {
+    if (
+      !avilaAiResult ||
+      avilaAiResult.job_status !== "PROCESSING"
+    ) {
+      return;
+    }
+    let active = true;
+    let timeoutId: number;
+    const poll = async () => {
+      try {
+        const latest = await fetchBulkSellerListingUpload(avilaAiResult.job_id);
+        if (!active) return;
+        setAvilaAiResult(latest);
+        setAvilaAiError(null);
+        if (latest.job_status === "PROCESSING") {
+          timeoutId = window.setTimeout(poll, 1500);
+          return;
+        }
+        window.sessionStorage.removeItem(AVILA_AI_JOB_STORAGE_KEY);
+        if (latest.failure_count > 0) {
+          toast.error(
+            `${latest.success_count} items refined; ${latest.failure_count} rows need attention.`,
+          );
+        } else {
+          toast.success(`${latest.success_count} Avila items refined.`);
+        }
+      } catch (error) {
+        if (!active) return;
+        setAvilaAiError(
+          `Could not check AI progress: ${getErrorMessage(error)}`,
+        );
+        timeoutId = window.setTimeout(poll, 5000);
+      }
+    };
+    timeoutId = window.setTimeout(poll, 1500);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [avilaAiResult]);
 
   useEffect(() => {
     let active = true;
@@ -296,6 +374,7 @@ export default function SellerItemCreatePage() {
       if (result.job_status === "CANCELLED") {
         window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
       }
+
       toast.success("Cancellation requested.");
     } catch (error) {
       const message = getErrorMessage(error);
@@ -303,6 +382,26 @@ export default function SellerItemCreatePage() {
       toast.error(message);
     } finally {
       setAvilaImporting(false);
+    }
+  }
+
+  async function handleAvilaAiEnrichment() {
+    setAvilaAiImporting(true);
+    setAvilaAiError(null);
+    try {
+      const result = await startAvilaAiEnrichment();
+      window.sessionStorage.setItem(
+        AVILA_AI_JOB_STORAGE_KEY,
+        String(result.job_id),
+      );
+      setAvilaAiResult(result);
+      toast.success("Avila AI enrichment started.");
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setAvilaAiError(message);
+      toast.error(message);
+    } finally {
+      setAvilaAiImporting(false);
     }
   }
 
@@ -368,12 +467,6 @@ export default function SellerItemCreatePage() {
               </p>
             </div>
           </div>
-          <p className="mt-4 text-xs text-muted">
-            Your shop is set up for{" "}
-            <span className="font-medium capitalize text-foreground">
-              {shop.shop_type}s
-            </span>
-          </p>
         </div>
 
       </header>
@@ -393,6 +486,7 @@ export default function SellerItemCreatePage() {
                     variant="outline"
                     disabled={
                       avilaImporting ||
+                      avilaAiResult?.job_status === "PROCESSING" ||
                       avilaResult.current_step ===
                         "Cancellation requested. Finishing current row."
                     }
@@ -408,6 +502,7 @@ export default function SellerItemCreatePage() {
                 loading={avilaImporting}
                 disabled={
                   avilaImporting ||
+                  avilaAiResult?.job_status === "PROCESSING" ||
                   (avilaResult?.job_status === "PROCESSING" &&
                     avilaResult.current_step !== "Waiting for import worker.")
                 }
@@ -415,7 +510,22 @@ export default function SellerItemCreatePage() {
                 className="shrink-0 text-sm"
               >
                 <RefreshCw size={17} aria-hidden="true" />
-                Import remaining Avila items
+                Import Avila items
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                loading={avilaAiImporting}
+                disabled={
+                  avilaAiImporting ||
+                  avilaAiResult?.job_status === "PROCESSING" ||
+                  avilaResult?.job_status === "PROCESSING"
+                }
+                onClick={() => void handleAvilaAiEnrichment()}
+                className="shrink-0 text-sm"
+              >
+                <Sparkles size={17} aria-hidden="true" />
+                AI refine Avila items
               </Button>
             </div>
           </div>
@@ -490,6 +600,47 @@ export default function SellerItemCreatePage() {
                     <li key={`${index}-${error}`}>{error}</li>
                   ))}
                 </ul>
+              )}
+              {avilaAiError && (
+                <p role="alert" className="mt-4 text-sm text-tertiary">
+                  {avilaAiError}
+                </p>
+              )}
+              {avilaAiResult && (
+                <div
+                  role="status"
+                  className="mt-4 rounded-xl border border-border bg-background p-4 text-sm"
+                >
+                  <p className="font-medium text-foreground">
+                    {avilaAiResult.job_status === "PROCESSING"
+                      ? "AI refining all Avila items"
+                      : avilaAiResult.job_status === "FAILED"
+                        ? "Avila AI enrichment finished with errors"
+                        : avilaAiResult.job_status === "PARTIAL"
+                          ? "Avila AI enrichment finished with some row errors"
+                          : "Avila AI enrichment complete"}
+                  </p>
+                  <p className="mt-1 text-muted">
+                    {avilaAiResult.job_status === "PROCESSING"
+                      ? `Processed ${avilaAiResult.processed_rows ?? 0} of ${avilaAiResult.total_rows_detected} rows.`
+                      : `${avilaAiResult.success_count} refined · ${avilaAiResult.failure_count} failed`}
+                  </p>
+                  {avilaAiResult.job_status === "PROCESSING" && (
+                    <div className="mt-3">
+                      <p className="text-xs text-muted">
+                        {avilaAiResult.current_step ?? "Waiting for AI worker."}
+                      </p>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary/15">
+                        <div
+                          className="h-full rounded-full bg-primary transition-[width] duration-300"
+                          style={{
+                            width: `${avilaAiResult.progress_percent ?? 0}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               {avilaResult.job_status !== "PROCESSING" &&
                 avilaResult.success_count > 0 && (
