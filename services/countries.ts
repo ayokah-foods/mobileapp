@@ -18,12 +18,30 @@ interface CountriesResponse {
   data: Country[];
 }
 
+const COUNTRY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+let countriesCache: Country[] | null = null;
+let countriesCacheAt = 0;
+let countriesRequest: Promise<Country[]> | null = null;
+
 export async function fetchCountries(): Promise<Country[]> {
-  const { data } = await apiClient.get<CountriesResponse>("/countries");
-  if (data.status !== "success" || !Array.isArray(data.data)) {
-    throw new Error("The country list could not be loaded.");
+  const now = Date.now();
+  if (countriesCache && now - countriesCacheAt < COUNTRY_CACHE_TTL_MS) {
+    return countriesCache;
   }
-  return data.data;
+  if (!countriesRequest) {
+    countriesRequest = (async () => {
+      const { data } = await apiClient.get<CountriesResponse>("/countries");
+      if (data.status !== "success" || !Array.isArray(data.data)) {
+        throw new Error("The country list could not be loaded.");
+      }
+      countriesCache = data.data;
+      countriesCacheAt = Date.now();
+      return data.data;
+    })().finally(() => {
+      countriesRequest = null;
+    });
+  }
+  return countriesRequest;
 }
 
 export async function fetchDeviceCountryCode(): Promise<string | null> {

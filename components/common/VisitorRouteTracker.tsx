@@ -11,6 +11,50 @@ import {
 
 const CONSENT_COOKIE = "ayokah_analytics_consent";
 const CONSENT_CHANGE_EVENT = "ayokah:consent-change";
+const FLUSH_INTERVAL_MS = 20_000;
+const MAX_BATCH_EVENTS = 50;
+
+interface VisitorEvent {
+  path: string;
+  page_title?: string | null;
+  referrer_path?: string | null;
+  referral_source?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  duration_ms: number;
+  new_visit: boolean;
+  timezone?: string | null;
+}
+
+const eventQueue: VisitorEvent[] = [];
+
+async function flushWithAxios() {
+  if (!eventQueue.length) return;
+  const events = eventQueue.splice(0, MAX_BATCH_EVENTS);
+  try {
+    await apiClient.post(
+      "/visitors/page-view-batch",
+      { events },
+      { withCredentials: true },
+    );
+  } catch (error) {
+    eventQueue.unshift(...events);
+    console.error("Could not record visitor page batch.", error);
+  }
+}
+
+function flushWithBeacon() {
+  if (!eventQueue.length || !navigator.sendBeacon) return;
+  const events = eventQueue.splice(0, MAX_BATCH_EVENTS);
+  const accepted = navigator.sendBeacon(
+    "/api/visitors/page-view-batch",
+    new Blob([JSON.stringify({ events })], {
+      type: "application/json",
+    }),
+  );
+  if (!accepted) eventQueue.unshift(...events);
+}
 
 function hasAnalyticsConsent() {
   return document.cookie
@@ -53,6 +97,26 @@ export function VisitorRouteTracker() {
   useEffect(() => {
     if (!consented || !serverConsented || isLikelyAutomation()) return;
 
+    const intervalId = window.setInterval(
+      () => void flushWithAxios(),
+      FLUSH_INTERVAL_MS,
+    );
+    const handlePageHide = () => flushWithBeacon();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushWithBeacon();
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [consented, serverConsented]);
+
+  useEffect(() => {
+    if (!consented || !serverConsented || isLikelyAutomation()) return;
+
     activePath.current = pathname;
     enteredAt.current = performance.now();
     const titleTimer = window.setTimeout(() => {
@@ -68,10 +132,7 @@ export function VisitorRouteTracker() {
           referralSource = null;
         }
       }
-      void apiClient
-        .post(
-          "/visitors/page-view",
-          {
+      eventQueue.push({
             path: pathname,
             page_title: document.title.slice(0, 255),
             referrer_path: previousPath.current,
@@ -82,12 +143,7 @@ export function VisitorRouteTracker() {
             duration_ms: 0,
             new_visit: true,
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          },
-          { withCredentials: true },
-        )
-        .catch((error: unknown) => {
-          console.error("Could not record visitor page.", error);
-        });
+          });
     }, 250);
 
     return () => {
@@ -101,15 +157,11 @@ export function VisitorRouteTracker() {
         activePath.current &&
         duration > 0
       ) {
-        void apiClient.post(
-          "/visitors/page-view",
-          {
+        eventQueue.push({
             path: activePath.current,
             duration_ms: duration,
             new_visit: false,
-          },
-          { withCredentials: true },
-        ).catch(() => undefined);
+          });
       }
       previousPath.current = pathname;
       activePath.current = null;

@@ -6,12 +6,14 @@ import { cache } from "react";
 import { ArrowRight, ArrowUpRight, FolderTree } from "lucide-react";
 import { CategoryProducts } from "@/components/category/CategoryProducts";
 import {
-  fetchCategories,
-  fetchCategoryBySlug,
-  fetchCategoryChildrenBySlug,
   findCategoryParent,
 } from "@/services/categories";
-import { fetchCategoryListingsBySlug } from "@/services/listings";
+import {
+  getCachedCategories,
+  getCachedCategoryBySlug,
+  getCachedCategoryChildren,
+  getCachedCategoryListings,
+} from "@/lib/serverPublicCache";
 import {
   truncateMetadataText,
   truncatePageTitle,
@@ -27,11 +29,11 @@ type CategoryPageProps = {
 };
 
 const getCategoryBySlug = cache((slug: string) =>
-  fetchCategoryBySlug(slug),
+  getCachedCategoryBySlug(slug),
 );
 
 const getCategoryChildrenBySlug = cache((slug: string) =>
-  fetchCategoryChildrenBySlug(slug),
+  getCachedCategoryChildren(slug),
 );
 
 function getCategoryPath(slug: string) {
@@ -95,13 +97,12 @@ export default async function CategoryPage({
     (async () => {
       if (category.parent_id == null) return [];
       try {
-        return await fetchCategories({
-          type:
-            category.type?.toLowerCase() === "service"
-              ? "service"
-              : "product",
-          only_active: false,
-        });
+        return await getCachedCategories(
+          category.type?.toLowerCase() === "service"
+            ? "service"
+            : "product",
+          false,
+        );
       } catch (error) {
         console.error(
           `Could not load the parent category image for ${category.slug}.`,
@@ -127,18 +128,12 @@ export default async function CategoryPage({
       requestHeaders.get("x-country-code")
     : null;
   const initialListings = requestHeaders
-    ? await fetchCategoryListingsBySlug(
+    ? await getCachedCategoryListings(
         category.slug,
-        {
-          limit: 20,
-          offset: 0,
-          listingType: showProducts ? "product" : undefined,
-        },
-        undefined,
-        {
-          forwardedFor: requestHeaders.get("x-forwarded-for"),
-          countryCode,
-        },
+        20,
+        0,
+        showProducts ? "product" : "",
+        countryCode ?? "",
       )
     : null;
   const categoryPath = getCategoryPath(category.slug);

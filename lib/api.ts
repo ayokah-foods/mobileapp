@@ -7,17 +7,20 @@ import {
   saveAuthSession,
   type AuthSession,
 } from "@/services/authSession";
+import { solvePublicChallenge } from "@/lib/publicChallenge";
 
 declare module "axios" {
   interface AxiosRequestConfig {
     _skipCountryCodeFallback?: boolean;
     _directPublicGet?: boolean;
+    _challengeRetried?: boolean;
   }
 
   interface InternalAxiosRequestConfig {
     _authRetried?: boolean;
     _skipCountryCodeFallback?: boolean;
     _directPublicGet?: boolean;
+    _challengeRetried?: boolean;
   }
 }
 
@@ -115,12 +118,22 @@ apiClient.interceptors.request.use(async (config) => {
     config.withCredentials = false;
     config._skipCountryCodeFallback = true;
     config.headers.delete("X-Auth-Transport");
+    config.headers.set(
+      "X-Ayokah-Client-Signals",
+      navigator.webdriver ? "automation=true" : "automation=false",
+    );
     return config;
   }
 
   if (usesBrowserCookies()) {
     config.withCredentials = true;
     config.headers.set("X-Auth-Transport", "cookie");
+    if (config.url?.startsWith("/visitors")) {
+      config.headers.set(
+        "X-Ayokah-Client-Signals",
+        navigator.webdriver ? "automation=true" : "automation=false",
+      );
+    }
   }
 
   if (shouldBypassSessionAuth(config.url)) return config;
@@ -153,6 +166,18 @@ apiClient.interceptors.request.use(async (config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 429 &&
+      error.response?.data?.detail === "challenge_required" &&
+      error.config &&
+      !error.config._challengeRetried
+    ) {
+      error.config._challengeRetried = true;
+      const challenge = await solvePublicChallenge();
+      error.config.headers.set("X-Ayokah-Challenge", challenge);
+      return apiClient.request(error.config);
+    }
     if (
       !axios.isAxiosError(error) ||
       error.response?.status !== 401 ||

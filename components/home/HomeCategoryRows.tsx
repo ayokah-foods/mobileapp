@@ -6,7 +6,7 @@ import {
   type HomepageListing,
   type CategoryListingsRequestContext,
 } from "@/services/listings";
-import { getCachedHomepageFeed } from "@/services/storefrontHomepage.server";
+import { getCachedHomepageFeed as getCachedServerHomepageFeed } from "@/lib/serverPublicCache";
 import type { RootCategory } from "@/services/categories";
 
 const ROW_SIZE = 6;
@@ -60,7 +60,7 @@ async function loadRows(
     const countryCode = context.countryCode?.trim().toUpperCase();
     const feed =
       countryCode && /^[A-Z]{2}$/.test(countryCode)
-        ? await getCachedHomepageFeed(countryCode)
+        ? await getCachedServerHomepageFeed(countryCode)
         : await fetchHomepageFeed(undefined, context);
     return feed.map((row) => ({
       category: row.category,
