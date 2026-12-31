@@ -754,6 +754,13 @@ export async function fetchBulkSellerListingUpload(
   return data;
 }
 
+export async function startAvilaRemainingImport(): Promise<BulkListingUploadResponse> {
+  const { data } = await apiClient.post<BulkListingUploadResponse>(
+    "/listings/avila/import",
+  );
+  return data;
+}
+
 export async function downloadSellerListingTemplate(): Promise<{
   blob: Blob;
   filename: string;

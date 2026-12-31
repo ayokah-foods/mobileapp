@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Link from "next/link";
-import { ArrowLeft, Download, PackagePlus } from "lucide-react";
+import { ArrowLeft, Download, PackagePlus, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { RadioGroup } from "@/components/common/Radio";
@@ -11,7 +11,10 @@ import SellerItemBulkUploadForm from "@/components/seller/SellerItemBulkUploadFo
 import SellerItemSingleForm from "@/components/seller/SellerItemSingleForm";
 import {
   downloadSellerListingTemplate,
+  fetchBulkSellerListingUpload,
   fetchGlobalAttributes,
+  startAvilaRemainingImport,
+  type BulkListingUploadResponse,
   type GlobalAttribute,
 } from "@/services/listings";
 import {
@@ -22,6 +25,7 @@ import {
   getMySellerShop,
   type SellerShopResponse,
 } from "@/services/sellerOnboarding";
+import { getAuthSession } from "@/services/authSession";
 
 type CreateMode = "single" | "bulk";
 type DownloadMode = "template" | null;
@@ -84,6 +88,68 @@ export default function SellerItemCreatePage() {
   const [metadataRetryKey, setMetadataRetryKey] = useState(0);
   const [downloadMode, setDownloadMode] = useState<DownloadMode>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [avilaImporting, setAvilaImporting] = useState(false);
+  const [avilaResult, setAvilaResult] =
+    useState<BulkListingUploadResponse | null>(null);
+  const [avilaError, setAvilaError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getAuthSession()
+      .then((session) => {
+        if (active) setCurrentUserId(session?.user?.id ?? null);
+      })
+      .catch(() => {
+        if (active) setCurrentUserId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      !avilaResult ||
+      avilaResult.job_status !== "PROCESSING"
+    ) {
+      return;
+    }
+
+    let active = true;
+    let timeoutId: number;
+    const poll = async () => {
+      try {
+        const latest = await fetchBulkSellerListingUpload(avilaResult.job_id);
+        if (!active) return;
+        setAvilaResult(latest);
+        setAvilaError(null);
+        if (latest.job_status === "PROCESSING") {
+          timeoutId = window.setTimeout(poll, 1500);
+          return;
+        }
+        if (latest.failure_count > 0) {
+          toast.error(
+            `${latest.success_count} items imported; ${latest.failure_count} rows need attention.`,
+          );
+        } else {
+          toast.success(
+            `${latest.success_count} remaining Avila items imported as inactive.`,
+          );
+        }
+      } catch (error) {
+        if (!active) return;
+        setAvilaError(`Could not check import progress: ${getErrorMessage(error)}`);
+        timeoutId = window.setTimeout(poll, 5000);
+      }
+    };
+
+    timeoutId = window.setTimeout(poll, 1500);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [avilaResult]);
 
   useEffect(() => {
     let active = true;
@@ -160,6 +226,25 @@ export default function SellerItemCreatePage() {
     }
   }
 
+  async function handleAvilaImport() {
+    setAvilaImporting(true);
+    setAvilaError(null);
+    setAvilaResult(null);
+    try {
+      const result = await startAvilaRemainingImport();
+      setAvilaResult(result);
+      toast.success(
+        `Avila import started. ${result.total_rows_detected} remaining rows detected.`,
+      );
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setAvilaError(message);
+      toast.error(message);
+    } finally {
+      setAvilaImporting(false);
+    }
+  }
+
   function retryShop() {
     setShopLoading(true);
     setShopError(null);
@@ -232,6 +317,75 @@ export default function SellerItemCreatePage() {
         </div>
 
       </header>
+
+      {currentUserId === 202 && (
+        <section className="rounded-2xl border border-amber-300/60 bg-amber-50 p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-2xl">
+              <h2 className="text-lg font-semibold text-foreground">
+                Temporary Avila remaining-items import
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-muted">
+                Fetches all published Avila products, skips products already in
+                this shop, and imports remaining products as inactive listings.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={avilaImporting}
+              disabled={avilaImporting || avilaResult?.job_status === "PROCESSING"}
+              onClick={() => void handleAvilaImport()}
+              className="shrink-0 text-sm"
+            >
+              <RefreshCw size={17} aria-hidden="true" />
+              Import remaining Avila items
+            </Button>
+          </div>
+          {avilaError && (
+            <p role="alert" className="mt-4 text-sm text-tertiary">
+              {avilaError}
+            </p>
+          )}
+          {avilaResult && (
+            <div
+              role="status"
+              className="mt-4 rounded-xl border border-border bg-background p-4 text-sm"
+            >
+              <p className="font-medium text-foreground">
+                {avilaResult.job_status === "PROCESSING"
+                  ? "Importing remaining Avila items"
+                  : avilaResult.job_status === "FAILED"
+                    ? "Avila import finished with errors"
+                    : avilaResult.job_status === "PARTIAL"
+                      ? "Avila import finished with some row errors"
+                      : "Avila import complete"}
+              </p>
+              <p className="mt-1 text-muted">
+                {avilaResult.job_status === "PROCESSING"
+                  ? `Processing ${avilaResult.total_rows_detected} rows.`
+                  : `${avilaResult.total_rows_detected} rows · ${avilaResult.success_count} imported · ${avilaResult.failure_count} failed`}
+              </p>
+              {avilaResult.errors.length > 0 && (
+                <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-3 text-muted">
+                  {avilaResult.errors.map((error, index) => (
+                    <li key={`${index}-${error}`}>{error}</li>
+                  ))}
+                </ul>
+              )}
+              {avilaResult.job_status !== "PROCESSING" &&
+                avilaResult.success_count > 0 && (
+                  <Link
+                    href="/seller/items"
+                    className="mt-3 inline-flex min-h-10 items-center font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Review imported items
+                  </Link>
+                )}
+            </div>
+          )}
+        </section>
+      )}
 
       {categoryError && (
         <p role="alert" className="rounded-xl border border-tertiary/30 bg-background p-4 text-sm text-tertiary">
