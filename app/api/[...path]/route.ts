@@ -15,7 +15,7 @@ function rewriteSetCookie(cookie: string, request: NextRequest): string {
       /;\s*Path=\/v2\/auth\/refresh-token/gi,
       "; Path=/api/auth/refresh-token",
     )
-    .replace(/;\s*Path=\/v2(?:\/|(?=;|$))/gi, "; Path=/api")
+    .replace(/;\s*Path=\/v2(?:\/[^;]*)?/gi, "; Path=/api")
     .replace(/;\s*SameSite=None/gi, "; SameSite=Lax");
 
   if (isLocalhost) {
