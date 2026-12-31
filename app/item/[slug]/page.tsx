@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import { ArrowRight, PackageCheck, Star, Tag } from "lucide-react";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { ProductImageGallery } from "@/components/item/ProductImageGallery";
 import { ListingDiscovery } from "@/components/item/ListingDiscovery";
@@ -23,6 +24,15 @@ const SITE_URL = "https://ayokah.co.uk";
 
 export const instant = false;
 
+const fetchListingDetailCached = unstable_cache(
+  async (slug: string, countryCode: string) =>
+    fetchPublicListingDetail(slug, {
+      countryCode: countryCode || undefined,
+    }),
+  ["listing-detail-v1"],
+  { revalidate: 60, tags: ["listing-detail"] },
+);
+
 const getListingBySlug = cache(async (slug: string) => {
   const requestHeaders = await headers();
   const countryCode =
@@ -31,10 +41,7 @@ const getListingBySlug = cache(async (slug: string) => {
     requestHeaders.get("cloudfront-viewer-country") ??
     requestHeaders.get("x-country-code");
 
-  return fetchPublicListingDetail(slug, {
-    forwardedFor: requestHeaders.get("x-forwarded-for"),
-    countryCode,
-  });
+  return fetchListingDetailCached(slug, countryCode ?? "");
 });
 
 function isListingNotFound(error: unknown): boolean {
