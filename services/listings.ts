@@ -379,7 +379,7 @@ export interface BulkListingUploadResponse {
   job_id: number;
   message: string;
   total_rows_detected: number;
-  job_status: "PROCESSING" | "SUCCESS" | "PARTIAL" | "FAILED";
+  job_status: "PROCESSING" | "SUCCESS" | "PARTIAL" | "FAILED" | "CANCELLED";
   success_count: number;
   failure_count: number;
   errors: string[];
@@ -762,6 +762,15 @@ export async function fetchBulkSellerListingUpload(
 export async function startAvilaRemainingImport(): Promise<BulkListingUploadResponse> {
   const { data } = await apiClient.post<BulkListingUploadResponse>(
     "/listings/avila/import",
+  );
+  return data;
+}
+
+export async function cancelAvilaRemainingImport(
+  jobId: number,
+): Promise<BulkListingUploadResponse> {
+  const { data } = await apiClient.post<BulkListingUploadResponse>(
+    `/listings/avila/import/${jobId}/cancel`,
   );
   return data;
 }

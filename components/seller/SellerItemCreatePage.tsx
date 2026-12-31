@@ -12,6 +12,7 @@ import SellerItemSingleForm from "@/components/seller/SellerItemSingleForm";
 import {
   downloadSellerListingTemplate,
   fetchBulkSellerListingUpload,
+  cancelAvilaRemainingImport,
   fetchGlobalAttributes,
   startAvilaRemainingImport,
   type BulkListingUploadResponse,
@@ -281,6 +282,28 @@ export default function SellerItemCreatePage() {
     } finally {
       setAvilaImporting(false);
     }
+
+  }
+
+  async function handleAvilaCancel() {
+    const jobId = avilaResult?.job_id;
+    if (!jobId) return;
+    setAvilaImporting(true);
+    setAvilaError(null);
+    try {
+      const result = await cancelAvilaRemainingImport(jobId);
+      setAvilaResult(result);
+      if (result.job_status === "CANCELLED") {
+        window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+      }
+      toast.success("Cancellation requested.");
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setAvilaError(message);
+      toast.error(message);
+    } finally {
+      setAvilaImporting(false);
+    }
   }
 
   function retryShop() {
@@ -363,21 +386,38 @@ export default function SellerItemCreatePage() {
                 Import
               </h2>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              loading={avilaImporting}
-              disabled={
-                avilaImporting ||
-                (avilaResult?.job_status === "PROCESSING" &&
-                  avilaResult.current_step !== "Waiting for import worker.")
-              }
-              onClick={() => void handleAvilaImport()}
-              className="shrink-0 text-sm"
-            >
-              <RefreshCw size={17} aria-hidden="true" />
-              Import remaining Avila items
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {avilaResult?.job_status === "PROCESSING" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      avilaImporting ||
+                      avilaResult.current_step ===
+                        "Cancellation requested. Finishing current row."
+                    }
+                    onClick={() => void handleAvilaCancel()}
+                    className="shrink-0 text-sm"
+                  >
+                    Cancel import
+                  </Button>
+                )}
+              <Button
+                type="button"
+                variant="secondary"
+                loading={avilaImporting}
+                disabled={
+                  avilaImporting ||
+                  (avilaResult?.job_status === "PROCESSING" &&
+                    avilaResult.current_step !== "Waiting for import worker.")
+                }
+                onClick={() => void handleAvilaImport()}
+                className="shrink-0 text-sm"
+              >
+                <RefreshCw size={17} aria-hidden="true" />
+                Import remaining Avila items
+              </Button>
+            </div>
           </div>
           {avilaError && (
             <p role="alert" className="mt-4 text-sm text-tertiary">
@@ -392,6 +432,8 @@ export default function SellerItemCreatePage() {
               <p className="font-medium text-foreground">
                 {avilaResult.job_status === "PROCESSING"
                   ? "Importing remaining Avila items"
+                  : avilaResult.job_status === "CANCELLED"
+                    ? "Avila import cancelled"
                   : avilaResult.job_status === "FAILED"
                     ? "Avila import finished with errors"
                     : avilaResult.job_status === "PARTIAL"
