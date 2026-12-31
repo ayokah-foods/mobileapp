@@ -474,9 +474,11 @@ export default function SellerItemCreatePage() {
                         Live activity
                       </p>
                       <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-3 text-xs text-muted">
-                        {avilaResult.progress_log?.map((entry, index) => (
+                        {[...(avilaResult.progress_log ?? [])]
+                          .reverse()
+                          .map((entry, index) => (
                           <li key={`${index}-${entry}`}>{entry}</li>
-                        ))}
+                          ))}
                       </ul>
                     </div>
                   )}
