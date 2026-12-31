@@ -383,6 +383,10 @@ export interface BulkListingUploadResponse {
   success_count: number;
   failure_count: number;
   errors: string[];
+  processed_rows?: number;
+  progress_percent?: number;
+  current_step?: string;
+  progress_log?: string[];
 }
 
 export interface GeneratedSellerListingCopy {
@@ -750,6 +754,7 @@ export async function fetchBulkSellerListingUpload(
 ): Promise<BulkListingUploadResponse> {
   const { data } = await apiClient.get<BulkListingUploadResponse>(
     `/listings/bulk-upload/${jobId}`,
+    { params: { _t: Date.now() } },
   );
   return data;
 }

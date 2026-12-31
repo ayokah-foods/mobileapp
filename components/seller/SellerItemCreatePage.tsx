@@ -29,6 +29,7 @@ import { getAuthSession } from "@/services/authSession";
 
 type CreateMode = "single" | "bulk";
 type DownloadMode = "template" | null;
+const AVILA_JOB_STORAGE_KEY = "ayokah:avila-import-job-id";
 
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -95,6 +96,38 @@ export default function SellerItemCreatePage() {
   const [avilaError, setAvilaError] = useState<string | null>(null);
 
   useEffect(() => {
+    const savedJobId = window.sessionStorage.getItem(AVILA_JOB_STORAGE_KEY);
+    const jobId = Number(savedJobId);
+    if (!Number.isInteger(jobId) || jobId <= 0) {
+      window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+      return;
+    }
+
+    let active = true;
+    void fetchBulkSellerListingUpload(jobId)
+      .then((result) => {
+        if (!active) return;
+        setAvilaResult(result);
+        if (result.job_status !== "PROCESSING") {
+          window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          if (axios.isAxiosError(error) && error.response?.status === 404) {
+            window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+          }
+          setAvilaError(
+            `Could not resume the Avila import: ${getErrorMessage(error)}`,
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     getAuthSession()
       .then((session) => {
@@ -128,6 +161,7 @@ export default function SellerItemCreatePage() {
           timeoutId = window.setTimeout(poll, 1500);
           return;
         }
+        window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
         if (latest.failure_count > 0) {
           toast.error(
             `${latest.success_count} items imported; ${latest.failure_count} rows need attention.`,
@@ -232,6 +266,10 @@ export default function SellerItemCreatePage() {
     setAvilaResult(null);
     try {
       const result = await startAvilaRemainingImport();
+      window.sessionStorage.setItem(
+        AVILA_JOB_STORAGE_KEY,
+        String(result.job_id),
+      );
       setAvilaResult(result);
       toast.success(
         `Avila import started. ${result.total_rows_detected} remaining rows detected.`,
@@ -319,7 +357,7 @@ export default function SellerItemCreatePage() {
       </header>
 
       {currentUserId === 202 && (
-        <section className="rounded-2xl border border-amber-300/60 bg-amber-50 p-5 sm:p-6">
+        <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
               <h2 className="text-lg font-semibold text-foreground">
@@ -366,6 +404,43 @@ export default function SellerItemCreatePage() {
                   ? `Processing ${avilaResult.total_rows_detected} rows.`
                   : `${avilaResult.total_rows_detected} rows · ${avilaResult.success_count} imported · ${avilaResult.failure_count} failed`}
               </p>
+              {avilaResult.job_status === "PROCESSING" && (
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <div className="mb-1 flex items-center justify-between gap-3 text-xs text-muted">
+                      <span>{avilaResult.current_step ?? "Waiting for import worker."}</span>
+                      <span>{avilaResult.progress_percent ?? 0}%</span>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label="Avila import progress"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={avilaResult.progress_percent ?? 0}
+                      className="h-2 overflow-hidden rounded-full bg-primary/15"
+                    >
+                      <div
+                        className="h-full rounded-full bg-primary transition-[width] duration-300"
+                        style={{
+                          width: `${avilaResult.progress_percent ?? 0}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {(avilaResult.progress_log?.length ?? 0) > 0 && (
+                    <div>
+                      <p className="text-xs font-medium text-foreground">
+                        Live activity
+                      </p>
+                      <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-3 text-xs text-muted">
+                        {avilaResult.progress_log?.map((entry, index) => (
+                          <li key={`${index}-${entry}`}>{entry}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
               {avilaResult.errors.length > 0 && (
                 <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-3 text-muted">
                   {avilaResult.errors.map((error, index) => (

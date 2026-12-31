@@ -45,6 +45,11 @@ async function proxy(request: NextRequest) {
   });
 
   const responseHeaders = new Headers(response.headers);
+  if (
+    request.nextUrl.pathname.startsWith("/api/listings/bulk-upload/")
+  ) {
+    responseHeaders.set("Cache-Control", "no-store");
+  }
   responseHeaders.delete("set-cookie");
   const cookies = response.headers.getSetCookie?.() ?? [];
   for (const cookie of cookies) {
