@@ -484,12 +484,12 @@ export default function SellerItemCreatePage() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={
-                      avilaImporting ||
-                      avilaAiResult?.job_status === "PROCESSING" ||
-                      avilaResult.current_step ===
-                        "Cancellation requested. Finishing current row."
-                    }
+                    // disabled={
+                    //   avilaImporting ||
+                    //   avilaAiResult?.job_status === "PROCESSING" ||
+                    //   avilaResult.current_step ===
+                    //     "Cancellation requested. Finishing current row."
+                    // }
                     onClick={() => void handleAvilaCancel()}
                     className="shrink-0 text-sm"
                   >
