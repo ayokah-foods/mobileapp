@@ -11,11 +11,13 @@ import {
 declare module "axios" {
   interface AxiosRequestConfig {
     _skipCountryCodeFallback?: boolean;
+    _directPublicGet?: boolean;
   }
 
   interface InternalAxiosRequestConfig {
     _authRetried?: boolean;
     _skipCountryCodeFallback?: boolean;
+    _directPublicGet?: boolean;
   }
 }
 
@@ -29,6 +31,44 @@ function isNativeApp(): boolean {
 
 function usesBrowserCookies(): boolean {
   return typeof window !== "undefined" && !Capacitor.isNativePlatform();
+}
+
+function isPublicBrowserGet(config: {
+  method?: string;
+  url?: string;
+}): boolean {
+  if (config.method?.toLowerCase() !== "get" || !config.url) return false;
+  const url = config.url.split("?")[0];
+
+  if (
+    url === "/listings/seller/my-listings" ||
+    url.startsWith("/listings/bulk-upload")
+  ) {
+    return false;
+  }
+  if (url.startsWith("/listings")) return true;
+
+  if (url === "/categories/admin" || url.startsWith("/categories/admin/")) {
+    return false;
+  }
+  if (url.startsWith("/categories")) return true;
+
+  if (url === "/attributes/admin" || url.startsWith("/attributes/admin/")) {
+    return false;
+  }
+  if (url.startsWith("/attributes")) return true;
+
+  if (url.startsWith("/shops/me")) return false;
+  if (url.startsWith("/shops/")) return true;
+
+  return (
+    url === "/countries" ||
+    url === "/countries/device-country" ||
+    url.startsWith("/search-suggestions") ||
+    url === "/hero-banners/active" ||
+    url === "/auth-promo-slides/active" ||
+    url === "/announcement-banners/active"
+  );
 }
 
 export const apiClient = axios.create({
@@ -69,6 +109,15 @@ export function getDeviceCountryCode(): string | undefined {
 }
 
 apiClient.interceptors.request.use(async (config) => {
+  if (usesBrowserCookies() && isPublicBrowserGet(config)) {
+    config._directPublicGet = true;
+    config.baseURL = RAW_API_URL.replace(/\/+$/, "");
+    config.withCredentials = false;
+    config._skipCountryCodeFallback = true;
+    config.headers.delete("X-Auth-Transport");
+    return config;
+  }
+
   if (usesBrowserCookies()) {
     config.withCredentials = true;
     config.headers.set("X-Auth-Transport", "cookie");
@@ -109,6 +158,7 @@ apiClient.interceptors.response.use(
       error.response?.status !== 401 ||
       !error.config ||
       error.config._authRetried ||
+      error.config._directPublicGet ||
       shouldBypassSessionAuth(error.config.url) ||
       error.config.url === "/auth/refresh-token" ||
       error.config.url === "/auth/refresh-token/chat-device"
