@@ -2,10 +2,12 @@
 
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
+import axios from "axios";
 import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  ArrowDownToLine,
   Boxes,
   ChevronLeft,
   ChevronRight,
@@ -17,15 +19,16 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import toast from "react-hot-toast";
+import { useState, type ReactNode } from "react";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { TextInput } from "@/components/common/TextInput";
+import { downloadSellerListingsExport } from "@/services/listings";
 import type {
   SellerCatalogChannel,
   SellerListing,
   SellerListingStatus,
 } from "@/services/listings";
+import toast from "react-hot-toast";
 
 export type SellerItemAction = {
   type: "edit" | "media" | "stock" | "variants" | "delete";
@@ -77,6 +80,37 @@ const typeOptions = [
 ];
 
 const LOW_STOCK_THRESHOLD = 5;
+
+function getDownloadErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+    return "The item export could not be downloaded. Please try again.";
+  }
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+  }
+  if (error instanceof Error) return error.message;
+  return "The item export could not be downloaded. Please try again.";
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  if (
+    typeof document === "undefined" ||
+    typeof URL.createObjectURL !== "function"
+  ) {
+    throw new Error("File downloads are not available in this environment.");
+  }
+
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 function getFrontendOrigin(): string | null {
   const domain = process.env.NEXT_PUBLIC_FRONTEND_DOMAIN?.trim();
@@ -174,22 +208,58 @@ export default function SellerItemsTable({
   const firstItem = total === 0 ? 0 : (page - 1) * limit + 1;
   const lastItem = Math.min(page * limit, total);
   const frontendOrigin = getFrontendOrigin();
+  const [exporting, setExporting] = useState(false);
+
+  async function handleDownloadExport() {
+    setExporting(true);
+    try {
+      const { blob, filename } = await downloadSellerListingsExport();
+      saveBlob(blob, filename);
+      toast.success("Your item export is ready.");
+    } catch (error) {
+      toast.error(getDownloadErrorMessage(error));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-background">
       <header className="flex flex-col gap-4 border-b border-border p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
         <div className={isOverview ? "w-full" : undefined}>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-lg font-semibold text-foreground">{heading}</h2>
-            {(isOverview || mode === "items") && (
-              <Link
-                href="/seller/items/new"
-                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                <Plus size={16} aria-hidden="true" />
-                Add more
-              </Link>
-            )}
+            <div
+              className={[
+                "gap-2 sm:flex",
+                isOverview ? "grid grid-cols-1" : "grid grid-cols-2",
+              ].join(" ")}
+            >
+              {(isOverview || mode === "items") && (
+                <Link
+                  href="/seller/items/new"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Add more
+                </Link>
+              )}
+              {mode === "items" && (
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => void handleDownloadExport()}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface disabled:opacity-50"
+                >
+                  <ArrowDownToLine
+                    size={16}
+                    className={exporting ? "animate-pulse" : ""}
+                    aria-hidden="true"
+                  />
+                  {exporting ? "Exporting…" : "Export items"}
+                </button>
+              )}
+            </div>
           </div>
           <p className="mt-1 text-sm text-muted">{description}</p>
         </div>
@@ -228,7 +298,183 @@ export default function SellerItemsTable({
           Item links are unavailable. Configure NEXT_PUBLIC_FRONTEND_DOMAIN as a valid HTTP(S) origin.
         </p>
       )}
-      <div className="overflow-x-auto" aria-busy={isLoading}>
+      <div className="space-y-3 p-4 md:hidden" aria-busy={isLoading}>
+        {isLoading ? (
+          <p className="py-10 text-center text-sm text-muted">
+            Loading your items…
+          </p>
+        ) : error ? (
+          <div className="py-8 text-center">
+            <p role="alert" className="text-sm text-tertiary">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-3 font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="py-10 text-center">
+            <Package size={28} className="mx-auto text-muted" aria-hidden="true" />
+            <p className="mt-3 font-medium text-foreground">
+              {isOverview ? "No items yet" : "No items found"}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {isOverview
+                ? "Add your first item to get started."
+                : "Items you add to your shop will appear here."}
+            </p>
+          </div>
+        ) : (
+          items.map((item) => {
+            const image =
+              item.images?.find((listingImage) => listingImage.is_primary) ??
+              item.images?.[0];
+            const stockIsLow =
+              item.stock_quantity > 0 &&
+              item.stock_quantity < LOW_STOCK_THRESHOLD;
+            const stockIsOut = item.stock_quantity === 0;
+
+            return (
+              <article
+                key={item.id}
+                className="rounded-2xl border border-border bg-background p-4"
+              >
+                <div className="flex gap-3">
+                  <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface text-muted">
+                    {image?.url ? (
+                      <Image
+                        src={image.url}
+                        alt=""
+                        fill
+                        sizes="56px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <Package size={20} aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-foreground">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {item.sku ? `SKU ${item.sku}` : item.slug}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className="rounded-full bg-surface px-2 py-1 text-[11px] capitalize text-muted">
+                        {item.type}
+                      </span>
+                      <span className="rounded-full bg-surface px-2 py-1 text-[11px] capitalize text-muted">
+                        {item.status.toLowerCase()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted">Price</dt>
+                    <dd className="mt-1 font-medium text-foreground">
+                      {formatPrice(item.sales_price ?? item.regular_price, item.currency)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">Stock</dt>
+                    <dd
+                      className={[
+                        "mt-1 font-medium",
+                        stockIsOut
+                          ? "text-tertiary"
+                          : stockIsLow
+                            ? "text-primary"
+                            : "text-foreground",
+                      ].join(" ")}
+                    >
+                      {item.stock_quantity}
+                    </dd>
+                  </div>
+                </dl>
+
+                {item.type === "product" && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {([
+                      {
+                        channel: "google",
+                        label: "Google",
+                        enabled: item.google_enabled,
+                      },
+                      {
+                        channel: "meta",
+                        label: "Meta",
+                        enabled: item.meta_enabled,
+                      },
+                    ] as const).map(({ channel, label, enabled }) => (
+                      <button
+                        key={channel}
+                        type="button"
+                        disabled={savingCatalogChannel !== null}
+                        aria-pressed={enabled}
+                        onClick={() =>
+                          void onCatalogToggle(item.id, channel, !enabled).catch(
+                            () => undefined,
+                          )
+                        }
+                        className={[
+                          "inline-flex min-h-8 items-center rounded-lg border px-2 text-[11px] font-medium disabled:opacity-50",
+                          enabled
+                            ? "border-primary/30 bg-primary/10 text-primary"
+                            : "border-border text-foreground",
+                        ].join(" ")}
+                      >
+                        {label}{enabled ? " · Selected" : ""}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                  <div className="flex gap-1.5">
+                    <ActionIconButton
+                      label={`Update ${item.title}`}
+                      onClick={() => onAction({ type: "edit", listing: item })}
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                    </ActionIconButton>
+                    <ActionIconButton
+                      label={`Update images and video for ${item.title}`}
+                      onClick={() => onAction({ type: "media", listing: item })}
+                    >
+                      <ImagePlus size={16} aria-hidden="true" />
+                    </ActionIconButton>
+                    <ActionIconButton
+                      label={`Update stock for ${item.title}`}
+                      onClick={() => onAction({ type: "stock", listing: item })}
+                    >
+                      <Boxes size={16} aria-hidden="true" />
+                    </ActionIconButton>
+                    <ActionIconButton
+                      label={`Update variations for ${item.title}`}
+                      onClick={() => onAction({ type: "variants", listing: item })}
+                    >
+                      <Layers3 size={16} aria-hidden="true" />
+                    </ActionIconButton>
+                  </div>
+                  <ActionIconButton
+                    label={`Delete ${item.title}`}
+                    destructive
+                    onClick={() => onAction({ type: "delete", listing: item })}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </ActionIconButton>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+      <div className="hidden overflow-x-auto md:block" aria-busy={isLoading}>
         <table className="w-full min-w-215 text-left text-sm">
           <thead className="bg-surface text-xs font-semibold uppercase tracking-wide text-muted">
             <tr>
@@ -459,26 +705,6 @@ export default function SellerItemsTable({
                               </div>
                             );
                           })}
-                          {[
-                            {
-                              label: "Microsoft Shopping",
-                              message: "Microsoft Shopping sync is coming soon.",
-                            },
-                            {
-                              label: "Pinterest",
-                              message: "Pinterest sync is coming soon.",
-                            },
-                          ].map(({ label, message }) => (
-                            <button
-                              key={label}
-                              type="button"
-                              aria-label={`${label}, coming soon`}
-                              onClick={() => toast(message)}
-                              className="inline-flex min-h-8 items-center rounded-lg border border-border px-2 text-[11px] font-medium text-muted hover:bg-surface"
-                            >
-                              {label} · Coming soon
-                            </button>
-                          ))}
                         </div>
                       ) : (
                         <span className="text-xs text-muted">Products only</span>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowLeft, Download, PackagePlus } from "lucide-react";
+import { ArrowLeft, Download, PackagePlus } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import { RadioGroup } from "@/components/common/Radio";
@@ -11,7 +11,6 @@ import SellerItemBulkUploadForm from "@/components/seller/SellerItemBulkUploadFo
 import SellerItemSingleForm from "@/components/seller/SellerItemSingleForm";
 import {
   downloadSellerListingTemplate,
-  downloadSellerListingsExport,
   fetchGlobalAttributes,
   type GlobalAttribute,
 } from "@/services/listings";
@@ -25,7 +24,7 @@ import {
 } from "@/services/sellerOnboarding";
 
 type CreateMode = "single" | "bulk";
-type DownloadMode = "template" | "export" | null;
+type DownloadMode = "template" | null;
 
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -152,22 +151,6 @@ export default function SellerItemCreatePage() {
       const { blob, filename } = await downloadSellerListingTemplate();
       saveBlob(blob, filename);
       toast.success("Bulk upload template downloaded.");
-    } catch (error) {
-      const message = await getDownloadErrorMessage(error);
-      setDownloadError(message);
-      toast.error(message);
-    } finally {
-      setDownloadMode(null);
-    }
-  }
-
-  async function handleDownloadExport() {
-    setDownloadMode("export");
-    setDownloadError(null);
-    try {
-      const { blob, filename } = await downloadSellerListingsExport();
-      saveBlob(blob, filename);
-      toast.success("Your item export is ready.");
     } catch (error) {
       const message = await getDownloadErrorMessage(error);
       setDownloadError(message);
@@ -312,11 +295,10 @@ export default function SellerItemCreatePage() {
                   Bulk upload tools
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted">
-                  Download the sample workbook to prepare multiple items, or
-                  export your current shop listings.
+                  Download the sample workbook to prepare multiple items.
                 </p>
               </div>
-              <div className="mt-4 grid gap-2 sm:mt-0 sm:min-w-80 sm:grid-cols-2">
+              <div className="mt-4 sm:mt-0 sm:min-w-80">
                 <Button
                   type="button"
                   variant="outline"
@@ -327,17 +309,6 @@ export default function SellerItemCreatePage() {
                 >
                   <Download size={17} aria-hidden="true" />
                   Download sample
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  loading={downloadMode === "export"}
-                  disabled={downloadMode !== null}
-                  onClick={() => void handleDownloadExport()}
-                  className="text-sm"
-                >
-                  <ArrowDownToLine size={17} aria-hidden="true" />
-                  Export items
                 </Button>
               </div>
             </div>

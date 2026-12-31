@@ -1,7 +1,7 @@
 "use client";
 
 import { Checkbox } from "@/components/common/Checkbox";
-import toast from "react-hot-toast";
+import Link from "next/link";
 import type {
   SellerCatalogChannel,
   SellerCatalogChannelSelections,
@@ -22,11 +22,6 @@ const availableChannels: {
     label: "Facebook & Instagram",
     description: "Select this product for Ayokah’s next Meta catalog sync.",
   },
-];
-
-const comingSoonChannels = [
-  { label: "Microsoft Shopping", message: "Microsoft Shopping sync is coming soon." },
-  { label: "Pinterest", message: "Pinterest sync is coming soon." },
 ];
 
 interface SellerCatalogChannelOptionsProps {
@@ -59,20 +54,18 @@ export default function SellerCatalogChannelOptions({
             onChange={(event) => onChange(channel, event.target.checked)}
           />
         ))}
-        {comingSoonChannels.map(({ label, message }) => (
-          <button
-            key={label}
-            type="button"
-            disabled={disabled}
-            onClick={() => toast(message)}
-            className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-muted transition-colors hover:bg-surface disabled:opacity-50"
-          >
-            <span>{label}</span>
-            <span className="shrink-0 rounded-full bg-surface px-2 py-1 text-[11px] font-medium">
-              Coming soon
-            </span>
-          </button>
-        ))}
+        <Link
+          href="/seller/channels/meta#microsoft"
+          className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface"
+        >
+          Microsoft Shopping
+        </Link>
+        <Link
+          href="/seller/channels/meta#pinterest"
+          className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface"
+        >
+          Pinterest
+        </Link>
       </div>
     </section>
   );

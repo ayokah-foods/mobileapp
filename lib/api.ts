@@ -21,6 +21,7 @@ declare module "axios" {
 
 const RAW_API_URL =
   process.env.NEXT_PUBLIC_API_URL || "https://appi.ayokah.co.uk/v2";
+const BROWSER_API_URL = "/api";
 
 function isNativeApp(): boolean {
   return typeof window !== "undefined" && Capacitor.isNativePlatform();
@@ -31,7 +32,10 @@ function usesBrowserCookies(): boolean {
 }
 
 export const apiClient = axios.create({
-  baseURL: RAW_API_URL.replace(/\/+$/, ""),
+  baseURL:
+    typeof window !== "undefined" && !Capacitor.isNativePlatform()
+      ? BROWSER_API_URL
+      : RAW_API_URL.replace(/\/+$/, ""),
   timeout: 15000,
   headers: {
     Accept: "*/*",
