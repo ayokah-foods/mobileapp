@@ -1059,7 +1059,7 @@ export default function SellerItemSingleForm({
     >
       <section className="space-y-4">
         <div>
-          <h2 className="font-semibold text-foreground">Item details</h2>
+          <h2 className="font-semibold text-foreground">Item Upload</h2>
         </div>
         <TextInput
           id="item-name"
@@ -1148,11 +1148,10 @@ export default function SellerItemSingleForm({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-medium text-foreground">
-                Write with AI
+                AI content
               </p>
               <p className="mt-1 text-xs text-muted">
-                Creates a search-friendly item name, description, and SEO
-                keywords.
+                Create a title, description, and SEO keywords.
               </p>
             </div>
             <Button
@@ -1177,15 +1176,14 @@ export default function SellerItemSingleForm({
           </div>
           <p className="text-xs text-muted" role={hasUsedAiGeneration ? "status" : undefined}>
             {hasUsedAiGeneration
-              ? "Your one AI content generation attempt has been used. You can still edit the item manually."
-              : "Enter at least 3 characters in the item name and select a main category and subcategory to enable generation."}
+              ? "AI attempt used. Edit the item manually."
+              : "Enter 3+ name characters and choose a main category and subcategory."}
           </p>
           {confirmDescriptionReplacement && (
             <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-foreground">
-                Apply the generated title and description? This replaces any
-                existing description and adds SEO keywords without removing your
-                current keywords.
+                Apply AI draft? Replaces title and description. Keeps current
+                keywords and adds SEO keywords.
               </p>
               <div className="flex shrink-0 gap-2">
                 <Button

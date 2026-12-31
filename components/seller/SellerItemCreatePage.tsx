@@ -350,7 +350,6 @@ export default function SellerItemCreatePage() {
             <span className="font-medium capitalize text-foreground">
               {shop.shop_type}s
             </span>
-            . The item type and available fields follow your shop setup.
           </p>
         </div>
 
@@ -361,18 +360,18 @@ export default function SellerItemCreatePage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
               <h2 className="text-lg font-semibold text-foreground">
-                Temporary Avila remaining-items import
+                Import
               </h2>
-              <p className="mt-1 text-sm leading-6 text-muted">
-                Fetches all published Avila products, skips products already in
-                this shop, and imports remaining products as inactive listings.
-              </p>
             </div>
             <Button
               type="button"
               variant="secondary"
               loading={avilaImporting}
-              disabled={avilaImporting || avilaResult?.job_status === "PROCESSING"}
+              disabled={
+                avilaImporting ||
+                (avilaResult?.job_status === "PROCESSING" &&
+                  avilaResult.current_step !== "Waiting for import worker.")
+              }
               onClick={() => void handleAvilaImport()}
               className="shrink-0 text-sm"
             >
