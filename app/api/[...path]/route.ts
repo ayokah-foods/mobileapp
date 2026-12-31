@@ -11,6 +11,11 @@ function rewriteSetCookie(cookie: string, request: NextRequest): string {
 
   let rewritten = cookie
     .replace(/;\s*Domain=[^;]+/gi, "")
+    .replace(
+      /;\s*Path=\/v2\/auth\/refresh-token/gi,
+      "; Path=/api/auth/refresh-token",
+    )
+    .replace(/;\s*Path=\/v2(?:\/|(?=;|$))/gi, "; Path=/api")
     .replace(/;\s*SameSite=None/gi, "; SameSite=Lax");
 
   if (isLocalhost) {
