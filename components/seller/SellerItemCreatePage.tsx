@@ -38,7 +38,12 @@ import { getAuthSession } from "@/services/authSession";
 type CreateMode = "single" | "bulk";
 type DownloadMode = "template" | null;
 const AVILA_JOB_STORAGE_KEY = "ayokah:avila-import-job-id";
+const AVILA_JOB_STARTED_AT_STORAGE_KEY =
+  "ayokah:avila-import-job-started-at";
 const AVILA_AI_JOB_STORAGE_KEY = "ayokah:avila-ai-enrichment-job-id";
+const AVILA_AI_JOB_STARTED_AT_STORAGE_KEY =
+  "ayokah:avila-ai-enrichment-job-started-at";
+const MAX_RESUMABLE_JOB_AGE_MS = 2 * 60 * 1000; // 2 minutes
 
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -110,9 +115,19 @@ export default function SellerItemCreatePage() {
 
   useEffect(() => {
     const savedJobId = window.sessionStorage.getItem(AVILA_JOB_STORAGE_KEY);
+    const savedStartedAt = Number(
+      window.sessionStorage.getItem(AVILA_JOB_STARTED_AT_STORAGE_KEY),
+    );
     const jobId = Number(savedJobId);
-    if (!Number.isInteger(jobId) || jobId <= 0) {
+    if (
+      !Number.isInteger(jobId) ||
+      jobId <= 0 ||
+      !Number.isFinite(savedStartedAt) ||
+      savedStartedAt <= 0 ||
+      Date.now() - savedStartedAt > MAX_RESUMABLE_JOB_AGE_MS
+    ) {
       window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+      window.sessionStorage.removeItem(AVILA_JOB_STARTED_AT_STORAGE_KEY);
       return;
     }
 
@@ -123,12 +138,14 @@ export default function SellerItemCreatePage() {
         setAvilaResult(result);
         if (result.job_status !== "PROCESSING") {
           window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+          window.sessionStorage.removeItem(AVILA_JOB_STARTED_AT_STORAGE_KEY);
         }
       })
       .catch((error: unknown) => {
         if (active) {
           if (axios.isAxiosError(error) && error.response?.status === 404) {
             window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+            window.sessionStorage.removeItem(AVILA_JOB_STARTED_AT_STORAGE_KEY);
           }
           setAvilaError(
             `Could not resume the Avila import: ${getErrorMessage(error)}`,
@@ -142,9 +159,19 @@ export default function SellerItemCreatePage() {
 
   useEffect(() => {
     const savedJobId = window.sessionStorage.getItem(AVILA_AI_JOB_STORAGE_KEY);
+    const savedStartedAt = Number(
+      window.sessionStorage.getItem(AVILA_AI_JOB_STARTED_AT_STORAGE_KEY),
+    );
     const jobId = Number(savedJobId);
-    if (!Number.isInteger(jobId) || jobId <= 0) {
+    if (
+      !Number.isInteger(jobId) ||
+      jobId <= 0 ||
+      !Number.isFinite(savedStartedAt) ||
+      savedStartedAt <= 0 ||
+      Date.now() - savedStartedAt > MAX_RESUMABLE_JOB_AGE_MS
+    ) {
       window.sessionStorage.removeItem(AVILA_AI_JOB_STORAGE_KEY);
+      window.sessionStorage.removeItem(AVILA_AI_JOB_STARTED_AT_STORAGE_KEY);
       return;
     }
     let active = true;
@@ -199,6 +226,7 @@ export default function SellerItemCreatePage() {
           return;
         }
         window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+        window.sessionStorage.removeItem(AVILA_JOB_STARTED_AT_STORAGE_KEY);
         if (latest.failure_count > 0) {
           toast.error(
             `${latest.success_count} items imported; ${latest.failure_count} rows need attention.`,
@@ -242,6 +270,7 @@ export default function SellerItemCreatePage() {
           return;
         }
         window.sessionStorage.removeItem(AVILA_AI_JOB_STORAGE_KEY);
+        window.sessionStorage.removeItem(AVILA_AI_JOB_STARTED_AT_STORAGE_KEY);
         if (latest.failure_count > 0) {
           toast.error(
             `${latest.success_count} items refined; ${latest.failure_count} rows need attention.`,
@@ -349,6 +378,10 @@ export default function SellerItemCreatePage() {
         AVILA_JOB_STORAGE_KEY,
         String(result.job_id),
       );
+      window.sessionStorage.setItem(
+        AVILA_JOB_STARTED_AT_STORAGE_KEY,
+        String(Date.now()),
+      );
       setAvilaResult(result);
       toast.success(
         `Avila import started. ${result.total_rows_detected} remaining rows detected.`,
@@ -373,6 +406,7 @@ export default function SellerItemCreatePage() {
       setAvilaResult(result);
       if (result.job_status === "CANCELLED") {
         window.sessionStorage.removeItem(AVILA_JOB_STORAGE_KEY);
+        window.sessionStorage.removeItem(AVILA_JOB_STARTED_AT_STORAGE_KEY);
       }
 
       toast.success("Cancellation requested.");
@@ -393,6 +427,10 @@ export default function SellerItemCreatePage() {
       window.sessionStorage.setItem(
         AVILA_AI_JOB_STORAGE_KEY,
         String(result.job_id),
+      );
+      window.sessionStorage.setItem(
+        AVILA_AI_JOB_STARTED_AT_STORAGE_KEY,
+        String(Date.now()),
       );
       setAvilaAiResult(result);
       toast.success("Avila AI enrichment started.");
