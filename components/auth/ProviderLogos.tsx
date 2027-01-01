@@ -55,3 +55,18 @@ export function LinkedInLogo({ size = 22 }: ProviderLogoProps) {
     </svg>
   );
 }
+
+export function AppleLogo({ size = 20 }: ProviderLogoProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label="Apple"
+      fill="currentColor"
+    >
+      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.38.07 2.35.75 3.16.8 1.2-.24 2.34-.92 3.62-.84 1.54.07 2.69.73 3.47 1.85-3.17 1.9-2.42 6.08.49 7.25-.57 1.49-1.32 2.98-2.74 3.91zM12.03 7.25C11.88 5.43 13.3 3.92 15.05 3.75c.2 2.1-1.96 3.8-3.02 3.5z" />
+    </svg>
+  );
+}

@@ -6,7 +6,10 @@ import { AxiosError } from "axios";
 import { Capacitor } from "@capacitor/core";
 import toast from "react-hot-toast";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
-import { LinkedInLogo } from "@/components/auth/ProviderLogos";
+import {
+  AppleLogo,
+  LinkedInLogo,
+} from "@/components/auth/ProviderLogos";
 import { SocialButtonFace } from "@/components/auth/SocialButtonFace";
 import {
   getGoogleOAuthConfig,
@@ -97,6 +100,16 @@ export function SocialAuthButtons({
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+
+  const handleContinueWithApple = () => {
+    if (!acceptedTerms) {
+      toast.error(CONSENT_MESSAGE);
+      return;
+    }
+    toast.error(
+      "Apple sign-in is coming soon. Please use Google or LinkedIn for now.",
+    );
+  };
 
   const getRegistrationPayload = (showError = false) => {
     if (!registrationPhone) return undefined;
@@ -279,6 +292,25 @@ export function SocialAuthButtons({
           label={submitting ? "Opening LinkedIn…" : "Continue with LinkedIn"}
           loading={submitting}
         />
+      </button>
+      <button
+        type="button"
+        disabled={submitting || googleSubmitting}
+        onClick={handleContinueWithApple}
+        aria-label="Continue with Apple"
+        className="block min-w-0 flex-1 rounded-2xl disabled:cursor-wait"
+      >
+        <span
+          aria-hidden="true"
+          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-2xl border border-black bg-black px-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-60 sm:justify-start sm:px-3"
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center">
+            <AppleLogo size={21} />
+          </span>
+          <span className="hidden min-w-0 flex-1 truncate text-left sm:block">
+            Continue with Apple
+          </span>
+        </span>
       </button>
     </div>
   );
