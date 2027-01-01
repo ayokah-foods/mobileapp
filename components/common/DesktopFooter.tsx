@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Mail, MessageCircle, Phone } from "lucide-react";
 import { Logo } from "./Logo";
@@ -240,6 +241,22 @@ export function DesktopFooter({
                 ))}
               </ul>
             </nav>
+
+            <a
+              href="https://play.google.com/store/apps/details?id=co.uk.ayokah.mobile"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Download Àyòkáh on Google Play"
+              className="inline-flex w-fit rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <Image
+                src="/google-play-badge.png"
+                alt="Get it on Google Play"
+                width={646}
+                height={250}
+                className="h-12 w-auto"
+              />
+            </a>
           </div>
 
           {/* Company Column */}
