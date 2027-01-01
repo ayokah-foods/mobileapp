@@ -30,7 +30,12 @@ export function NativeOAuthRedirectHandler() {
       if (callbackUrl.pathname === "/callback") {
         router.replace("/callback");
       } else {
-        if (!OAUTH_CALLBACK_PATHS.has(callbackUrl.pathname)) return;
+        const callbackPath =
+          callbackUrl.protocol === "ayokah:" &&
+          callbackUrl.host === "callback"
+            ? `/callback${callbackUrl.pathname}`
+            : callbackUrl.pathname;
+        if (!OAUTH_CALLBACK_PATHS.has(callbackPath)) return;
         if (
           !callbackUrl.searchParams.has("state") ||
           (!callbackUrl.searchParams.has("code") &&
@@ -39,7 +44,7 @@ export function NativeOAuthRedirectHandler() {
           return;
         }
 
-        router.replace(`${callbackUrl.pathname}${callbackUrl.search}`);
+        router.replace(`${callbackPath}${callbackUrl.search}`);
       }
       void import("@capacitor/browser")
         .then(({ Browser }) => Browser.close())

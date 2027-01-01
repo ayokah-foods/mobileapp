@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { GoogleCallback } from "@/components/auth/GoogleCallback";
+import { NativeOAuthCallbackRedirect } from "@/components/auth/NativeOAuthCallbackRedirect";
 
 export const metadata: Metadata = {
   title: "Complete Google sign-in",
@@ -14,7 +15,9 @@ export default function GoogleCallbackPage() {
         <p className="text-center text-sm text-muted">Completing sign-in…</p>
       }
     >
-      <GoogleCallback />
+      <NativeOAuthCallbackRedirect provider="google">
+        <GoogleCallback />
+      </NativeOAuthCallbackRedirect>
     </Suspense>
   );
 }
