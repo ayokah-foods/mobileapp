@@ -22,7 +22,7 @@ const channelDetails = {
   pinterest: {
     title: "Pinterest",
     description:
-      "See how many products sellers chose to share on Pinterest.",
+      "Public Pinterest feed status for every active public product.",
   },
 } satisfies Record<Channel, { title: string; description: string }>;
 
@@ -129,7 +129,7 @@ export function AdminOtherCatalogChannelPage({
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted">
                   {summary.configured
-                    ? "Sellers decide which products to share. If a product or connection needs attention, ask the seller or your platform administrator for help."
+                    ? "The public feed includes every active public product. Pinterest can fetch it without feed login details."
                     : "Please ask your platform administrator to finish setting up this channel."}
                 </p>
               </div>
@@ -138,7 +138,7 @@ export function AdminOtherCatalogChannelPage({
 
           <section className="grid gap-4 sm:grid-cols-3" aria-label={`${details.title} status`}>
             <article className="admin-metric-card">
-              <p className="text-sm text-muted">Products selected by sellers</p>
+              <p className="text-sm text-muted">Active public products</p>
               <p className="admin-metric-card__value">{summary.enabled_items}</p>
             </article>
             <article className="admin-metric-card">
