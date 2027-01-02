@@ -366,7 +366,7 @@ export async function generateItemInsights(sellerId?: number) {
   return data;
 }
 
-export type ItemChannel = "meta" | "pinterest" | "microsoft";
+export type ItemChannel = "meta" | "pinterest";
 
 export interface ItemDetail {
   id: number;

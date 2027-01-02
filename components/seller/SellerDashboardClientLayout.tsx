@@ -155,11 +155,6 @@ const sellerNavigation: SellerNavItem[] = [
         icon: Share2,
       },
       {
-        label: "Microsoft Shopping",
-        href: "/seller/channels/meta#microsoft",
-        icon: Share2,
-      },
-      {
         label: "Pinterest Catalog",
         href: "/seller/channels/meta#pinterest",
         icon: Share2,

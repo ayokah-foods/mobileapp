@@ -663,18 +663,52 @@ export default function SellerItemCreatePage() {
                       : `${avilaAiResult.success_count} refined · ${avilaAiResult.failure_count} failed`}
                   </p>
                   {avilaAiResult.job_status === "PROCESSING" && (
-                    <div className="mt-3">
-                      <p className="text-xs text-muted">
-                        {avilaAiResult.current_step ?? "Waiting for AI worker."}
-                      </p>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary/15">
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <div className="mb-1 flex items-center justify-between gap-3 text-xs text-muted">
+                          <span>
+                            {avilaAiResult.current_step ??
+                              "Waiting for AI worker."}
+                          </span>
+                          <span>
+                            {avilaAiResult.progress_percent ?? 0}%
+                          </span>
+                        </div>
                         <div
-                          className="h-full rounded-full bg-primary transition-[width] duration-300"
-                          style={{
-                            width: `${avilaAiResult.progress_percent ?? 0}%`,
-                          }}
-                        />
+                          role="progressbar"
+                          aria-label="Avila AI refinement progress"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={
+                            avilaAiResult.progress_percent ?? 0
+                          }
+                          className="h-2 overflow-hidden rounded-full bg-primary/15"
+                        >
+                          <div
+                            className="h-full rounded-full bg-primary transition-[width] duration-300"
+                            style={{
+                              width: `${avilaAiResult.progress_percent ?? 0}%`,
+                            }}
+                          />
+                        </div>
                       </div>
+                      {(avilaAiResult.progress_log?.length ?? 0) > 0 && (
+                        <div
+                          className="text-xs text-muted"
+                          aria-live="polite"
+                        >
+                          <p className="font-medium text-foreground">
+                            Live activity
+                          </p>
+                          <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-3">
+                            {[...(avilaAiResult.progress_log ?? [])]
+                              .reverse()
+                              .map((entry, index) => (
+                                <li key={`${index}-${entry}`}>{entry}</li>
+                              ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

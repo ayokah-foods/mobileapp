@@ -15,10 +15,6 @@ export interface SellerMetaCatalogProduct {
   meta_status: string;
   meta_last_synced_at: string | null;
   meta_last_error: string | null;
-  microsoft_enabled: boolean;
-  microsoft_status: string;
-  microsoft_last_synced_at: string | null;
-  microsoft_last_error: string | null;
   pinterest_enabled: boolean;
   pinterest_status: string;
   pinterest_last_synced_at: string | null;
@@ -85,39 +81,6 @@ export async function fetchAdminMetaCatalogSummary() {
   const { data } = await apiClient.get<MetaCatalogSummary>(
     "/admin/meta-catalog/summary",
   );
-  return data;
-}
-
-export interface MicrosoftCatalogSummary {
-  configured: boolean;
-  enabled_items: number;
-  items_with_errors: number;
-  last_sync_at: string | null;
-}
-
-export async function saveSellerMicrosoftProduct(
-  listingId: number,
-  microsoftEnabled: boolean,
-) {
-  const { data } = await apiClient.patch<SellerMetaCatalogProduct>(
-    `/shops/me/microsoft-catalog/listings/${listingId}`,
-    { microsoft_enabled: microsoftEnabled },
-  );
-  return data;
-}
-
-export async function fetchAdminMicrosoftCatalogSummary() {
-  const { data } = await apiClient.get<MicrosoftCatalogSummary>(
-    "/admin/microsoft-catalog/summary",
-  );
-  return data;
-}
-
-export async function syncAdminMicrosoftCatalog() {
-  const { data } = await apiClient.post<{
-    status: string;
-    item_count: number;
-  }>("/admin/microsoft-catalog/sync");
   return data;
 }
 

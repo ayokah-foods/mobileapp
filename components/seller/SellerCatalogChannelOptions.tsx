@@ -1,7 +1,6 @@
 "use client";
 
 import { Checkbox } from "@/components/common/Checkbox";
-import Link from "next/link";
 import type {
   SellerCatalogChannel,
   SellerCatalogChannelSelections,
@@ -54,18 +53,13 @@ export default function SellerCatalogChannelOptions({
             onChange={(event) => onChange(channel, event.target.checked)}
           />
         ))}
-        <Link
-          href="/seller/channels/meta#microsoft"
-          className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface"
-        >
-          Microsoft Shopping
-        </Link>
-        <Link
-          href="/seller/channels/meta#pinterest"
-          className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface"
-        >
-          Pinterest
-        </Link>
+        <Checkbox
+          label="Shared to Pinterest"
+          description="Ayokah shares this product on Pinterest on your behalf."
+          checked
+          disabled
+          onChange={() => undefined}
+        />
       </div>
     </section>
   );

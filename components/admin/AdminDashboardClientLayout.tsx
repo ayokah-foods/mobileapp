@@ -149,7 +149,6 @@ const adminNavigation: AdminNavItem[] = [
     module: "integrations",
     children: [
       { label: "Meta", href: "/admin/channels/meta" },
-      { label: "Microsoft Shopping", href: "/admin/channels/microsoft" },
       { label: "Pinterest", href: "/admin/channels/pinterest" },
       { label: "Google Shopping", href: "/admin/channels/google" },
     ],

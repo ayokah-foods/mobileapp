@@ -4,21 +4,14 @@ import { useEffect, useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import {
-  fetchAdminMicrosoftCatalogSummary,
   fetchAdminPinterestCatalogSummary,
-  type MicrosoftCatalogSummary,
   type PinterestCatalogSummary,
 } from "@/services/metaCatalog";
 
-type ChannelSummary = MicrosoftCatalogSummary | PinterestCatalogSummary;
-type Channel = "microsoft" | "pinterest";
+type ChannelSummary = PinterestCatalogSummary;
+type Channel = "pinterest";
 
 const channelDetails = {
-  microsoft: {
-    title: "Microsoft Shopping",
-    description:
-      "See how many products sellers chose to share on Microsoft Shopping.",
-  },
   pinterest: {
     title: "Pinterest",
     description:
@@ -46,10 +39,7 @@ export function AdminOtherCatalogChannelPage({
 
   useEffect(() => {
     let active = true;
-    const request =
-      channel === "microsoft"
-        ? fetchAdminMicrosoftCatalogSummary()
-        : fetchAdminPinterestCatalogSummary();
+    const request = fetchAdminPinterestCatalogSummary();
 
     request
       .then((result) => {
